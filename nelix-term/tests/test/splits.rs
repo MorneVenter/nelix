@@ -240,10 +240,9 @@ async fn test_reload_all_with_split_jumplist() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn test_reload_all_keeps_unsaved_changes() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
-    let (clean, modified) = (
-        dir.path().join("clean.txt"),
-        dir.path().join("modified.txt"),
-    );
+    // The paths of documents are canonical, and on Windows this one may not be.
+    let path = path::canonicalize(dir.path());
+    let (clean, modified) = (path.join("clean.txt"), path.join("modified.txt"));
     std::fs::write(&clean, "old\n")?;
     std::fs::write(&modified, "old\n")?;
     let mut app = helpers::AppBuilder::new()
