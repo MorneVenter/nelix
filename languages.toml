@@ -1529,7 +1529,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "smali"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-smali", rev = "fdfa6a1febc43c7467aa7e937b87b607956f2346" }
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-smali", rev = "cdf4fd71a6e24cc1da5b1061420f2489fc9e8ff3" }
 
 [[language]]
 name = "ledger"
@@ -1874,7 +1874,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "query"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-query", rev = "a6674e279b14958625d7a530cabe06119c7a1532" }
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-query", rev = "8e9e223812ff30854fbc912adbec696ba5f0e023" }
 
 [[language]]
 name = "cmake"
@@ -2527,7 +2527,7 @@ language-servers = [ "robotcode", "robotframework_ls" ]
 
 [[grammar]]
 name = "robot"
-source = { git = "https://github.com/Hubro/tree-sitter-robot", rev = "93c48ca74274a60688a3beda7f6c8ae3145efce7" }
+source = { git = "https://github.com/Hubro/tree-sitter-robot", rev = "85c0bf63b7146292404974e6b01d3f5cb2c80708" }
 
 [[language]]
 name = "r"
@@ -2912,7 +2912,7 @@ indent = { tab-width = 2, unit = "\t" }
 
 [[grammar]]
 name = "openscad"
-source = { git = "https://github.com/openscad/tree-sitter-openscad", rev = "4c36a4fb569688c97cfa28090031e039a6079244" }
+source = { git = "https://github.com/openscad/tree-sitter-openscad", rev = "27329e1905a346131d6beb6e2a32fed8cd7e2816" }
 
 [[language]]
 name = "prisma"
@@ -2926,7 +2926,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "prisma"
-source = { git = "https://github.com/victorhqc/tree-sitter-prisma", rev = "eca2596a355b1a9952b4f80f8f9caed300a272b5" }
+source = { git = "https://github.com/victorhqc/tree-sitter-prisma", rev = "3556b2c1f20ec9ac91e92d32c43d9d2a0ca3cc49" }
 
 [[language]]
 name = "clojure"
@@ -3121,7 +3121,7 @@ language-servers = [ "pasls" ]
 
 [[grammar]]
 name = "pascal"
-source = { git = "https://github.com/Isopod/tree-sitter-pascal", rev = "042119eca2e18a60e56317fb06ee3ba5c32cb447" }
+source = { git = "https://github.com/Isopod/tree-sitter-pascal", rev = "576a5c2d1817ae4737e7159e72052eba9f0c6d82" }
 
 [[language]]
 name = "sml"
@@ -3140,7 +3140,7 @@ language-servers = ["millet"]
 
 [[grammar]]
 name = "sml"
-source = { git = "https://github.com/Giorbo/tree-sitter-sml", rev = "bd4055d5554614520d4a0706b34dc0c317c6b608" }
+source = { git = "https://github.com/Giorbo/tree-sitter-sml", rev = "f56de7d96dd3b9bb8e0a529a647313b900817507" }
 
 [[language]]
 name = "jsonnet"
@@ -3563,7 +3563,7 @@ language-servers = [ "pony-lsp" ]
 
 [[grammar]]
 name = "ponylang"
-source = { git = "https://github.com/mfelsche/tree-sitter-ponylang", rev = "ef66b151bc2604f431b5668fcec4747db4290e11" }
+source = { git = "https://github.com/mfelsche/tree-sitter-ponylang", rev = "cc8a0ff12f4f9e56f8a0d997c55155b702938dfe" }
 
 [[language]]
 name = "dhall"
@@ -3685,7 +3685,7 @@ comment-token = "#"
 
 [[grammar]]
 name = "po"
-source = { git = "https://github.com/erasin/tree-sitter-po", rev = "417cee9abb2053ed26b19e7de972398f2da9b29e" }
+source = { git = "https://github.com/erasin/tree-sitter-po", rev = "bd860a0f57f697162bf28e576674be9c1500db5e" }
 
 [[language]]
 name = "nasm"
@@ -3786,7 +3786,7 @@ grammar = "rego"
 
 [[grammar]]
 name = "rego"
-source = { git = "https://github.com/FallenAngel97/tree-sitter-rego", rev = "ddd39af81fe8b0288102a7cb97959dfce723e0f3" }
+source = { git = "https://github.com/FallenAngel97/tree-sitter-rego", rev = "da2a1f63cd877efb05d56de61fe516e90012b9a7" }
 
 [[language]]
 name = "nim"
@@ -4114,7 +4114,7 @@ file-types = ["strace"]
 
 [[grammar]]
 name = "strace"
-source = { git = "https://github.com/sigmaSd/tree-sitter-strace", rev = "2b18fdf9a01e7ec292cc6006724942c81beb7fd5" }
+source = { git = "https://github.com/sigmaSd/tree-sitter-strace", rev = "ac874ddfcc08d689fee1f4533789e06d88388f29" }
 
 [[language]]
 name = "gemini"
@@ -4816,7 +4816,7 @@ language-servers = ["codeql"]
 
 [[grammar]]
 name = "ql"
-source = { git = "https://github.com/tree-sitter/tree-sitter-ql", rev = "1fd627a4e8bff8c24c11987474bd33112bead857" }
+source = { git = "https://github.com/tree-sitter/tree-sitter-ql", rev = "d9d6c853caf0f882e6371e4d4da5817c48c8a8d8" }
 
 [[language]]
 name = "gren"

@@ -1,6 +1,6 @@
 (string) @string
 
-(enumeral) @constant
+(enumeral (identifier) @constant)
 (number) @constant.numeric
 
 (variable) @variable
