@@ -2109,8 +2109,8 @@ impl Document {
         self.version_control_head = version_control_head;
     }
 
-    /// The syntax tree of the current text. Waits until it is parsed, so code that runs for every
-    /// key press or frame should use [`Self::recent_syntax`].
+    /// The syntax tree of the current text. Waits up to a second until it is parsed, so code that
+    /// runs for every key press or frame should use [`Self::recent_syntax`].
     pub fn syntax(&self) -> Option<&Syntax> {
         self.syntax.as_ref()?.current()
     }

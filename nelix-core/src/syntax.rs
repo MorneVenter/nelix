@@ -516,11 +516,22 @@ pub struct Syntax {
     inner: tree_house::Syntax,
 }
 
-const PARSE_TIMEOUT: Duration = Duration::from_millis(500); // half a second is pretty generous
+/// How long [`Syntax::new`] may take, because callers wait for it.
+const PARSE_TIMEOUT: Duration = Duration::from_millis(500);
 
 impl Syntax {
     pub fn new(source: RopeSlice, language: Language, loader: &Loader) -> Result<Self, Error> {
-        let inner = tree_house::Syntax::new(source, language, PARSE_TIMEOUT, loader)?;
+        Self::with_timeout(source, language, PARSE_TIMEOUT, loader)
+    }
+
+    /// Like [`Self::new`], with a limit for how long parsing may take.
+    pub fn with_timeout(
+        source: RopeSlice,
+        language: Language,
+        timeout: Duration,
+        loader: &Loader,
+    ) -> Result<Self, Error> {
+        let inner = tree_house::Syntax::new(source, language, timeout, loader)?;
         Ok(Self { inner })
     }
 
@@ -529,13 +540,14 @@ impl Syntax {
         old_source: RopeSlice,
         source: RopeSlice,
         changeset: &ChangeSet,
+        timeout: Duration,
         loader: &Loader,
     ) -> Result<(), Error> {
         let edits = generate_edits(old_source, changeset);
         if edits.is_empty() {
             Ok(())
         } else {
-            self.inner.update(source, PARSE_TIMEOUT, &edits, loader)
+            self.inner.update(source, timeout, &edits, loader)
         }
     }
 

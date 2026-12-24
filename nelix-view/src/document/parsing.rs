@@ -1,8 +1,8 @@
 //! Parses a document on another thread, so that drawing never waits for a large file.
 //!
-//! [`DocumentSyntax::current`] is the tree of the current text and waits for it. Code that runs
-//! for every key press or frame uses [`DocumentSyntax::recent`], which falls back to the last
-//! finished tree and the changes made since.
+//! [`DocumentSyntax::current`] is the tree of the current text and waits for it, but not for long.
+//! Code that runs for every key press or frame uses [`DocumentSyntax::recent`], which falls back
+//! to the last finished tree and the changes made since.
 
 use std::{
     ops::Range,
@@ -13,13 +13,36 @@ use std::{
 
 use nelix_core::{
     Assoc, ChangeSet, Language, Rope, RopeSlice, Syntax,
-    syntax::{HighlighterError, Loader, OverlayHighlights},
+    syntax::{HighlighterError, LanguageLoader as _, Loader, OverlayHighlights},
 };
 use parking_lot::{Condvar, Mutex};
 
 /// How long after an edit [`DocumentSyntax::recent`] still waits for the new tree. Most files are
 /// parsed within it, and it leaves half of a 16 ms frame for drawing.
 const WAIT_AFTER_EDIT: Duration = Duration::from_millis(8);
+
+#[derive(Debug, Clone, Copy)]
+struct Limits {
+    /// How long parsing one layer may take. Nothing waits for it that long. It limits the memory
+    /// that a huge file takes, which grows by about 150 MB for each second.
+    parse: Duration,
+    /// The same for updating a tree, which is followed by a full parse if it fails.
+    update: Duration,
+    /// How long after an edit [`DocumentSyntax::current`] still waits for the new tree. It counts
+    /// from the edit, so a command that asks for every selection waits only once. Loading the
+    /// language doesn't count: it happens once, and its time doesn't depend on the text.
+    wait: Duration,
+    /// How long after giving up on a text the next edit tries again. Until then, editing it
+    /// doesn't start any parsing.
+    retry: Duration,
+}
+
+const LIMITS: Limits = Limits {
+    parse: Duration::from_secs(3),
+    update: Duration::from_secs(2),
+    wait: Duration::from_secs(1),
+    retry: Duration::from_secs(60),
+};
 
 /// The syntax tree of a document's current text, which may still be being parsed.
 #[derive(Debug)]
@@ -29,7 +52,8 @@ pub(super) struct DocumentSyntax {
     /// Trees of earlier versions of the text, oldest first: the last one that finished, and the
     /// one being parsed.
     earlier: Vec<EarlierTree>,
-    queue: Arc<Mutex<Queue>>,
+    parser: Arc<Parser>,
+    wait: Duration,
 }
 
 #[derive(Debug)]
@@ -42,29 +66,42 @@ struct EarlierTree {
 
 impl DocumentSyntax {
     pub fn parse(text: Rope, language: Language, loader: Arc<Loader>, name: String) -> Self {
-        let syntax = Self {
-            current: Arc::default(),
+        Self::parse_with_limits(text, language, loader, name, LIMITS)
+    }
+
+    fn parse_with_limits(
+        text: Rope,
+        language: Language,
+        loader: Arc<Loader>,
+        name: String,
+        limits: Limits,
+    ) -> Self {
+        let parser = Arc::new(Parser {
+            language,
+            name,
+            limits,
+            loaded_at: Pending::default(),
+            queue: Mutex::new(Queue {
+                running: true,
+                ..Queue::default()
+            }),
+        });
+        let current: Arc<PendingTree> = Arc::default();
+        let tree = current.clone();
+        parser.clone().spawn(loader, move |parser, loader| {
+            parser.loaded_at.finish_with(|| {
+                loader.get_config(parser.language);
+                Some(Instant::now())
+            });
+            tree.finish_with(|| parser.parse(&text, loader));
+        });
+        Self {
+            current,
             requested_at: Instant::now(),
             earlier: Vec::new(),
-            queue: Arc::default(),
-        };
-        let tree = syntax.current.clone();
-        syntax.queue.lock().running = true;
-        spawn(syntax.queue.clone(), loader.clone(), move || {
-            tree.finish_with(|| {
-                Syntax::new(text.slice(..), language, &loader)
-                    .map_err(|err| {
-                        // `NoRootConfig` means that there was an issue loading the language/syntax
-                        // config for the root language of the document. An error must have already
-                        // been logged by `LanguageData::syntax_config`.
-                        if err != HighlighterError::NoRootConfig {
-                            log::warn!("Error building syntax for '{name}': {err}");
-                        }
-                    })
-                    .ok()
-            });
-        });
-        syntax
+            parser,
+            wait: limits.wait,
+        }
     }
 
     /// Parses again after `changes` turned `old_text` into `text`.
@@ -75,8 +112,7 @@ impl DocumentSyntax {
         changes: &ChangeSet,
         loader: Arc<Loader>,
     ) {
-        if matches!(self.current.get(), Some(None)) {
-            // The text can't be parsed, so there is nothing to update.
+        if matches!(self.current.get(), Some(None)) && !self.parser.queue.lock().may_retry() {
             return;
         }
 
@@ -87,7 +123,7 @@ impl DocumentSyntax {
         self.requested_at = Instant::now();
         let base = std::mem::take(&mut self.current);
 
-        let mut queue = self.queue.lock();
+        let mut queue = self.parser.queue.lock();
         if let Some(next) = &mut queue.next {
             // It hasn't started, so parse for both edits at once. Its tree will never exist.
             next.changes = std::mem::take(&mut next.changes).compose(changes.clone());
@@ -107,30 +143,36 @@ impl DocumentSyntax {
                 tree: self.current.clone(),
             });
         }
-        if let Some(newest) = self.earlier.iter().rposition(|it| it.tree.get().is_some()) {
+        let has_tree = |it: &EarlierTree| matches!(it.tree.get(), Some(Some(_)));
+        if let Some(newest) = self.earlier.iter().rposition(has_tree) {
             self.earlier.drain(..newest);
         }
         if !queue.running {
             queue.running = true;
-            spawn(self.queue.clone(), loader, || {});
+            self.parser.clone().spawn(loader, |_, _| {});
         }
     }
 
-    /// The tree of the current text. Waits for it to be parsed.
+    /// The tree of the current text. Waits for it to be parsed, up to [`Limits::wait`].
     pub fn current(&self) -> Option<&Syntax> {
-        self.current.wait(None)?
+        if self.current.get().is_none() {
+            let loaded_at = *self.parser.loaded_at.wait(None)?;
+            let start = loaded_at.map_or(self.requested_at, |at| at.max(self.requested_at));
+            self.current.wait(Some(start + self.wait));
+        }
+        self.current.get()?.as_ref()
     }
 
     /// The newest tree that is ready, or that will be very soon.
     pub fn recent(&self) -> Option<RecentSyntax<'_>> {
         if let Some(syntax) = self.current.wait(Some(self.requested_at + WAIT_AFTER_EDIT)) {
-            return syntax.map(|syntax| RecentSyntax {
+            return syntax.as_ref().map(|syntax| RecentSyntax {
                 syntax,
                 since: None,
             });
         }
         self.earlier.iter().rev().find_map(|earlier| {
-            let syntax = earlier.tree.get()??;
+            let syntax = earlier.tree.get()?.as_ref()?;
             Some(RecentSyntax {
                 syntax,
                 since: Some(Since {
@@ -211,21 +253,24 @@ impl<'a> RecentSyntax<'a> {
     }
 }
 
-/// A tree that another thread fills in. `None` means that the text couldn't be parsed.
+/// `None` means that the text couldn't be parsed.
+type PendingTree = Pending<Option<Syntax>>;
+
+/// A value that another thread fills in.
 #[derive(Debug, Default)]
-struct PendingTree {
-    tree: OnceLock<Option<Syntax>>,
+struct Pending<T> {
+    value: OnceLock<T>,
     finished: Mutex<bool>,
     on_finish: Condvar,
 }
 
-impl PendingTree {
-    fn get(&self) -> Option<Option<&Syntax>> {
-        self.tree.get().map(Option::as_ref)
+impl<T: Default> Pending<T> {
+    fn get(&self) -> Option<&T> {
+        self.value.get()
     }
 
     /// Returns `None` if there is no result by `deadline`.
-    fn wait(&self, deadline: Option<Instant>) -> Option<Option<&Syntax>> {
+    fn wait(&self, deadline: Option<Instant>) -> Option<&T> {
         if self.get().is_none() {
             let mut finished = self.finished.lock();
             while !*finished {
@@ -246,19 +291,40 @@ impl PendingTree {
         self.get()
     }
 
-    fn finish_with(&self, parse: impl FnOnce() -> Option<Syntax>) {
-        // Someone may be waiting, so there has to be a result even if parsing panics.
-        let syntax = catch_unwind(AssertUnwindSafe(parse)).unwrap_or_default();
-        let _ = self.tree.set(syntax);
+    fn finish_with(&self, compute: impl FnOnce() -> T) {
+        // Someone may be waiting, so there has to be a result even if this panics.
+        let value = catch_unwind(AssertUnwindSafe(compute)).unwrap_or_default();
+        let _ = self.value.set(value);
         *self.finished.lock() = true;
         self.on_finish.notify_all();
     }
+}
+
+/// Parses the versions of one document, one after the other.
+#[derive(Debug)]
+struct Parser {
+    language: Language,
+    /// The document's name, for the log.
+    name: String,
+    limits: Limits,
+    /// When the grammar and its queries were ready.
+    loaded_at: Pending<Option<Instant>>,
+    queue: Mutex<Queue>,
 }
 
 #[derive(Debug, Default)]
 struct Queue {
     running: bool,
     next: Option<Update>,
+    /// When to try again after parsing took too long. `None` if it never will, because the
+    /// language can't be parsed at all.
+    retry_at: Option<Instant>,
+}
+
+impl Queue {
+    fn may_retry(&self) -> bool {
+        self.retry_at.is_some_and(|at| at <= Instant::now())
+    }
 }
 
 #[derive(Debug)]
@@ -270,46 +336,76 @@ struct Update {
     tree: Arc<PendingTree>,
 }
 
-impl Update {
-    fn run(self, loader: &Loader) {
-        self.tree.finish_with(|| {
-            let mut syntax = self.base.wait(None)??.clone();
-            match syntax.update(
-                self.old_text.slice(..),
-                self.text.slice(..),
-                &self.changes,
-                loader,
-            ) {
-                Ok(()) => Some(syntax),
-                Err(err) => {
-                    log::error!("TS parser failed, disabling TS for the current buffer: {err}");
-                    None
-                }
-            }
-        });
-    }
-}
-
-/// Runs `first` and then the queued updates on a new thread.
-fn spawn(queue: Arc<Mutex<Queue>>, loader: Arc<Loader>, first: impl FnOnce() + Send + 'static) {
-    let request_redraw = nelix_event::redraw_requester();
-    let work = move || {
-        first();
-        request_redraw();
-        loop {
-            let update = {
-                let mut queue = queue.lock();
-                let Some(update) = queue.next.take() else {
-                    queue.running = false;
-                    return;
-                };
-                update
-            };
-            update.run(&loader);
+impl Parser {
+    /// Runs `first` and then the queued updates on a new thread.
+    fn spawn(
+        self: Arc<Self>,
+        loader: Arc<Loader>,
+        first: impl FnOnce(&Self, &Loader) + Send + 'static,
+    ) {
+        let request_redraw = nelix_event::redraw_requester();
+        let work = move || {
+            first(&self, &loader);
             request_redraw();
+            loop {
+                let update = {
+                    let mut queue = self.queue.lock();
+                    let Some(update) = queue.next.take() else {
+                        queue.running = false;
+                        return;
+                    };
+                    update
+                };
+                update.tree.finish_with(|| self.update(&update, &loader));
+                request_redraw();
+            }
+        };
+        std::thread::spawn(work);
+    }
+
+    fn update(&self, update: &Update, loader: &Loader) -> Option<Syntax> {
+        let Some(base) = update.base.wait(None)?.as_ref() else {
+            // The earlier text took too long, and this one is most likely as slow.
+            let may_retry = self.queue.lock().may_retry();
+            return may_retry
+                .then(|| self.parse(&update.text, loader))
+                .flatten();
+        };
+        let mut syntax = base.clone();
+        match syntax.update(
+            update.old_text.slice(..),
+            update.text.slice(..),
+            &update.changes,
+            self.limits.update,
+            loader,
+        ) {
+            Ok(()) => Some(syntax),
+            Err(err) => {
+                log::warn!("Parsing '{}' again from the start: {err}", self.name);
+                self.parse(&update.text, loader)
+            }
         }
-    };
-    std::thread::spawn(work);
+    }
+
+    /// Parses `text` from the start.
+    fn parse(&self, text: &Rope, loader: &Loader) -> Option<Syntax> {
+        self.queue.lock().retry_at = None;
+        let result = Syntax::with_timeout(text.slice(..), self.language, self.limits.parse, loader);
+        let err = match result {
+            Ok(syntax) => return Some(syntax),
+            Err(err) => err,
+        };
+        // `NoRootConfig` means that there was an issue loading the language/syntax config for the
+        // root language of the document. An error must have already been logged by
+        // `LanguageData::syntax_config`.
+        if err != HighlighterError::NoRootConfig {
+            log::warn!("Error building syntax for '{}': {err}", self.name);
+        }
+        if err == HighlighterError::Timeout {
+            self.queue.lock().retry_at = Some(Instant::now() + self.limits.retry);
+        }
+        None
+    }
 }
 
 #[cfg(test)]
@@ -343,6 +439,106 @@ mod test {
         assert_eq!(root.end_byte() as usize, text.len_bytes());
         assert_eq!(root.child_count(), 51);
         assert!(syntax.recent().unwrap().since.is_none());
+    }
+
+    /// Too long to be parsed without checking the limit.
+    fn long_text() -> Rope {
+        Rope::from("fn main() { let word = 1; }\n".repeat(2_000))
+    }
+
+    fn insert_letter(syntax: &mut DocumentSyntax, text: &mut Rope, loader: &Arc<Loader>) {
+        let old_text = text.clone();
+        let edit = Transaction::change(&old_text, [(3, 3, Some("x".into()))].into_iter());
+        assert!(edit.apply(text));
+        syntax.update(&old_text, text, edit.changes(), loader.clone());
+    }
+
+    fn rust_with_limits(text: &Rope, limits: Limits) -> (DocumentSyntax, Arc<Loader>) {
+        let loader = Arc::new(nelix_core::config::default_lang_loader());
+        let language = loader.language_for_name("rust").unwrap();
+        let syntax = DocumentSyntax::parse_with_limits(
+            text.clone(),
+            language,
+            loader.clone(),
+            String::new(),
+            limits,
+        );
+        (syntax, loader)
+    }
+
+    /// Waits without the limit of [`DocumentSyntax::current`].
+    fn finished(syntax: &DocumentSyntax) -> Option<&Syntax> {
+        syntax.current.wait(None).unwrap().as_ref()
+    }
+
+    #[test]
+    fn a_text_that_was_too_slow_is_parsed_again_after_a_later_edit() {
+        let mut text = long_text();
+        let limits = Limits {
+            parse: Duration::ZERO,
+            retry: Duration::ZERO,
+            ..LIMITS
+        };
+        let (mut syntax, loader) = rust_with_limits(&text, limits);
+        assert!(finished(&syntax).is_none());
+
+        // Short enough to finish before the limit is checked.
+        let old_text = text.clone();
+        let edit = Transaction::change(&old_text, [(28, text.len_chars(), None)].into_iter());
+        assert!(edit.apply(&mut text));
+        syntax.update(&old_text, &text, edit.changes(), loader);
+        let root = finished(&syntax).unwrap().tree().root_node();
+        assert_eq!(root.end_byte() as usize, text.len_bytes());
+    }
+
+    #[test]
+    fn a_text_that_is_too_slow_is_not_parsed_for_every_edit() {
+        let mut text = long_text();
+        let limits = Limits {
+            parse: Duration::ZERO,
+            ..LIMITS
+        };
+        let (mut syntax, loader) = rust_with_limits(&text, limits);
+        assert!(finished(&syntax).is_none());
+        for _ in 0..10 {
+            insert_letter(&mut syntax, &mut text, &loader);
+            // A new parse would be unfinished here, or running.
+            assert!(matches!(syntax.current.get(), Some(None)));
+            assert!(syntax.parser.queue.lock().next.is_none());
+        }
+        assert!(syntax.earlier.is_empty());
+    }
+
+    #[test]
+    fn a_failed_update_is_followed_by_a_full_parse() {
+        let mut text = Rope::from("fn main() {}\n");
+        let limits = Limits {
+            update: Duration::ZERO,
+            ..LIMITS
+        };
+        let (mut syntax, loader) = rust_with_limits(&text, limits);
+        finished(&syntax).unwrap();
+        let old_text = text.clone();
+        let added = long_text().to_string();
+        let edit = Transaction::change(&old_text, [(0, 0, Some(added.into()))].into_iter());
+        assert!(edit.apply(&mut text));
+        syntax.update(&old_text, &text, edit.changes(), loader);
+        let root = finished(&syntax).unwrap().tree().root_node();
+        assert_eq!(root.end_byte() as usize, text.len_bytes());
+    }
+
+    #[test]
+    fn a_command_does_not_wait_for_a_slow_parse() {
+        let text = long_text();
+        let limits = Limits {
+            wait: Duration::ZERO,
+            ..LIMITS
+        };
+        let (mut syntax, _) = rust_with_limits(&text, limits);
+        syntax.parser.loaded_at.wait(None);
+        // A tree that no thread will finish.
+        syntax.current = Arc::default();
+        assert!(syntax.current().is_none());
     }
 
     #[test]

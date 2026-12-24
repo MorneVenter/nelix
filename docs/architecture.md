@@ -85,11 +85,16 @@ Documents are parsed on a background thread (`document/parsing.rs`), so opening
 and editing don't wait for tree-sitter. There are two ways to get the tree:
 
 - `Document::syntax` waits until it matches the text. Use it in commands, where
-  the result has to be right.
+  the result has to be right. It gives up a second after the edit and returns
+  nothing, so a huge file can't freeze the editor.
 - `Document::recent_syntax` waits a few milliseconds at most and then returns
   the last finished tree, with functions that map positions between that tree's
   text and the current one. Use it for drawing. The parser asks for a redraw
   when it is done.
+
+If updating a tree fails, the text is parsed again from the start. If that takes
+over three seconds, the document has no tree, and the first edit a minute later
+tries again.
 
 `FileOperation` (`file_operations.rs`) creates, copies, moves or deletes a file
 or folder. An operation asks the language servers first, does its work on a
