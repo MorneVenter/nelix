@@ -34,7 +34,7 @@ use crate::{
 };
 
 use std::{
-    collections::{HashMap, HashSet, VecDeque},
+    collections::{BTreeSet, HashMap, HashSet, VecDeque},
     fmt::Display,
     future::Future,
     path::Path,
@@ -930,8 +930,20 @@ impl Display for ApplyEditErrorKind {
     }
 }
 
+/// Drops locations that several language servers reported.
+///
+/// Their ranges can end at different positions.
+fn unique_locations(locations: Vec<Location>) -> Vec<Location> {
+    let mut seen = BTreeSet::new();
+    locations
+        .into_iter()
+        .filter(|location| seen.insert((location.uri.clone(), location.range.start)))
+        .collect()
+}
+
 /// Precondition: `locations` should be non-empty.
 fn goto_impl(editor: &mut Editor, compositor: &mut Compositor, locations: Vec<Location>) {
+    let locations = unique_locations(locations);
     let cwdir = nelix_stdx::env::current_working_dir();
 
     match locations.as_slice() {
@@ -1613,5 +1625,27 @@ mod test {
         let symbols = flatten_workspace_symbols(resp);
         assert_eq!(symbols[0].location.range, lsp::Range::default());
         assert_eq!(symbols[1].location.range.start, lsp::Position::new(1, 2));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn location_from_two_servers_is_listed_once() {
+        let location = |line, end, offset_encoding| Location {
+            uri: Path::new("/file").to_path_buf().into(),
+            range: lsp::Range::new(lsp::Position::new(line, 2), lsp::Position::new(line, end)),
+            offset_encoding,
+        };
+        let first = location(3, 5, OffsetEncoding::Utf8);
+        let other = location(1, 5, OffsetEncoding::Utf8);
+        let locations = vec![
+            first.clone(),
+            other.clone(),
+            location(3, 9, OffsetEncoding::Utf16),
+        ];
+        assert_eq!(unique_locations(locations), [first, other]);
     }
 }
