@@ -783,7 +783,7 @@ formatter = { command = "crystal", args = ["tool", "format", "-"] }
 
 [[grammar]]
 name = "crystal"
-source = { git = "https://github.com/crystal-lang-tools/tree-sitter-crystal", rev = "50ca9e6fcfb16a2cbcad59203cfd8ad650e25c49" }
+source = { git = "https://github.com/crystal-lang-tools/tree-sitter-crystal", rev = "df4a68b4e9844c855ba49e2ba2caac63abfd95ad" }
 
 [[language]]
 name = "c-sharp"
@@ -965,7 +965,7 @@ indent = { tab-width = 2, unit = " " }
 
 [[grammar]]
 name = "gotmpl"
-source = { git = "https://github.com/ngalaiko/tree-sitter-go-template", rev = "aa71f63de226c5592dfbfc1f29949522d7c95fac" }
+source = { git = "https://github.com/ngalaiko/tree-sitter-go-template", rev = "06b2fd2ac32a7be71cdcf925eeeb868a68e2acde" }
 
 [[language]]
 name = "gowork"
@@ -979,7 +979,7 @@ indent = { tab-width = 4, unit = "\t" }
 
 [[grammar]]
 name = "gowork"
-source = { git = "https://github.com/omertuc/tree-sitter-go-work", rev = "6dd9dd79fb51e9f2abc829d5e97b15015b6a8ae2" }
+source = { git = "https://github.com/omertuc/tree-sitter-go-work", rev = "949a8a470559543857a62102c84700d291fc984c" }
 
 [[language]]
 name = "go-format-string"
@@ -2360,7 +2360,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "elm"
-source = { git = "https://github.com/elm-tooling/tree-sitter-elm", rev = "6d9511c28181db66daee4e883f811f6251220943" }
+source = { git = "https://github.com/elm-tooling/tree-sitter-elm", rev = "e1e8fea161a1e66f3997855d316be2a43e4e956f" }
 
 [[language]]
 name = "iex"
@@ -2487,7 +2487,7 @@ auto-format = true
 
 [[grammar]]
 name = "gleam"
-source = { git = "https://github.com/gleam-lang/tree-sitter-gleam", rev = "c610c282ef73f830d80c1f0999dce8e83f024ef5" }
+source = { git = "https://github.com/gleam-lang/tree-sitter-gleam", rev = "fa6d0d94804f1b342e175865a3dbeb316ee5115e" }
 
 [[language]]
 name = "quarto"
@@ -2617,7 +2617,7 @@ language-servers = [ "elixir-ls", "expert" ]
 
 [[grammar]]
 name = "heex"
-source = { git = "https://github.com/phoenixframework/tree-sitter-heex", rev = "f6b83f305a755cd49cf5f6a66b2b789be93dc7b9" }
+source = { git = "https://github.com/phoenixframework/tree-sitter-heex", rev = "5842537f734d7c12685bf27d6005313e3e5a47a0" }
 
 [[language]]
 name = "sql"
@@ -2663,7 +2663,7 @@ indent = { tab-width = 4, unit = "\t" }
 
 [[grammar]]
 name = "godot-resource"
-source = { git = "https://github.com/PrestonKnopp/tree-sitter-godot-resource", rev = "2ffb90de47417018651fc3b970e5f6b67214dc9d" }
+source = { git = "https://github.com/PrestonKnopp/tree-sitter-godot-resource", rev = "302c1895f54bf74d53a08572f7b26a6614209adc" }
 
 [[language]]
 name = "nu"
@@ -2751,7 +2751,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "cpon"
-source = { git = "https://github.com/fvacek/tree-sitter-cpon", rev = "0d01fcdae5a53191df5b1349f9bce053833270e7" }
+source = { git = "https://github.com/fvacek/tree-sitter-cpon", rev = "d42786f6295db7046372c042b208b8094940e9cd" }
 
 [[language]]
 name = "odin"
@@ -2941,7 +2941,7 @@ formatter = { command = "cljfmt", args = ["fix", "-"] }
 
 [[grammar]]
 name = "clojure"
-source = { git = "https://github.com/sogaiu/tree-sitter-clojure", rev = "e43eff80d17cf34852dcd92ca5e6986d23a7040f" }
+source = { git = "https://github.com/sogaiu/tree-sitter-clojure", rev = "56a4c9de7940d18bad086cce0815544e0ac2b7f6" }
 
 [[language]]
 name = "starlark"
@@ -2976,7 +2976,7 @@ grammar = "elvish"
 
 [[grammar]]
 name = "elvish"
-source = { git = "https://github.com/ckafi/tree-sitter-elvish", rev = "e50787cadd3bc54f6d9c0704493a79078bb8a4e5" }
+source = { git = "https://github.com/ckafi/tree-sitter-elvish", rev = "5e7210d945425b77f82cbaebc5af4dd3e1ad40f5" }
 
 [[language]]
 name = "idris"
@@ -3027,7 +3027,7 @@ language-servers = [ "dot-language-server" ]
 
 [[grammar]]
 name = "dot"
-source = { git = "https://github.com/rydesun/tree-sitter-dot", rev = "917230743aa10f45a408fea2ddb54bbbf5fbe7b7" }
+source = { git = "https://github.com/rydesun/tree-sitter-dot", rev = "80327abbba6f47530edeb0df9f11bd5d5c93c14d" }
 
 [[language]]
 name = "cue"
@@ -3867,7 +3867,7 @@ formatter = { command = "just", args = ["--fmt", "--justfile", "-"] }
 
 [[grammar]]
 name = "just"
-source = { git = "https://github.com/poliorcetics/tree-sitter-just", rev = "00859eebfb774d371af174ea1e582d46e697b469" }
+source = { git = "https://github.com/poliorcetics/tree-sitter-just", rev = "1a37443201e5742c3068f4217a4832acd5748ae8" }
 
 [[language]]
 name = "gn"
@@ -3908,7 +3908,7 @@ indent = { tab-width = 3, unit = "   " }
 
 [[grammar]]
 name = "forth"
-source = { git = "https://github.com/alexanderbrevig/tree-sitter-forth", rev = "360ef13f8c609ec6d2e80782af69958b84e36cd0" }
+source = { git = "https://github.com/alexanderbrevig/tree-sitter-forth", rev = "7190f2173060d19a2174c96bfb5b7c6f9745512b" }
 
 [[language]]
 name = "fsharp"
@@ -4061,7 +4061,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "jq"
-source = { git = "https://github.com/flurie/tree-sitter-jq", rev = "13990f530e8e6709b7978503da9bc8701d366791" }
+source = { git = "https://github.com/flurie/tree-sitter-jq", rev = "c204e36d2c3c6fce1f57950b12cabcc24e5cc4d9" }
 
 [[grammar]]
 name = "wren"
@@ -4123,7 +4123,7 @@ file-types = ["gmi"]
 
 [[grammar]]
 name = "gemini"
-source = { git = "https://git.sr.ht/~nbsp/tree-sitter-gemini", rev = "3cc5e4bdf572d5df4277fc2e54d6299bd59a54b3" }
+source = { git = "https://git.sr.ht/~nbsp/tree-sitter-gemini", rev = "b60a42df3f76bd4e8f988465309d705a007dc506" }
 
 [[language]]
 name = "agda"
@@ -4443,7 +4443,7 @@ formatter = { command = "prettier", args = ['--parser', 'glimmer'] }
 
 [[grammar]]
 name = "glimmer"
-source = { git = "https://github.com/ember-tooling/tree-sitter-glimmer", rev = "88af85568bde3b91acb5d4c352ed094d0c1f9d84" }
+source = { git = "https://github.com/ember-tooling/tree-sitter-glimmer", rev = "c67a73679db2945a686ca45d3e5318d86138e72a" }
 
 [[language]]
 name = "ohm"
@@ -4625,7 +4625,7 @@ grammar = "glimmer-typescript"
 
 [[grammar]]
 name = "glimmer-typescript"
-source = { git = "https://github.com/ember-tooling/tree-sitter-glimmer-typescript", rev = "12d98944c1d5077b957cbdb90d663a7c4d50118c" }
+source = { git = "https://github.com/ember-tooling/tree-sitter-glimmer-typescript", rev = "d4485f6d69392428cd8bbb4cbc035ddea5520ad5" }
 
 [[language]]
 name = "gherkin"
@@ -4663,7 +4663,7 @@ language-servers = ["circom-lsp"]
 
 [[grammar]]
 name   = "circom"
-source = { git = "https://github.com/Decurity/tree-sitter-circom", rev = "02150524228b1e6afef96949f2d6b7cc0aaf999e" }
+source = { git = "https://github.com/Decurity/tree-sitter-circom", rev = "2b08e767722ba5474f5ae1d10158f78956602e2a" }
 
 [[language]]
 name = "snakemake"
@@ -4842,7 +4842,7 @@ language-servers = ["ghostty-ls"]
 
 [[grammar]]
 name = "ghostty"
-source = { git = "https://github.com/bezhermoso/tree-sitter-ghostty" , rev = "4a0fd2ae492c6bbfd13a134067ee4258f0e0f189" }
+source = { git = "https://github.com/bezhermoso/tree-sitter-ghostty" , rev = "a2075c3761a41449bb4faf69794c902dfef6d70e" }
 
 [[language]]
 name = "tera"
@@ -4906,7 +4906,7 @@ soft-wrap = { enable = true }
 
 [[grammar]]
 name = "ink"
-source = { git = "https://github.com/wldmr/tree-sitter-ink", rev = "632072bab485ab4c705c39cb9aae9eaeac6893ba"}
+source = { git = "https://github.com/wldmr/tree-sitter-ink", rev = "a58dd59c5266aa4c834ad0b441ec2b822055da0e"}
 
 [[language]]
 name = "sourcepawn"
@@ -5089,7 +5089,7 @@ auto-format = true
 
 [[grammar]]
 name = "caddyfile"
-source = { git = "https://github.com/caddyserver/tree-sitter-caddyfile", rev = "15437433b7deec0f0431fb4a5bedb64ecae01513" }
+source = { git = "https://github.com/caddyserver/tree-sitter-caddyfile", rev = "2cf2bf529928e4b3dd1f43d80504cf5635eb6a41" }
 
 [[language]]
 name = "properties"
@@ -5497,7 +5497,7 @@ formatter = { command = "drools-fmt" }
 
 [[grammar]]
 name = "drools"
-source = { git = "https://github.com/iByteABit256/tree-sitter-drools", rev = "f1404d2a3974dfcfd4193246e763edeeb4b399c1" }
+source = { git = "https://github.com/iByteABit256/tree-sitter-drools", rev = "6571480daaaffc9cb9daada501bbef5b7dd1613d" }
 
 [[language]]
 name = "proverif"
@@ -5642,7 +5642,7 @@ language-servers = [ "mm-lsp-server" ]
 
 [[grammar]]
 name = "metamath"
-source = { git = "https://git.sr.ht/~m4dh0rs3/tree-sitter-metamath", rev = "d6a57b0ddb4feba4a88f8cbb2f497b718e0c5c1d" }
+source = { git = "https://git.sr.ht/~m4dh0rs3/tree-sitter-metamath", rev = "f42e2e0242b0a98ffd57acdfa8f96c0fe9a9c03e" }
 
 [[language]]
 name = "batch"
@@ -5654,4 +5654,4 @@ comment-tokens = ["REM", "::"]
 
 [[grammar]]
 name = "batch"
-source = { git = "https://github.com/wharflab/tree-sitter-batch", rev = "5fc5f54267ef9a78e7a5319b80e092194252aabf" }
+source = { git = "https://github.com/wharflab/tree-sitter-batch", rev = "5bfccb9ec37b510ff930ee5c02d716d71f70b44f" }

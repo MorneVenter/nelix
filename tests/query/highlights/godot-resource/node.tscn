@@ -1,0 +1,12 @@
+[node name="Player" type="Node2D"]
+;^ @type.builtin
+;     ^ @attribute
+;          ^ @string
+animation = &"idle"
+;^ @variable.other.member
+;            ^ @string
+scale = Vector2(1, 2.5)
+;^ @variable.other.member
+;       ^ @constructor
+;               ^ @constant.numeric.integer
+;                  ^ @constant.numeric.float
