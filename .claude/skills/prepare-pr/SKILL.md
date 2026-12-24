@@ -28,7 +28,7 @@ cargo integration-test --locked
 
 | Changed | Also run |
 | --- | --- |
-| Commands, default keys, `languages.toml` | `cargo xtask docgen`, and commit the result |
+| Commands, default keys, settings, `languages.toml` | `cargo xtask docgen`, and commit the result |
 | `runtime/queries` | `cargo xtask query-check` |
 | Highlight queries | `cargo xtask highlight-check` |
 | Indent queries | `cargo xtask indent-check` |

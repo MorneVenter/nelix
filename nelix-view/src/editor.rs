@@ -56,6 +56,7 @@ use arc_swap::{
 };
 
 mod config;
+pub mod settings;
 pub use config::*;
 
 pub const DIR_STACK_CAP: usize = 10;
