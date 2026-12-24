@@ -99,6 +99,8 @@ where
     }
 }
 
+pub type TerminalEvent = Event;
+
 pub fn key(key: nelix_view::input::KeyEvent) -> Event {
     Event::Key(KeyEvent::from(key))
 }

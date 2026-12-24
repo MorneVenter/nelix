@@ -311,7 +311,7 @@ impl MappableCommand {
                     for key in keys.into_iter() {
                         compositor.handle_event(&compositor::Event::Key(key), cx);
                     }
-                    cx.editor.macro_replaying.pop();
+                    cx.jobs.foreground.end_macro(cx.editor);
                 }));
             }
         }
@@ -2825,7 +2825,7 @@ fn replay_macro(cx: &mut Context) {
         // The macro under replay is cleared at the end of the callback, not in the
         // macro replay context, or it will not correctly protect the user from
         // replaying recursively.
-        cx.editor.macro_replaying.pop();
+        cx.jobs.foreground.end_macro(cx.editor);
     }));
 }
 

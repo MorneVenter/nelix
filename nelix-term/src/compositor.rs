@@ -142,6 +142,14 @@ impl Compositor {
             .retain(|component| component.type_name() != type_name);
     }
     pub fn handle_event(&mut self, event: &Event, cx: &mut Context) -> bool {
+        // Input is meant for the text that the running program is about to produce.
+        if cx.jobs.foreground.is_running()
+            && matches!(event, Event::Key(_) | Event::Paste(_) | Event::Mouse(_))
+        {
+            cx.jobs.foreground.hold(event.clone());
+            return false;
+        }
+
         // If it is a key event, a macro is being recorded, and a macro isn't being replayed,
         // push the key event to the recording.
         if let (Event::Key(key), Some((_, keys))) = (event, &mut cx.editor.macro_recording)

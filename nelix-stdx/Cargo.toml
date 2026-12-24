@@ -27,7 +27,8 @@ percent-encoding = "2.3"
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Threading"] }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1", features = ["fs", "thread"] }
+libc = "0.2"
+rustix = { version = "1.1", features = ["fs", "process", "termios", "thread"] }
 
 [dev-dependencies]
 tempfile.workspace = true

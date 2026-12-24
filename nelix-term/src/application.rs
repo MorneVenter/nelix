@@ -22,8 +22,9 @@ use crate::{
     args::Args,
     compositor::{Compositor, Event},
     config::Config,
-    handlers,
-    job::Jobs,
+    ctrl, handlers,
+    job::{Foreground, Jobs, Progress},
+    key,
     keymap::Keymaps,
     ui::{self, overlay::overlaid},
 };
@@ -258,6 +259,12 @@ impl Application {
     }
 
     async fn render(&mut self) {
+        if !self.jobs.foreground.is_interactive() {
+            // It is drawn when the program finishes or has run for a while.
+            self.editor.needs_redraw = false;
+            return;
+        }
+
         if self.compositor.full_redraw {
             self.terminal.clear().expect("Cannot clear the terminal");
             self.compositor.full_redraw = false;
@@ -322,8 +329,11 @@ impl Application {
                         return false;
                     };
                 }
-                Some(event) = input_stream.next() => {
+                Some(event) = input_stream.next(), if self.jobs.foreground.is_interactive() => {
                     self.handle_terminal_events(event).await;
+                }
+                progress = self.jobs.foreground.progress() => {
+                    self.handle_program_progress(progress, input_stream).await;
                 }
                 Some(callback) = self.jobs.callbacks.recv() => {
                     if let Some(job) = self.jobs.handle_callback(&mut self.editor, &mut self.compositor, Ok(Some(callback))) {
@@ -357,7 +367,11 @@ impl Application {
                         // set in `handle_document_write`) can run before the `DocumentSavedEvent` is processed. Slow file I/O on Windows
                         // (atomic_save's rename/fsync dance over the still-open temp file) makes this race observable.
                         // Errors produce an event too, so it cannot hang.
-                        if _idle_handled && self.editor.write_count == 0 {
+                        // A program that the editor waits for is likewise not done yet.
+                        if _idle_handled
+                            && self.editor.write_count == 0
+                            && !self.jobs.foreground.is_running()
+                        {
                             return true;
                         }
                     }
@@ -371,6 +385,44 @@ impl Application {
                 self.editor.reset_idle_timer();
             }
         }
+    }
+
+    async fn handle_program_progress<S>(&mut self, progress: Progress, input_stream: &mut S)
+    where
+        S: Stream<Item = std::io::Result<TerminalEvent>> + Unpin,
+    {
+        match progress {
+            Progress::Finished(result) => {
+                if self.jobs.foreground.has_lent_terminal() {
+                    self.compositor.need_full_redraw();
+                }
+                let mut cx = crate::compositor::Context {
+                    editor: &mut self.editor,
+                    jobs: &mut self.jobs,
+                    scroll: None,
+                };
+                match result {
+                    Ok(finish) => finish(&mut self.compositor, &mut cx),
+                    Err(err) => cx.editor.set_error(err.to_string()),
+                }
+                Foreground::resume(&mut self.compositor, &mut cx);
+                if self.editor.should_close() {
+                    return;
+                }
+            }
+            Progress::Tick => {
+                if !self.jobs.foreground.is_shown() {
+                    // Keys typed so far weren't meant to stop the program, which the user didn't
+                    // know about, so take them in before it is shown.
+                    while let Some(event) = next_ready(input_stream).await {
+                        self.handle_terminal_events(event).await;
+                    }
+                    self.jobs.foreground.show();
+                }
+            }
+            Progress::TerminalLent => return,
+        }
+        self.render().await;
     }
 
     pub fn handle_config_events(&mut self, config_event: ConfigEvent) {
@@ -765,7 +817,17 @@ impl Application {
             }) => false,
             #[cfg(not(windows))]
             event if event.is_escape() => false,
-            event => self.compositor.handle_event(&event.into(), &mut cx),
+            event => {
+                let event = event.into();
+                if cx.jobs.foreground.is_shown()
+                    && matches!(event, Event::Key(key!(Esc) | ctrl!('c')))
+                {
+                    cx.jobs.foreground.interrupt(cx.editor);
+                    true
+                } else {
+                    self.compositor.handle_event(&event, &mut cx)
+                }
+            }
         };
 
         if should_redraw && !self.editor.should_close() {
@@ -1363,6 +1425,8 @@ impl Application {
         //        errors along the way
         let mut errs = Vec::new();
 
+        self.jobs.foreground.shutdown().await;
+
         if let Err(err) = self
             .jobs
             .finish(&mut self.editor, Some(&mut self.compositor))
@@ -1381,6 +1445,22 @@ impl Application {
 
         errs
     }
+}
+
+/// The next item of `stream`, if there is one already.
+async fn next_ready<S: Stream + Unpin>(stream: &mut S) -> Option<S::Item> {
+    use futures_util::StreamExt;
+    use std::task::Poll;
+
+    // Poll with the waker of this task, because a stream may keep the first one it is given.
+    // Tokio's limit on work per poll would make a ready stream look empty.
+    tokio::task::unconstrained(std::future::poll_fn(|cx| {
+        Poll::Ready(match stream.poll_next_unpin(cx) {
+            Poll::Ready(item) => item,
+            Poll::Pending => None,
+        })
+    }))
+    .await
 }
 
 impl ui::menu::Item for lsp::MessageActionItem {

@@ -8,6 +8,7 @@ mod movement;
 mod options;
 mod reverse_selection_contents;
 mod rotate_selection_contents;
+mod shell;
 mod workspace_edit;
 mod write;
 

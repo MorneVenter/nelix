@@ -929,7 +929,11 @@ impl Document {
 
             let args = match fmt_args
                 .iter()
-                .map(|content| expansion::expand(editor, Token::expand(content)))
+                .map(|content| {
+                    expansion::expand(editor, Token::expand(content), &mut |cmd| {
+                        expansion::run_shell(editor, cmd)
+                    })
+                })
                 .collect::<Result<Vec<_>, _>>()
             {
                 Ok(args) => args,

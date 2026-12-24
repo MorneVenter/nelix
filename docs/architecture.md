@@ -143,6 +143,10 @@ its modules.
 
 `keymap.rs` links commands to key combinations.
 
+Nothing may block the event loop, but what is typed after `|sort` has to act on
+the sorted text. `Foreground` in `job/foreground.rs` runs such programs: the loop
+goes on, input is held back until the program is done, and the user can stop it.
+
 
 ### Drawing
 

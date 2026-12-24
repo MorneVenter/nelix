@@ -112,6 +112,10 @@ Normal mode is the default mode when you launch nelix. You can return to it from
 | `Alt-!` | Run shell command, appending output after each selection                         | `shell_append_output` |
 | `$`     | Pipe each selection into shell command, keep selections where command returned 0 | `shell_keep_pipe`     |
 
+If a command takes a moment, the bottom line shows that it is running. Press
+`Esc` or `Ctrl-c` to stop it and leave the text as it was. Other keys you press
+meanwhile take effect once the command is done, so you can type ahead; stopping
+it discards them.
 
 ### Selection manipulation
 

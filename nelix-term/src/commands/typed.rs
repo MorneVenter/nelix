@@ -1730,7 +1730,7 @@ fn append_output(
         return Ok(());
     }
 
-    shell(cx, &args.join(" "), &ShellBehavior::Append);
+    shell(cx, &args.join(" "), ShellBehavior::Append);
     Ok(())
 }
 
@@ -1743,23 +1743,23 @@ fn insert_output(
         return Ok(());
     }
 
-    shell(cx, &args.join(" "), &ShellBehavior::Insert);
+    shell(cx, &args.join(" "), ShellBehavior::Insert);
     Ok(())
 }
 
 fn pipe_to(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow::Result<()> {
-    pipe_impl(cx, args, event, &ShellBehavior::Ignore)
+    pipe_impl(cx, args, event, ShellBehavior::Ignore)
 }
 
 fn pipe(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow::Result<()> {
-    pipe_impl(cx, args, event, &ShellBehavior::Replace)
+    pipe_impl(cx, args, event, ShellBehavior::Replace)
 }
 
 fn pipe_impl(
     cx: &mut compositor::Context,
     args: Args,
     event: PromptEvent,
-    behavior: &ShellBehavior,
+    behavior: ShellBehavior,
 ) -> anyhow::Result<()> {
     if event != PromptEvent::Validate {
         return Ok(());
@@ -1782,7 +1782,7 @@ fn run_shell_command(
     let args = args.join(" ");
 
     let callback = async move {
-        let output = shell_impl_async(&shell, &args, None).await?;
+        let output = run_in_background(&shell, &args).await?;
         let call: job::Callback = Callback::EditorCompositor(Box::new(
             move |editor: &mut Editor, compositor: &mut Compositor| {
                 if !output.trim().is_empty() {

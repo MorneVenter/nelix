@@ -27,19 +27,19 @@ pub(super) fn execute_command_line(
 
 pub(in crate::commands) fn execute_command(
     cx: &mut compositor::Context,
-    cmd: &TypableCommand,
+    cmd: &'static TypableCommand,
     args: &str,
     event: PromptEvent,
 ) -> anyhow::Result<()> {
-    let args = if event == PromptEvent::Validate {
-        Args::parse(args, cmd.signature, true, |token| {
-            expansion::expand(cx.editor, token).map_err(|err| err.into())
-        })
-        .map_err(|err| anyhow!("'{}': {err}", cmd.name))?
-    } else {
-        Args::parse(args, cmd.signature, false, |token| Ok(token.content))
-            .expect("arg parsing cannot fail when validation is turned off")
-    };
+    if event == PromptEvent::Validate {
+        return with_expanded_args(cx, args.to_owned(), cmd.signature, move |cx, args| {
+            args.and_then(|args| (cmd.fun)(cx, args, event))
+                .map_err(|err| anyhow!("'{}': {err}", cmd.name))
+        });
+    }
+
+    let args = Args::parse(args, cmd.signature, false, |token| Ok(token.content))
+        .expect("arg parsing cannot fail when validation is turned off");
 
     (cmd.fun)(cx, args, event).map_err(|err| anyhow!("'{}': {err}", cmd.name))
 }

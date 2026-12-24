@@ -1,3 +1,6 @@
+mod foreground;
+
+pub use foreground::{Finish, Foreground, Progress, TerminalLender};
 use nelix_event::status::StatusMessage;
 use nelix_event::{runtime_local, send_blocking};
 use nelix_view::Editor;
@@ -52,6 +55,7 @@ pub struct Jobs {
     pub wait_futures: FuturesUnordered<JobFuture>,
     pub callbacks: Receiver<Callback>,
     pub status_messages: Receiver<StatusMessage>,
+    pub foreground: Foreground,
 }
 
 impl Job {
@@ -87,6 +91,7 @@ impl Jobs {
             wait_futures: FuturesUnordered::new(),
             callbacks: rx,
             status_messages,
+            foreground: Foreground::new(),
         }
     }
 

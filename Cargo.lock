@@ -2016,6 +2016,7 @@ dependencies = [
  "bitflags 2.13.2",
  "dunce",
  "etcetera",
+ "libc",
  "percent-encoding",
  "regex-automata",
  "regex-cursor",

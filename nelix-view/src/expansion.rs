@@ -1,4 +1,4 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, process::Output};
 
 use nelix_core::command_line::{ExpansionKind, Token, TokenKind, Tokenizer};
 
@@ -99,11 +99,14 @@ impl Variable {
     }
 }
 
-/// Expands the given command line token.
+/// Runs a shell command for a `%sh{..}` expansion and returns its output.
+pub type RunShell<'a> = dyn FnMut(&str) -> Result<String> + 'a;
+
+/// Expands the given command line token, using `shell` to run shell commands.
 ///
 /// Note that the lifetime of the expanded variable is only bound to the input token and not the
 /// `Editor`. See `expand_variable` below for more discussion of lifetimes.
-pub fn expand<'a>(editor: &Editor, token: Token<'a>) -> Result<Cow<'a, str>> {
+pub fn expand<'a>(editor: &Editor, token: Token<'a>, shell: &mut RunShell) -> Result<Cow<'a, str>> {
     // Note: see the `TokenKind` documentation for more details on how each branch should expand.
     match token.kind {
         TokenKind::Unquoted | TokenKind::Quoted(_) => Ok(token.content),
@@ -126,8 +129,12 @@ pub fn expand<'a>(editor: &Editor, token: Token<'a>) -> Result<Cow<'a, str>> {
                 ))
             }
         }
-        TokenKind::Expand => expand_inner(editor, token.content),
-        TokenKind::Expansion(ExpansionKind::Shell) => expand_shell(editor, token.content),
+        TokenKind::Expand => expand_inner(editor, token.content, shell),
+        TokenKind::Expansion(ExpansionKind::Shell) => {
+            // Recursively expand the expansion's content before executing the shell command.
+            let command = expand_inner(editor, token.content, shell)?;
+            shell(&command).map(Cow::Owned)
+        }
         TokenKind::Expansion(ExpansionKind::Register) => expand_register(editor, token.content),
         // Note: see the docs for this variant.
         TokenKind::ExpansionKind => unreachable!(
@@ -136,39 +143,33 @@ pub fn expand<'a>(editor: &Editor, token: Token<'a>) -> Result<Cow<'a, str>> {
     }
 }
 
-/// Expand a shell command.
-pub fn expand_shell<'a>(editor: &Editor, content: Cow<'a, str>) -> Result<Cow<'a, str>> {
+/// Runs a shell command and waits for it, however long it takes. Only for callers that can't let
+/// the event loop go on meanwhile.
+pub fn run_shell(editor: &Editor, command: &str) -> Result<String> {
     use std::process::{Command, Stdio};
 
-    // Recursively expand the expansion's content before executing the shell command.
-    let content = expand_inner(editor, content)?;
-
     let config = editor.config();
-    let shell = &config.shell;
-    let mut process = Command::new(&shell[0]);
-    process
-        .args(&shell[1..])
-        .arg(content.as_ref())
+    let Some((program, args)) = config.shell.split_first() else {
+        bail!("No shell set");
+    };
+    let output = Command::new(program)
+        .args(args)
+        .arg(command)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|err| anyhow!("Failed to start shell: {err}"))?;
+    Ok(shell_output(command, &output))
+}
 
-    // TODO: there is no protection here against a shell command taking a long time.
-    // Ideally you should be able to hit `<ret>` in command mode and then be able to
-    // cancel the invocation (for example with `<C-c>`) if it takes longer than you'd
-    // like.
-    let output = match process.spawn() {
-        Ok(process) => process.wait_with_output()?,
-        Err(err) => {
-            bail!("Failed to start shell: {err}");
-        }
-    };
-
+/// The text that a shell expansion is replaced with, given the output of its command.
+pub fn shell_output(command: &str, output: &Output) -> String {
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
 
     if !output.stderr.is_empty() {
         log::warn!(
-            "Shell expansion command `{content}` failed: {}",
+            "Shell expansion command `{command}` failed: {}",
             String::from_utf8_lossy(&output.stderr)
         );
     }
@@ -180,8 +181,7 @@ pub fn expand_shell<'a>(editor: &Editor, content: Cow<'a, str>) -> Result<Cow<'a
             text.pop();
         }
     }
-
-    Ok(Cow::Owned(text))
+    text
 }
 
 /// Expand a register's contents
@@ -201,7 +201,11 @@ pub fn expand_register<'a>(editor: &Editor, content: Cow<'a, str>) -> Result<Cow
 }
 
 /// Expand a token's contents recursively.
-fn expand_inner<'a>(editor: &Editor, content: Cow<'a, str>) -> Result<Cow<'a, str>> {
+fn expand_inner<'a>(
+    editor: &Editor,
+    content: Cow<'a, str>,
+    shell: &mut RunShell,
+) -> Result<Cow<'a, str>> {
     let mut escaped = String::new();
     let mut start = 0;
 
@@ -223,7 +227,7 @@ fn expand_inner<'a>(editor: &Editor, content: Cow<'a, str>) -> Result<Cow<'a, st
                 .unwrap()
                 .map_err(|err| anyhow!("{err}"))?;
             // expand it (this is the recursive part),
-            let expanded = expand(editor, token)?;
+            let expanded = expand(editor, token, shell)?;
             escaped.push_str(expanded.as_ref());
             // and move forward to the end of the expansion.
             start = idx + tokenizer.pos();
