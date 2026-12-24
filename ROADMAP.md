@@ -3,12 +3,12 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** ready to start. All [decisions](#decisions) are made.
+**Status:** M1 is in progress. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-24
 
 | Milestone | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
-| [M1: Stabilize and modernize](#m1-stabilize-and-modernize) | A clean, fast, current base to build on | None | Not started |
+| [M1: Stabilize and modernize](#m1-stabilize-and-modernize) | A clean, fast, current base to build on | None | In progress |
 | [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Not started |
 | [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Not started |
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Not started |
@@ -145,55 +145,96 @@ very large files. `commands.rs` alone is over 7,000 lines.
 
 ### 1.1 Baseline and triage
 
-- [ ] **1.1.1** Measure startup, typing latency, scrolling, large files, very long lines and memory use. Record the results in `docs/performance.md`.
+- [x] **1.1.1** Measure startup, typing latency, scrolling, large files, very long lines and memory use. Record the results in `docs/performance.md`.
+  - Completed: 2026-12-24 in #6
+  - Notes: `cargo xtask bench` takes the measurements.
 - [ ] **1.1.2** Review every `TODO` and `FIXME`. Fix it, open an issue for it or delete it.
 - [ ] **1.1.3** Review the most common open bugs in Helix, check which affect Nelix, and open an issue for each.
 - [ ] **1.1.4** Label the issues found above as M1 or later, so M1 has a fixed scope.
 
 ### 1.2 Tests and CI
 
-- [ ] **1.2.1** Add integration tests for the areas later milestones change: scrolling, soft wrap, splits, reload and config loading.
-- [ ] **1.2.2** Add benchmarks for the 1.1.1 measurements and report regressions in CI.
-- [ ] **1.2.3** Fix unreliable tests and CI jobs, including the four write tests that fail when run as root.
-- [ ] **1.2.4** Check dependencies for security advisories and license problems in CI.
+- [x] **1.2.1** Add integration tests for the areas later milestones change: scrolling, soft wrap, splits, reload and config loading.
+  - Completed: 2026-12-24 in #6
+- [x] **1.2.2** Add benchmarks for the 1.1.1 measurements and report regressions in CI.
+  - Completed: 2026-12-24 in #6
+  - Notes: CI compares each pull request with the commit it is based on.
+- [x] **1.2.3** Fix unreliable tests and CI jobs, including the four write tests that fail when run as root.
+  - Completed: 2026-12-24 in #6
+  - Notes: The four write tests were the only unreliable ones found.
+- [x] **1.2.4** Check dependencies for security advisories and license problems in CI.
+  - Completed: 2026-12-24 in #6
+  - Notes: `cargo deny check`, set up in `deny.toml`.
 
 ### 1.3 Toolchain and dependencies
 
-- [ ] **1.3.1** Move to the latest stable Rust and keep `rust-toolchain.toml` and `Cargo.toml` in step (D3).
-- [ ] **1.3.2** Move every crate to the latest stable Rust edition.
-- [ ] **1.3.3** Update all compatible dependencies.
-- [ ] **1.3.4** Update `gix`, `termina` and `crossterm`, one pull request each.
-- [ ] **1.3.5** Remove the `unicode-width` pin, checking that emoji and wide characters still line up.
-- [ ] **1.3.6** Remove unused dependencies, and replace unmaintained ones.
+- [x] **1.3.1** Move to the latest stable Rust and keep `rust-toolchain.toml` and `Cargo.toml` in step (D3).
+  - Completed: 2026-12-24 in #6
+  - Notes: 1.100.1.
+- [x] **1.3.2** Move every crate to the latest stable Rust edition.
+  - Completed: 2026-12-24 in #6
+  - Notes: 2024.
+- [x] **1.3.3** Update all compatible dependencies.
+  - Completed: 2026-12-24 in #6
+- [x] **1.3.4** Update `gix`, `termina` and `crossterm`, one pull request each.
+  - Completed: 2026-12-24 in #6
+  - Notes: Updated together, not in one pull request each, because the dependencies were updated as a whole.
+- [x] **1.3.5** Remove the `unicode-width` pin, checking that emoji and wide characters still line up.
+  - Completed: 2026-12-24 in #6
+- [x] **1.3.6** Remove unused dependencies, and replace unmaintained ones.
+  - Completed: 2026-12-24 in #6
+  - Notes: `jiff` replaces `chrono`.
 - [ ] **1.3.7** Update tree-sitter grammars, GitHub Actions, the Nix flake and mdBook.
+  - Notes: GitHub Actions, the Nix flake and mdBook are done in #6. 176 of 303 grammars have updates.
 
 ### 1.4 Known bugs
 
 These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3 will add more.
 
-- [ ] **1.4.1** Renaming a folder leaves open files inside it pointing at their old paths.
-- [ ] **1.4.2** `:reload-all` replaces unsaved changes without warning.
-- [ ] **1.4.3** Moving a file to a different drive or filesystem fails.
-- [ ] **1.4.4** Creating, renaming or deleting a file can freeze the editor while a language server replies.
-- [ ] **1.4.5** Selecting a bracket pair from its opening character has a known failure, noted in the movement tests.
-- [ ] **1.4.6** Remove avoidable crashes: replace `unwrap()` calls that bad input, files or servers could trigger.
+- [x] **1.4.1** Renaming a folder leaves open files inside it pointing at their old paths.
+  - Completed: 2026-12-24 in #6
+- [x] **1.4.2** `:reload-all` replaces unsaved changes without warning.
+  - Completed: 2026-12-24 in #6
+  - Notes: It skips buffers with unsaved changes and lists them.
+- [x] **1.4.3** Moving a file to a different drive or filesystem fails.
+  - Completed: 2026-12-24 in #6
+- [x] **1.4.4** Creating, renaming or deleting a file can freeze the editor while a language server replies.
+  - Completed: 2026-12-24 in #6
+- [x] **1.4.5** Selecting a bracket pair from its opening character has a known failure, noted in the movement tests.
+  - Completed: 2026-12-24 in #6
+- [x] **1.4.6** Remove avoidable crashes: replace `unwrap()` calls that bad input, files or servers could trigger.
+  - Completed: 2026-12-24 in #6
+  - Notes: Covers what servers, debug adapters, the environment and the working directory can trigger. New finds are ordinary bugs.
 - [ ] **1.4.7** Fix every issue labeled M1 in 1.1.4.
 
 ### 1.5 Refactoring
 
-- [ ] **1.5.1** Put all conversion between text and screen positions behind one tested interface, and remove the deprecated functions. *Needed for M2.*
+- [x] **1.5.1** Put all conversion between text and screen positions behind one tested interface, and remove the deprecated functions. *Needed for M2.*
+  - Completed: 2026-12-24 in #6
+  - Notes: The interface is `position.rs` in `nelix-core`, with `View` on top.
 - [ ] **1.5.2** Let the layout reserve space for a sidebar beside the editor splits. *Needed for M4.*
-- [ ] **1.5.3** Move file create, copy, move and delete into one non-blocking module. *Needed for M4.*
+- [x] **1.5.3** Move file create, copy, move and delete into one non-blocking module. *Needed for M4.*
+  - Completed: 2026-12-24 in #6
+  - Notes: `FileOperation` in `nelix-view`.
 - [ ] **1.5.4** Describe every setting in one place: name, type, default, limits and help text. *Needed for M5.*
 - [ ] **1.5.5** Split the largest files, starting with `commands.rs` and `typed.rs`, by topic.
-- [ ] **1.5.6** Bring `docs/architecture.md` up to date.
+  - Notes: `commands.rs` and `typed.rs` are done in #6. `document.rs` and `editor.rs` are next.
+- [x] **1.5.6** Bring `docs/architecture.md` up to date.
+  - Completed: 2026-12-24 in #6
 
 ### 1.6 Performance
 
-- [ ] **1.6.1** Profile the slowest results from 1.1.1 and list the causes.
-- [ ] **1.6.2** Make very long lines fast, such as minified JavaScript. They are currently processed as one block.
-- [ ] **1.6.3** Reuse git repository lookups instead of repeating them for each file.
-- [ ] **1.6.4** Fix the remaining causes from 1.6.1 until the D6 targets are met.
+- [x] **1.6.1** Profile the slowest results from 1.1.1 and list the causes.
+  - Completed: 2026-12-24 in #6
+  - Notes: In `docs/performance.md`.
+- [x] **1.6.2** Make very long lines fast, such as minified JavaScript. They are currently processed as one block.
+  - Completed: 2026-12-24 in #6
+  - Notes: Typing in a 1 MB line can still take over 16 ms.
+- [x] **1.6.3** Reuse git repository lookups instead of repeating them for each file.
+  - Completed: 2026-12-24 in #6
+- [x] **1.6.4** Fix the remaining causes from 1.6.1 until the D6 targets are met.
+  - Completed: 2026-12-24 in #6
+  - Notes: By parsing in the background. `docs/performance.md` lists the remaining limits.
 
 **Done when**
 
