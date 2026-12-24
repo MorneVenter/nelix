@@ -1,0 +1,17 @@
+Table users {
+//^ @keyword
+//    ^ @type
+  id integer [pk, note: 'key']
+//^ @variable.other.member
+//   ^ @type.builtin
+//            ^ @attribute
+//                      ^ @string
+}
+Enum status { active }
+//^ @keyword
+//   ^ @type
+//            ^ @constant
+Ref: posts.user_id > users.id
+//^ @keyword
+//                 ^ @operator
+//                         ^ @variable.other.member

@@ -4,7 +4,10 @@
 (property (path) @variable.other.member)
 (constructor (identifier) @constructor)
 
-(string) @string
+[
+  (string)
+  (string_name)
+] @string
 (integer) @constant.numeric.integer
 (float) @constant.numeric.float
 

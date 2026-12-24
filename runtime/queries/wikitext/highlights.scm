@@ -46,6 +46,23 @@
   )
 )
 
+(parser_function_name) @function.builtin
+[
+  (function_prefix)
+  (function_delimiter)
+] @punctuation.special
+(param_text) @string
+
+(gallery_filename) @string.special.path
+
+(math
+  content: (raw_text) @markup.raw.block)
+
+["<syntaxhighlight" "</syntaxhighlight>"] @tag
+"lang" @attribute
+(code_language) @string
+(code) @markup.raw.block
+
 (comment) @comment
 
 [

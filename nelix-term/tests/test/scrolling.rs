@@ -181,25 +181,20 @@ async fn soft_wrap_moves_by_the_lines_on_screen() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_edit_in_one_split_does_not_scroll_the_other() -> anyhow::Result<()> {
     let (_file, mut app) = app_with_text(&numbered_lines(500))?;
-    test_key_sequences(
+    // The second split stays at line 300 while the first adds lines above it.
+    test_key_sequence(
         &mut app,
-        vec![
-            // The second split stays at line 300 while the first adds lines above it.
-            (
-                Some("300jzz<C-w>vgg3Onew<esc><C-w>w"),
-                Some(&|app| {
-                    let (view, doc) = current_ref!(app.editor);
-                    let (top, cursor, height) = position(app);
-                    assert_eq!(cursor, 303);
-                    assert_eq!(top, cursor - (height - 1) / 2);
-                    assert_eq!(doc.text().line(cursor), "300\n");
-                    assert_eq!(app.editor.tree.views().count(), 2);
-                    assert_eq!(view.doc, doc.id());
-                }),
-            ),
-            (Some(":qa!<ret>"), None),
-        ],
-        true,
+        Some("300jzz<C-w>vgg3Onew<esc><C-w>w"),
+        Some(&|app| {
+            let (view, doc) = current_ref!(app.editor);
+            let (top, cursor, height) = position(app);
+            assert_eq!(cursor, 303);
+            assert_eq!(top, cursor - (height - 1) / 2);
+            assert_eq!(doc.text().line(cursor), "300\n");
+            assert_eq!(app.editor.tree.views().count(), 2);
+            assert_eq!(view.doc, doc.id());
+        }),
+        false,
     )
     .await
 }

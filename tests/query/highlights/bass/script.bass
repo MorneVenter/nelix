@@ -1,0 +1,9 @@
+(def   x true)
+;        ^ @constant.builtin.boolean
+(def   n [-12 "a\nb"])
+;         ^ @constant.numeric.integer
+;             ^ @string
+;               ^ @constant.character.escape
+(from  ./sub/dir ($ .ls))
+;      ^ @string.special.path
+;                   ^ @string.special.path

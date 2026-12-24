@@ -38,7 +38,7 @@ pub fn initialize_log_file(specified_file: Option<PathBuf>) {
 /// 4. `NELIX_DEFAULT_RUNTIME` (if environment variable is set *at build time*)
 /// 5. subdirectory of path to nelix executable (always included)
 ///
-/// Postcondition: returns at least two paths (they might not exist).
+/// Postcondition: returns at least one path (it might not exist).
 fn prioritize_runtime_dirs() -> Vec<PathBuf> {
     const RT_DIR: &str = "runtime";
     // Adding higher priority first
@@ -68,12 +68,13 @@ fn prioritize_runtime_dirs() -> Vec<PathBuf> {
 
     // fallback to location of the executable being run
     // canonicalize the path in case the executable is symlinked
-    let exe_rt_dir = std::env::current_exe()
+    if let Some(exe_rt_dir) = std::env::current_exe()
         .ok()
-        .and_then(|path| std::fs::canonicalize(path).ok())
-        .and_then(|path| path.parent().map(|path| path.to_path_buf().join(RT_DIR)))
-        .unwrap();
-    rt_dirs.push(exe_rt_dir);
+        .map(|path| std::fs::canonicalize(&path).unwrap_or(path))
+        .and_then(|path| Some(path.parent()?.join(RT_DIR)))
+    {
+        rt_dirs.push(exe_rt_dir);
+    }
     rt_dirs
 }
 

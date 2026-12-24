@@ -11,7 +11,10 @@
 
 (anon_function) @local.scope
 ((function_statement
-  (function_name) @local.definition.function) @local.scope)
+  name: [
+    (identifier)
+    (table_function_name)
+  ] @local.definition.function) @local.scope)
 
 (program) @local.scope
 (if_statement) @local.scope

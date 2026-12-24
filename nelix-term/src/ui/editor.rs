@@ -3,7 +3,7 @@ use crate::{
     compositor::{Component, Context, Event, EventResult},
     events::{OnModeSwitch, PostCommand},
     handlers::completion::CompletionItem,
-    key,
+    job, key,
     keymap::{KeymapResult, Keymaps},
     ui::{
         Completion, ProgressSpinners,
@@ -26,13 +26,13 @@ use nelix_core::{
 use nelix_view::{
     Document, Editor, Theme, View, ViewId,
     annotations::diagnostics::DiagnosticFilter,
-    document::{Mode, SCRATCH_BUFFER_NAME},
+    document::{Mode, SCRATCH_BUFFER_NAME, SavePoint},
     editor::{CompleteAction, CursorShapeConfig},
     graphics::{Color, CursorKind, Modifier, Rect, Style},
     input::{KeyEvent, MouseButton, MouseEvent, MouseEventKind},
     keyboard::{KeyCode, KeyModifiers},
 };
-use std::{mem::take, num::NonZeroUsize, ops, path::PathBuf, rc::Rc};
+use std::{mem::take, num::NonZeroUsize, ops, path::PathBuf, rc::Rc, sync::Arc};
 
 use tui::{buffer::Buffer as Surface, text::Span};
 
@@ -42,6 +42,8 @@ pub struct EditorView {
     pseudo_pending: Vec<KeyEvent>,
     pub(crate) last_insert: (commands::MappableCommand, Vec<InsertEvent>),
     pub(crate) completion: Option<Completion>,
+    /// Run once the completion menu is closed.
+    pub(crate) after_completion: Vec<job::Callback>,
     spinners: ProgressSpinners,
     /// Tracks if the terminal window is focused by reaction to terminal focus events
     terminal_focused: bool,
@@ -58,6 +60,16 @@ pub enum InsertEvent {
     RequestCompletion,
 }
 
+/// Repeating the last insert, which can be interrupted by programs that it runs.
+#[derive(Default)]
+struct InsertRepeat {
+    /// How often to start over once `events` is empty.
+    count: usize,
+    events: std::vec::IntoIter<InsertEvent>,
+    last_savepoint: Option<Arc<SavePoint>>,
+    last_request_savepoint: Option<Arc<SavePoint>>,
+}
+
 impl EditorView {
     pub fn new(keymaps: Keymaps) -> Self {
         Self {
@@ -66,6 +78,7 @@ impl EditorView {
             pseudo_pending: Vec::new(),
             last_insert: (commands::MappableCommand::normal_mode, Vec::new()),
             completion: None,
+            after_completion: Vec::new(),
             spinners: ProgressSpinners::default(),
             terminal_focused: true,
         }
@@ -359,7 +372,6 @@ impl EditorView {
         let unnecessary = theme.find_highlight_exact("diagnostic.unnecessary");
         let deprecated = theme.find_highlight_exact("diagnostic.deprecated");
 
-        let mut default_vec = Vec::new();
         let mut info_vec = Vec::new();
         let mut hint_vec = Vec::new();
         let mut warning_vec = Vec::new();
@@ -385,16 +397,15 @@ impl EditorView {
 
         for diagnostic in doc.diagnostics() {
             // Separate diagnostics into different Vecs by severity.
-            let vec = match diagnostic.severity {
-                Some(Severity::Info) => &mut info_vec,
-                Some(Severity::Hint) => &mut hint_vec,
-                Some(Severity::Warning) => &mut warning_vec,
-                Some(Severity::Error) => &mut error_vec,
-                _ => &mut default_vec,
+            let vec = match diagnostic.severity() {
+                Severity::Info => &mut info_vec,
+                Severity::Hint => &mut hint_vec,
+                Severity::Warning => &mut warning_vec,
+                Severity::Error => &mut error_vec,
             };
 
             // If the diagnostic has tags and a non-warning/error severity, skip rendering
-            // the diagnostic as info/hint/default and only render it as unnecessary/deprecated
+            // the diagnostic as info/hint and only render it as unnecessary/deprecated
             // instead. For warning/error diagnostics, render both the severity highlight and
             // the tag highlight.
             if diagnostic.tags.is_empty()
@@ -422,10 +433,6 @@ impl EditorView {
             }
         }
 
-        overlay_highlights.push(OverlayHighlights::Homogeneous {
-            highlight: get_scope_of("diagnostic"),
-            ranges: default_vec,
-        });
         if let Some(highlight) = unnecessary {
             overlay_highlights.push(OverlayHighlights::Homogeneous {
                 highlight,
@@ -926,14 +933,38 @@ impl EditorView {
         cxt: &mut commands::Context,
         event: KeyEvent,
     ) -> Option<KeymapResult> {
-        let mut last_mode = mode;
         self.pseudo_pending.extend(self.keymaps.pending());
         let key_result = self.keymaps.get(mode, event);
         cxt.editor.autoinfo = self.keymaps.sticky().map(|node| node.infobox());
 
-        let mut execute_command = |command: &commands::MappableCommand| {
+        match key_result {
+            KeymapResult::Matched(command) => self.run_commands(vec![command], mode, cxt),
+            KeymapResult::MatchedSequence(commands) => self.run_commands(commands, mode, cxt),
+            KeymapResult::Pending(node) => cxt.editor.autoinfo = Some(node.infobox()),
+            KeymapResult::NotFound | KeymapResult::Cancelled(_) => return Some(key_result),
+        }
+        None
+    }
+
+    /// Runs the commands that a key is bound to. If one of them starts a program that the editor
+    /// waits for, the rest follow once it is done.
+    fn run_commands(
+        &mut self,
+        commands: Vec<commands::MappableCommand>,
+        mut last_mode: Mode,
+        cxt: &mut commands::Context,
+    ) {
+        let mut commands = commands.into_iter();
+        while let Some(command) = commands.next() {
             command.execute(cxt);
-            nelix_event::dispatch(PostCommand { command, cx: cxt });
+            // The command closed the last view, there is nothing left to act on.
+            if cxt.editor.should_close() {
+                return;
+            }
+            nelix_event::dispatch(PostCommand {
+                command: &command,
+                cx: cxt,
+            });
 
             let current_mode = cxt.editor.mode();
             if current_mode != last_mode {
@@ -948,27 +979,83 @@ impl EditorView {
                 if current_mode == Mode::Insert {
                     // how we entered insert mode is important, and we should track that so
                     // we can repeat the side effect.
-                    self.last_insert.0 = command.clone();
+                    self.last_insert.0 = command;
                     self.last_insert.1.clear();
                 }
             }
 
             last_mode = current_mode;
-        };
 
-        match &key_result {
-            KeymapResult::Matched(command) => {
-                execute_command(command);
+            // Commands like `:reload` or `:sh` need the file that `:write` before them writes in
+            // the background.
+            if let Some(commands::MappableCommand::Typable { .. }) = commands.as_slice().first()
+                && (cxt.editor.write_count > 0 || !cxt.jobs.wait_futures.is_empty())
+                && let Err(err) = cxt.block_try_flush_writes()
+            {
+                cxt.editor.set_error(err.to_string());
+                return;
             }
-            KeymapResult::Pending(node) => cxt.editor.autoinfo = Some(node.infobox()),
-            KeymapResult::MatchedSequence(commands) => {
-                for command in commands {
-                    execute_command(command);
-                }
+
+            if cxt.jobs.foreground.is_running() && commands.len() > 0 {
+                let rest = commands.collect();
+                Self::defer(cxt, move |view, cxt| {
+                    view.run_commands(rest, last_mode, cxt)
+                });
+                return;
             }
-            KeymapResult::NotFound | KeymapResult::Cancelled(_) => return Some(key_result),
         }
-        None
+    }
+
+    /// Runs `rest`, the remainder of what a key does, once the current program is done.
+    fn defer(
+        cxt: &mut commands::Context,
+        rest: impl FnOnce(&mut Self, &mut commands::Context) + 'static,
+    ) {
+        let (count, register) = (cxt.count, cxt.register);
+        cxt.jobs.foreground.defer(move |compositor, cx| {
+            let Some(view) = compositor.find::<Self>() else {
+                return;
+            };
+            let mut cxt = commands::Context {
+                editor: cx.editor,
+                count,
+                register,
+                callback: Vec::new(),
+                on_next_key_callback: None,
+                jobs: cx.jobs,
+            };
+            rest(view, &mut cxt);
+            if cxt.on_next_key_callback.is_some() {
+                view.on_next_key = cxt.on_next_key_callback.take();
+            }
+
+            let callbacks = take(&mut cxt.callback);
+            if cx.editor.should_close() {
+                return;
+            }
+            Self::finish_edit(cx.editor);
+            for callback in callbacks {
+                callback(compositor, cx);
+            }
+        });
+    }
+
+    /// Scrolls to the cursor and commits an undo step, as after every key.
+    pub(crate) fn finish_edit(editor: &mut Editor) {
+        if editor.should_close() {
+            return;
+        }
+        let config = editor.config();
+        let mode = editor.mode();
+        let (view, doc) = current!(editor);
+
+        view.ensure_cursor_in_view(doc, config.scrolloff);
+
+        // Store a history state if not in insert mode. This also takes care of
+        // committing changes when leaving insert mode.
+        if mode != Mode::Insert {
+            doc.append_changes_to_history(view);
+        }
     }
 
     fn insert_mode(&mut self, cx: &mut commands::Context, event: KeyEvent) {
@@ -981,21 +1068,92 @@ impl EditorView {
                         commands::insert::insert_char(cx, ch)
                     }
                 }
-                KeymapResult::Cancelled(pending) => {
-                    for ev in pending {
-                        match ev.char() {
-                            Some(ch) => commands::insert::insert_char(cx, ch),
-                            None => {
-                                if let KeymapResult::Matched(command) =
-                                    self.keymaps.get(Mode::Insert, ev)
-                                {
-                                    command.execute(cx);
-                                }
-                            }
-                        }
+                KeymapResult::Cancelled(mut pending) => {
+                    // The last key doesn't continue the sequence, but has a meaning of its own.
+                    // An escape isn't part of `pending`. It only dismisses keys without text.
+                    let last_key = if pending.last() != Some(&event) {
+                        pending
+                            .iter()
+                            .any(|key| key.unmodified_char().is_some())
+                            .then_some(event)
+                    } else if pending.len() > 1 {
+                        pending.pop()
+                    } else {
+                        None
+                    };
+                    for ch in pending.iter().filter_map(KeyEvent::unmodified_char) {
+                        commands::insert::insert_char(cx, ch)
+                    }
+                    if let Some(key) = last_key {
+                        self.insert_mode(cx, key);
                     }
                 }
                 _ => unreachable!(),
+            }
+        }
+    }
+
+    /// Repeats the last insert, continuing from where `repeat` left off.
+    fn repeat_insert(&mut self, cxt: &mut commands::Context, mut repeat: InsertRepeat) {
+        loop {
+            if cxt.editor.should_close() {
+                return;
+            }
+            match repeat.events.next() {
+                Some(event) => self.repeat_insert_event(cxt, event, &mut repeat),
+                None if repeat.count == 0 => return,
+                None => {
+                    // first execute whatever put us into insert mode
+                    self.last_insert.0.execute(cxt);
+                    // then replay the inputs
+                    repeat = InsertRepeat {
+                        count: repeat.count - 1,
+                        events: self.last_insert.1.clone().into_iter(),
+                        last_savepoint: None,
+                        last_request_savepoint: None,
+                    };
+                }
+            }
+            if cxt.jobs.foreground.is_running() {
+                Self::defer(cxt, move |view, cxt| view.repeat_insert(cxt, repeat));
+                return;
+            }
+        }
+    }
+
+    fn repeat_insert_event(
+        &mut self,
+        cxt: &mut commands::Context,
+        event: InsertEvent,
+        repeat: &mut InsertRepeat,
+    ) {
+        match event {
+            InsertEvent::Key(key) => self.insert_mode(cxt, key),
+            InsertEvent::CompletionApply {
+                trigger_offset,
+                changes,
+            } => {
+                let (view, doc) = current!(cxt.editor);
+
+                if let Some(last_savepoint) = repeat.last_savepoint.as_deref() {
+                    doc.restore(view, last_savepoint, true);
+                }
+
+                let text = doc.text().slice(..);
+                let cursor = doc.selection(view.id).primary().cursor(text);
+
+                let tx = Transaction::change(
+                    doc.text(),
+                    shift_changes(changes, trigger_offset, cursor, text.len_chars()).into_iter(),
+                );
+                doc.apply(&tx, view.id);
+            }
+            InsertEvent::TriggerCompletion => {
+                repeat.last_savepoint = take(&mut repeat.last_request_savepoint);
+            }
+            InsertEvent::RequestCompletion => {
+                let (view, doc) = current!(cxt.editor);
+                repeat.last_request_savepoint = Some(doc.savepoint(view));
             }
         }
     }
@@ -1018,50 +1176,14 @@ impl EditorView {
             }
             // special handling for repeat operator
             (key!('.'), _) if self.keymaps.pending().is_empty() => {
-                for _ in 0..cxt.editor.count.map_or(1, NonZeroUsize::into) {
-                    // first execute whatever put us into insert mode
-                    self.last_insert.0.execute(cxt);
-                    let mut last_savepoint = None;
-                    let mut last_request_savepoint = None;
-                    // then replay the inputs
-                    for key in self.last_insert.1.clone() {
-                        match key {
-                            InsertEvent::Key(key) => self.insert_mode(cxt, key),
-                            InsertEvent::CompletionApply {
-                                trigger_offset,
-                                changes,
-                            } => {
-                                let (view, doc) = current!(cxt.editor);
-
-                                if let Some(last_savepoint) = last_savepoint.as_deref() {
-                                    doc.restore(view, last_savepoint, true);
-                                }
-
-                                let text = doc.text().slice(..);
-                                let cursor = doc.selection(view.id).primary().cursor(text);
-
-                                let shift_position = |pos: usize| -> usize {
-                                    (pos + cursor).saturating_sub(trigger_offset)
-                                };
-
-                                let tx = Transaction::change(
-                                    doc.text(),
-                                    changes.iter().cloned().map(|(start, end, t)| {
-                                        (shift_position(start), shift_position(end), t)
-                                    }),
-                                );
-                                doc.apply(&tx, view.id);
-                            }
-                            InsertEvent::TriggerCompletion => {
-                                last_savepoint = take(&mut last_request_savepoint);
-                            }
-                            InsertEvent::RequestCompletion => {
-                                let (view, doc) = current!(cxt.editor);
-                                last_request_savepoint = Some(doc.savepoint(view));
-                            }
-                        }
-                    }
-                }
+                let count = cxt.editor.count.map_or(1, NonZeroUsize::into);
+                self.repeat_insert(
+                    cxt,
+                    InsertRepeat {
+                        count,
+                        ..InsertRepeat::default()
+                    },
+                );
                 cxt.editor.count = None;
             }
             _ => {
@@ -1111,8 +1233,16 @@ impl EditorView {
         Some(area)
     }
 
+    /// Lets the next key complete a command that was started outside of this view.
+    pub(crate) fn set_on_next_key(&mut self, callback: Option<(OnKeyCallback, OnKeyCallbackKind)>) {
+        self.on_next_key = callback;
+    }
+
     pub fn clear_completion(&mut self, editor: &mut Editor) -> Option<OnKeyCallback> {
         self.completion = None;
+        for callback in take(&mut self.after_completion) {
+            tokio::spawn(job::dispatch_callback(callback));
+        }
         let mut on_next_key: Option<OnKeyCallback> = None;
         editor.handlers.completions.request_controller.restart();
         editor.handlers.completions.active_completions.clear();
@@ -1161,6 +1291,22 @@ impl EditorView {
 
         EventResult::Ignored(None)
     }
+}
+
+/// Moves the changes of a completion accepted at `trigger_offset` to `cursor` to repeat it there.
+///
+/// The repeated completion can replace more text than there is around the cursor.
+fn shift_changes(
+    changes: Vec<Change>,
+    trigger_offset: usize,
+    cursor: usize,
+    len: usize,
+) -> Vec<Change> {
+    let shift = |pos: usize| (pos + cursor).saturating_sub(trigger_offset).min(len);
+    changes
+        .into_iter()
+        .map(|(start, end, text)| (shift(start), shift(end), text))
+        .collect()
 }
 
 /// Whether the focused doc's workspace is in restricted mode and running `trust` would
@@ -1448,6 +1594,11 @@ impl Component for EditorView {
         event: &Event,
         context: &mut crate::compositor::Context,
     ) -> EventResult {
+        // A macro can close the last view and go on.
+        if context.editor.should_close() {
+            return EventResult::Ignored(None);
+        }
+
         let mut cx = commands::Context {
             editor: context.editor,
             count: None,
@@ -1562,17 +1713,7 @@ impl Component for EditorView {
                     return EventResult::Ignored(None);
                 }
 
-                let config = cx.editor.config();
-                let mode = cx.editor.mode();
-                let (view, doc) = current!(cx.editor);
-
-                view.ensure_cursor_in_view(doc, config.scrolloff);
-
-                // Store a history state if not in insert mode. This also takes care of
-                // committing changes when leaving insert mode.
-                if mode != Mode::Insert {
-                    doc.append_changes_to_history(view);
-                }
+                Self::finish_edit(cx.editor);
                 let callback = if callbacks.is_empty() {
                     None
                 } else {
@@ -1653,7 +1794,16 @@ impl Component for EditorView {
         let mut status_msg_width = 0;
 
         // render status msg
-        if let Some((status_msg, severity)) = &cx.editor.status_msg {
+        if let Some(message) = cx.jobs.foreground.message() {
+            status_msg_width = message.width();
+            surface.set_stringn(
+                area.x,
+                area.y + area.height.saturating_sub(1),
+                &message,
+                area.width as usize,
+                cx.editor.theme.get("ui.text"),
+            );
+        } else if let Some((status_msg, severity)) = &cx.editor.status_msg {
             status_msg_width = status_msg.width();
             use nelix_view::editor::Severity;
             let style = if *severity == Severity::Error {
@@ -1753,5 +1903,85 @@ fn canonicalize_key(key: &mut KeyEvent) {
     } = key
     {
         key.modifiers.remove(KeyModifiers::SHIFT)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use arc_swap::ArcSwap;
+    use nelix_core::syntax;
+
+    use super::*;
+
+    #[test]
+    fn repeated_completion_stays_in_the_document() {
+        let changes = vec![(4, 9, Some("word".into()))];
+        assert_eq!(
+            shift_changes(changes.clone(), 6, 7, 20),
+            [(5, 10, Some("word".into()))]
+        );
+        // Fewer characters follow the cursor than followed the original completion.
+        assert_eq!(
+            shift_changes(changes.clone(), 6, 7, 8),
+            [(5, 8, Some("word".into()))]
+        );
+        // Fewer characters precede it.
+        assert_eq!(
+            shift_changes(changes, 6, 1, 20),
+            [(0, 4, Some("word".into()))]
+        );
+    }
+
+    /// The fallback for a theme without a `diagnostic` style looks like the cursor.
+    #[test]
+    fn diagnostic_without_severity_looks_like_a_warning() {
+        let mut doc = Document::from(
+            "text".into(),
+            None,
+            Arc::new(ArcSwap::new(
+                Arc::new(nelix_view::editor::Config::default()),
+            )),
+            Arc::new(ArcSwap::from_pointee(syntax::Loader::default())),
+        );
+        let diagnostic = nelix_core::Diagnostic {
+            range: nelix_core::diagnostic::Range { start: 0, end: 4 },
+            ends_at_word: true,
+            starts_at_word: true,
+            zero_width: false,
+            line: 0,
+            message: "message".to_string(),
+            severity: None,
+            code: None,
+            provider: nelix_core::diagnostic::DiagnosticProvider::Lsp {
+                server_id: Default::default(),
+                identifier: None,
+            },
+            tags: Vec::new(),
+            source: None,
+            data: None,
+        };
+        doc.replace_diagnostics([diagnostic], &[], None);
+        let theme: toml::Value = toml::from_str(
+            r#"
+            "ui.cursor" = "blue"
+            "diagnostic.warning" = "yellow"
+            "#,
+        )
+        .unwrap();
+        let theme = Theme::from(theme);
+        let mut highlights = Vec::new();
+        EditorView::doc_diagnostics_highlights_into(&doc, &theme, &mut highlights);
+        let styles: Vec<_> = highlights
+            .iter()
+            .filter_map(|highlights| match highlights {
+                OverlayHighlights::Homogeneous { highlight, ranges } if !ranges.is_empty() => {
+                    Some(theme.highlight(*highlight))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(styles, [theme.get("diagnostic.warning")]);
     }
 }

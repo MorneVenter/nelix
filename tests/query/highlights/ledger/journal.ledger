@@ -1,0 +1,10 @@
+account Assets:Cash
+;^ @keyword
+;       ^ @variable.other.member
+payee Shop
+;^ @keyword
+= expr account =~ /Food/
+; ^ @string.regexp
+    Assets:Budget    1.00
+;   ^ @variable.other.member
+;                    ^ @constant.numeric.integer

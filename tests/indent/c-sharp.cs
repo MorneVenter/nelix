@@ -35,5 +35,24 @@ namespace App
 					return "many";
 			}
 		}
+
+		public int Step()
+		{
+			#if FAST
+			if (a) {}
+//                  ^ 12
+			return 2;
+			#elif SLOW
+			if (a) {}
+//                  ^ 12
+			return 3;
+			#else
+			if (a)
+			{
+				return 1;
+			}
+			return 0;
+			#endif
+		}
 	}
 }

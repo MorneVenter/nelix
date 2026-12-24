@@ -1,0 +1,7 @@
+a.b == 1u && b"bytes" in ['x', r"\d"]
+//  ^ @operator
+//     ^ @constant.numeric.integer
+//           ^ @string
+//                    ^ @keyword
+//                        ^ @string
+//                             ^ @string

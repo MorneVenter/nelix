@@ -26,6 +26,18 @@ use tokio::{
     time,
 };
 
+/// A debug session, or one stretch of time in it during which a thread doesn't stop or resume.
+///
+/// Take one when making a request, and look the client up with [`Registry::client_in`] when the
+/// reply arrives. That finds nothing if the reply is out of date.
+///
+/// [`Registry::client_in`]: crate::registry::Registry::client_in
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Epoch {
+    pub client: DebugAdapterId,
+    thread: Option<(ThreadId, u64)>,
+}
+
 #[derive(Debug)]
 pub struct Client {
     id: DebugAdapterId,
@@ -42,6 +54,9 @@ pub struct Client {
     pub thread_states: ThreadStates,
     pub progress: ProgressMap,
     pub thread_id: Option<ThreadId>,
+    /// How often each thread has stopped or resumed by itself, and all of them together.
+    thread_changes: HashMap<ThreadId, u64>,
+    all_threads_changes: u64,
     /// Currently active frame for the current thread.
     pub active_frame: Option<usize>,
     pub quirks: DebuggerQuirks,
@@ -92,6 +107,8 @@ impl Client {
             thread_states: HashMap::new(),
             progress: HashMap::new(),
             thread_id: None,
+            thread_changes: HashMap::new(),
+            all_threads_changes: 0,
             active_frame: None,
             quirks: DebuggerQuirks::default(),
             config: None,
@@ -106,7 +123,6 @@ impl Client {
         addr: std::net::SocketAddr,
         id: DebugAdapterId,
     ) -> Result<(Self, UnboundedReceiver<(DebugAdapterId, Payload)>)> {
-        // `start_client` blocks the UI, so keep a shorter timeout
         let stream = time::timeout(time::Duration::from_secs(5), TcpStream::connect(addr))
             .await
             .map_err(|_| anyhow!("timed out connecting to {addr}"))??;
@@ -241,12 +257,53 @@ impl Client {
         if let Some(thread_id) = self.thread_id {
             self.thread_states.insert(thread_id, "running".to_string());
             self.stack_frames.remove(&thread_id);
+            self.thread_changed(Some(thread_id));
         }
         self.active_frame = None;
         self.thread_id = None;
     }
 
-    /// Execute a RPC request on the debugger.
+    /// The session, whatever its threads do.
+    pub fn epoch(&self) -> Epoch {
+        Epoch {
+            client: self.id,
+            thread: None,
+        }
+    }
+
+    /// The time until `thread` next stops or resumes.
+    pub fn thread_epoch(&self, thread: ThreadId) -> Epoch {
+        Epoch {
+            client: self.id,
+            thread: Some((thread, self.thread_changes(thread))),
+        }
+    }
+
+    fn thread_changes(&self, thread: ThreadId) -> u64 {
+        self.all_threads_changes
+            + self
+                .thread_changes
+                .get(&thread)
+                .copied()
+                .unwrap_or_default()
+    }
+
+    /// Ends the current epoch of a thread that stopped or resumed, or of all threads for `None`.
+    pub fn thread_changed(&mut self, thread: Option<ThreadId>) {
+        match thread {
+            Some(thread) => *self.thread_changes.entry(thread).or_default() += 1,
+            None => self.all_threads_changes += 1,
+        }
+    }
+
+    pub(crate) fn is_in(&self, epoch: &Epoch) -> bool {
+        epoch.client == self.id
+            && epoch
+                .thread
+                .is_none_or(|(thread, changes)| self.thread_changes(thread) == changes)
+    }
+
+    /// Sends a request to the debugger. The future waits for the reply.
     pub fn call<R: nelix_dap_types::Request>(
         &self,
         arguments: R::Arguments,
@@ -254,27 +311,30 @@ impl Client {
     where
         R::Arguments: serde::Serialize,
     {
-        let server_tx = self.server_tx.clone();
         let id = self.next_request_id();
+        let (callback_tx, mut callback_rx) = channel(1);
+
+        // Send it now and not when the future first runs, so that requests arrive in the order
+        // they were made.
+        let sent = serde_json::to_value(arguments)
+            .map_err(Error::from)
+            .and_then(|arguments| {
+                let request = Request {
+                    back_ch: Some(callback_tx),
+                    seq: id,
+                    command: R::COMMAND.to_string(),
+                    arguments: Some(arguments),
+                };
+                self.server_tx
+                    .send(Payload::Request(request))
+                    .map_err(|e| Error::Other(e.into()))
+            });
 
         async move {
             use std::time::Duration;
             use tokio::time::timeout;
 
-            let arguments = Some(serde_json::to_value(arguments)?);
-
-            let (callback_tx, mut callback_rx) = channel(1);
-
-            let req = Request {
-                back_ch: Some(callback_tx),
-                seq: id,
-                command: R::COMMAND.to_string(),
-                arguments,
-            };
-
-            server_tx
-                .send(Payload::Request(req))
-                .map_err(|e| Error::Other(e.into()))?;
+            sent?;
 
             // TODO: specifiable timeout, delay other calls until initialize success
             let response = timeout(Duration::from_secs(20), callback_rx.recv())
@@ -294,17 +354,16 @@ impl Client {
         }
     }
 
-    pub async fn request<R: nelix_dap_types::Request>(
+    /// Like [`Self::call`], but parses the reply.
+    pub fn request<R: nelix_dap_types::Request>(
         &self,
         params: R::Arguments,
-    ) -> Result<R::Result>
+    ) -> impl Future<Output = Result<R::Result>> + use<R>
     where
         R::Arguments: serde::Serialize,
     {
-        // a future that resolves into the response
-        let json = self.call::<R>(params).await?;
-        let response = serde_json::from_value(json)?;
-        Ok(response)
+        let reply = self.call::<R>(params);
+        async move { Ok(serde_json::from_value(reply.await?)?) }
     }
 
     pub fn reply(
@@ -312,34 +371,28 @@ impl Client {
         request_seq: u64,
         command: &str,
         result: core::result::Result<Value, Error>,
-    ) -> impl Future<Output = Result<()>> + use<> {
-        let server_tx = self.server_tx.clone();
+    ) -> Result<()> {
         let command = command.to_string();
+        let response = match result {
+            Ok(result) => Response {
+                request_seq,
+                command,
+                success: true,
+                message: None,
+                body: Some(result),
+            },
+            Err(error) => Response {
+                request_seq,
+                command,
+                success: false,
+                message: Some(error.to_string()),
+                body: None,
+            },
+        };
 
-        async move {
-            let response = match result {
-                Ok(result) => Response {
-                    request_seq,
-                    command,
-                    success: true,
-                    message: None,
-                    body: Some(result),
-                },
-                Err(error) => Response {
-                    request_seq,
-                    command,
-                    success: false,
-                    message: Some(error.to_string()),
-                    body: None,
-                },
-            };
-
-            server_tx
-                .send(Payload::Response(response))
-                .map_err(|e| Error::Other(e.into()))?;
-
-            Ok(())
-        }
+        self.server_tx
+            .send(Payload::Response(response))
+            .map_err(|e| Error::Other(e.into()))
     }
 
     pub fn capabilities(&self) -> &DebuggerCapabilities {
@@ -431,11 +484,11 @@ impl Client {
         self.call::<requests::Restart>(args)
     }
 
-    pub async fn set_breakpoints(
+    pub fn set_breakpoints(
         &self,
         file: PathBuf,
         breakpoints: Vec<SourceBreakpoint>,
-    ) -> Result<Option<Vec<Breakpoint>>> {
+    ) -> impl Future<Output = Result<Option<Vec<Breakpoint>>>> + use<> {
         let args = requests::SetBreakpointsArguments {
             source: Source {
                 path: Some(file),
@@ -451,25 +504,26 @@ impl Client {
             source_modified: Some(false),
         };
 
-        let response = self.request::<requests::SetBreakpoints>(args).await?;
-
-        Ok(response.breakpoints)
+        let reply = self.request::<requests::SetBreakpoints>(args);
+        async move { Ok(reply.await?.breakpoints) }
     }
 
-    pub async fn configuration_done(&self) -> Result<()> {
-        if !self
+    pub fn configuration_done(&self) -> impl Future<Output = Result<()>> + use<> {
+        let supported = self
             .caps
             .as_ref()
             .and_then(|caps| caps.supports_configuration_done_request)
-            .unwrap_or(false)
-        {
-            return Ok(());
+            .unwrap_or(false);
+        let reply = supported.then(|| {
+            self.call::<requests::ConfigurationDone>(Some(requests::ConfigurationDoneArguments {}))
+        });
+
+        async move {
+            if let Some(reply) = reply {
+                reply.await?;
+            }
+            Ok(())
         }
-
-        self.call::<requests::ConfigurationDone>(Some(requests::ConfigurationDoneArguments {}))
-            .await?;
-
-        Ok(())
     }
 
     pub fn continue_thread(
@@ -481,10 +535,10 @@ impl Client {
         self.call::<requests::Continue>(args)
     }
 
-    pub async fn stack_trace(
+    pub fn stack_trace(
         &self,
         thread_id: ThreadId,
-    ) -> Result<(Vec<StackFrame>, Option<usize>)> {
+    ) -> impl Future<Output = Result<Vec<StackFrame>>> + use<> {
         let args = requests::StackTraceArguments {
             thread_id,
             start_frame: None,
@@ -492,22 +546,25 @@ impl Client {
             format: None,
         };
 
-        let response = self.request::<requests::StackTrace>(args).await?;
-        Ok((response.stack_frames, response.total_frames))
+        let reply = self.request::<requests::StackTrace>(args);
+        async move { Ok(reply.await?.stack_frames) }
     }
 
     pub fn threads(&self) -> impl Future<Output = Result<Value>> + use<> {
         self.call::<requests::Threads>(Some(requests::ThreadsArguments {}))
     }
 
-    pub async fn scopes(&self, frame_id: usize) -> Result<Vec<Scope>> {
+    pub fn scopes(&self, frame_id: usize) -> impl Future<Output = Result<Vec<Scope>>> + use<> {
         let args = requests::ScopesArguments { frame_id };
 
-        let response = self.request::<requests::Scopes>(args).await?;
-        Ok(response.scopes)
+        let reply = self.request::<requests::Scopes>(args);
+        async move { Ok(reply.await?.scopes) }
     }
 
-    pub async fn variables(&self, variables_reference: usize) -> Result<Vec<Variable>> {
+    pub fn variables(
+        &self,
+        variables_reference: usize,
+    ) -> impl Future<Output = Result<Vec<Variable>>> + use<> {
         let args = requests::VariablesArguments {
             variables_reference,
             filter: None,
@@ -516,8 +573,8 @@ impl Client {
             format: None,
         };
 
-        let response = self.request::<requests::Variables>(args).await?;
-        Ok(response.variables)
+        let reply = self.request::<requests::Variables>(args);
+        async move { Ok(reply.await?.variables) }
     }
 
     pub fn step_in(&self, thread_id: ThreadId) -> impl Future<Output = Result<Value>> + use<> {
@@ -554,11 +611,11 @@ impl Client {
         self.call::<requests::Pause>(args)
     }
 
-    pub async fn eval(
+    pub fn eval(
         &self,
         expression: String,
         frame_id: Option<usize>,
-    ) -> Result<requests::EvaluateResponse> {
+    ) -> impl Future<Output = Result<requests::EvaluateResponse>> + use<> {
         let args = requests::EvaluateArguments {
             expression,
             frame_id,
@@ -566,7 +623,7 @@ impl Client {
             format: None,
         };
 
-        self.request::<requests::Evaluate>(args).await
+        self.request::<requests::Evaluate>(args)
     }
 
     pub fn set_exception_breakpoints(

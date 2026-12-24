@@ -86,6 +86,8 @@
 
 [
   "include"
+  "ignore"
+  "missing"
   "import"
   "extends"
 ] @keyword.control.import

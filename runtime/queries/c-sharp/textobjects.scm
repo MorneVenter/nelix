@@ -17,4 +17,7 @@
 
 (parameter (_) @parameter.inside) @parameter.around
 
-(comment)+ @comment.around
+[
+  (comment)
+  (documentation_comment)
+]+ @comment.around

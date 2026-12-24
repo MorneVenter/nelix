@@ -1,0 +1,16 @@
+strict digraph G {
+//^ @keyword
+//     ^ @keyword
+//               ^ @punctuation.bracket
+    node [shape=box];
+//  ^ @keyword
+//              ^ @constant
+    edge [color="red"];
+//  ^ @keyword
+//              ^ @string
+    subgraph cluster { a -> b; }
+//  ^ @keyword
+//           ^ @namespace
+//                     ^ @variable
+//                       ^ @operator
+}

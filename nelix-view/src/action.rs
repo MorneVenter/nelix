@@ -1,8 +1,15 @@
 use std::{borrow::Cow, fmt};
 
-use nelix_lsp::{LanguageServerId, lsp};
+use futures_util::future::BoxFuture;
+use nelix_lsp::{LanguageServerId, OffsetEncoding, lsp};
 
-use crate::{DocumentId, Editor};
+use crate::{DocumentId, Editor, handlers::lsp::EditBasis};
+
+/// The rest of an action that has to wait, for example for a language server. Run what it resolves
+/// to on the main thread.
+pub type PendingAction = BoxFuture<'static, Box<dyn FnOnce(&mut Editor) + Send>>;
+
+type RunAction = dyn Fn(&mut Editor) -> Option<PendingAction> + Send + Sync;
 
 /// A titled action against the editor, shown in the code action menu.
 ///
@@ -13,7 +20,7 @@ pub struct Action {
     title: Cow<'static, str>,
     /// Sort key; higher priority actions are shown first. See `lsp_code_action_priority`.
     pub priority: u8,
-    action: Box<dyn Fn(&mut Editor) + Send + Sync + 'static>,
+    action: Box<RunAction>,
 }
 
 impl fmt::Debug for Action {
@@ -26,11 +33,11 @@ impl fmt::Debug for Action {
 }
 
 impl Action {
-    pub fn new<T: Into<Cow<'static, str>>, F: Fn(&mut Editor) + Send + Sync + 'static>(
-        title: T,
-        priority: u8,
-        action: F,
-    ) -> Self {
+    pub fn new<T, F>(title: T, priority: u8, action: F) -> Self
+    where
+        T: Into<Cow<'static, str>>,
+        F: Fn(&mut Editor) -> Option<PendingAction> + Send + Sync + 'static,
+    {
         Self {
             title: title.into(),
             priority,
@@ -42,8 +49,10 @@ impl Action {
         &self.title
     }
 
-    pub fn execute(&self, editor: &mut Editor) {
-        (self.action)(editor);
+    /// Runs the action. Whatever can't be done without waiting is returned.
+    #[must_use]
+    pub fn execute(&self, editor: &mut Editor) -> Option<PendingAction> {
+        (self.action)(editor)
     }
 
     /// Builds an `Action` from an LSP code action or command.
@@ -62,44 +71,74 @@ impl Action {
         Self::new(title, priority, move |editor| {
             if editor.document(doc_id).map(|doc| doc.version()) != Some(version) {
                 editor.set_error("Document changed since code actions were requested");
-                return;
+                return None;
             }
             let Some(language_server) = editor.language_server_by_id(server_id) else {
                 editor.set_error("Language Server disappeared");
-                return;
+                return None;
             };
             let offset_encoding = language_server.offset_encoding();
-            match &action {
+            let code_action = match &action {
                 lsp::CodeActionOrCommand::Command(command) => {
                     log::debug!("code action command: {:?}", command);
                     editor.execute_lsp_command(command.clone(), server_id);
+                    return None;
                 }
-                lsp::CodeActionOrCommand::CodeAction(code_action) => {
-                    log::debug!("code action: {:?}", code_action);
-                    // We support lsp "codeAction/resolve" for `edit` and `command` fields.
-                    let resolved;
-                    let code_action = if code_action.edit.is_none() || code_action.command.is_none()
-                    {
-                        resolved = language_server
-                            .resolve_code_action(code_action)
-                            .and_then(|future| nelix_lsp::block_on(future).ok());
-                        resolved.as_ref().unwrap_or(code_action)
-                    } else {
-                        code_action
+                lsp::CodeActionOrCommand::CodeAction(code_action) => code_action,
+            };
+            log::debug!("code action: {:?}", code_action);
+
+            // We support lsp "codeAction/resolve" for `edit` and `command` fields.
+            let request = if code_action.edit.is_none() || code_action.command.is_none() {
+                language_server.resolve_code_action(code_action)
+            } else {
+                None
+            };
+            let basis = editor.edit_basis(doc_id);
+            let code_action = code_action.clone();
+            let Some(request) = request else {
+                run_code_action(editor, server_id, offset_encoding, &code_action, &basis);
+                return None;
+            };
+            Some(Box::pin(async move {
+                let reply = request.await;
+                let finish: Box<dyn FnOnce(&mut Editor) + Send> = Box::new(move |editor| {
+                    let code_action = match reply {
+                        Ok(resolved) => resolved,
+                        // Servers may fail to resolve an action that was complete already.
+                        Err(err) if code_action.edit.is_some() || code_action.command.is_some() => {
+                            log::error!("failed to resolve a code action: {err}");
+                            code_action
+                        }
+                        Err(err) => {
+                            editor.set_error(format!("Could not run the code action: {err}"));
+                            return;
+                        }
                     };
-
-                    if let Some(ref workspace_edit) = code_action.edit {
-                        let _ = editor.apply_workspace_edit(offset_encoding, workspace_edit);
-                    }
-
-                    // If a code action provides both an edit and a command the edit is applied
-                    // first, then the command.
-                    if let Some(command) = &code_action.command {
-                        editor.execute_lsp_command(command.clone(), server_id);
-                    }
-                }
-            }
+                    run_code_action(editor, server_id, offset_encoding, &code_action, &basis);
+                });
+                finish
+            }))
         })
+    }
+}
+
+/// Applies the edit of a code action, then runs its command, unless the document has changed.
+fn run_code_action(
+    editor: &mut Editor,
+    server_id: LanguageServerId,
+    offset_encoding: OffsetEncoding,
+    code_action: &lsp::CodeAction,
+    basis: &EditBasis,
+) {
+    let no_edit = lsp::WorkspaceEdit::default();
+    let edit = code_action.edit.as_ref().unwrap_or(&no_edit);
+    if let Err(err) = editor.apply_edit_for(basis, offset_encoding, edit) {
+        editor.set_error(format!("Could not run the code action: {}", err.kind));
+        return;
+    }
+    if let Some(command) = &code_action.command {
+        editor.execute_lsp_command(command.clone(), server_id);
     }
 }
 

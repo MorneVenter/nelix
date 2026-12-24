@@ -9,7 +9,11 @@
 (str_esc_char) @constant.character.escape
 (num_literal) @constant.numeric
 
-(str_chunks) @string
+[
+  (str_chunks)
+  (str_start)
+  (str_end)
+] @string
 
 ; NOTE: Nickel has no block comments
 (comment) @comment.line
@@ -38,7 +42,9 @@
     (pattern_fun (ident) @variable.parameter)+
   "=>" @operator
 )
-(record_field) @variable.other.member
+(field_def path: (field_path) @variable.other.member)
+(record_include id: (ident) @variable.other.member)
+(record_include_list (ident) @variable.other.member)
 ; Field access `o.field`: the id of a record operation chain.
 (record_operation_chain id: (ident) @variable.other.member)
 
@@ -58,7 +64,7 @@
 
 ["forall" "default" "doc"] @keyword
 ["if" "then" "else" "match"] @keyword.control.conditional
-"import" @keyword.control.import
+["import" "include"] @keyword.control.import
 
 (infix_expr
   op: (_) @operator

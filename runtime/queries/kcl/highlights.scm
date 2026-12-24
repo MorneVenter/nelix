@@ -6,8 +6,16 @@
 
 "fn" @keyword.function
 "return" @keyword.control.return
-"import" @keyword.control.import
+[
+ "import"
+ "from"
+] @keyword.control.import
 "export" @keyword.control.import
+[
+ "sketch"
+ "var"
+] @keyword
+
 [
  "if"
  "else"
@@ -18,6 +26,9 @@
 (type_name
   (identifier) @type
 ) @type
+
+(member_expr
+  property: (identifier) @variable.other.member)
 
 (fn_call
   callee: (identifier) @function
@@ -43,6 +54,8 @@
 "}" @punctuation.bracket
 
 ; "." @punctuation.delimiter
+"." @punctuation.delimiter
+";" @punctuation.delimiter
 "," @punctuation.delimiter
 ; ":" @punctuation.delimiter
 ; ";" @punctuation.delimiter

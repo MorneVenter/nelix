@@ -75,6 +75,37 @@ pub enum Movement {
     None,
 }
 
+/// The byte index of the first grapheme to show of a prompt line, so that the cursor is visible.
+/// `anchor` is the previous one. The line can be a different one since then.
+fn scroll_line(line: &str, cursor: usize, anchor: usize, width: usize) -> usize {
+    if line.width() < width {
+        return 0;
+    }
+    let anchor = line.floor_char_boundary(anchor);
+    if cursor <= anchor {
+        // Ensure the grapheme before the cursor is in view.
+        return line[..cursor]
+            .grapheme_indices(true)
+            .next_back()
+            .map_or(0, |(idx, _)| idx);
+    }
+    // The last column shows an ellipsis if there is more text.
+    let max_width = if line[cursor..].width() == 0 {
+        width
+    } else {
+        width.saturating_sub(1)
+    };
+    let mut width = 0;
+    line[anchor..cursor]
+        .grapheme_indices(true)
+        .rev()
+        .find_map(|(idx, grapheme)| {
+            width += grapheme.width();
+            (width > max_width).then_some(anchor + idx + grapheme.len())
+        })
+        .unwrap_or(anchor)
+}
+
 fn is_word_sep(c: char) -> bool {
     c == std::path::MAIN_SEPARATOR || c.is_whitespace()
 }
@@ -428,7 +459,7 @@ impl Prompt {
 
         let completion_area = Rect::new(
             area.x,
-            (area.height - height).saturating_sub(1),
+            area.height.saturating_sub(height + 1),
             area.width,
             height,
         );
@@ -510,7 +541,7 @@ impl Prompt {
             text.render(inner, surface, cx);
         }
 
-        let line = area.height - 1;
+        let line = area.height.saturating_sub(1);
         surface.clear_with(area.clip_top(line), background);
         // render buffer text
         surface.set_string(area.x, area.y + line, &self.prompt, prompt_color);
@@ -544,50 +575,9 @@ impl Prompt {
         } else {
             let line_width = self.line_area.width as usize;
 
-            if self.line.width() < line_width {
-                self.anchor = 0;
-            } else if self.cursor <= self.anchor {
-                // Ensure the grapheme under the cursor is in view.
-                self.anchor = self.line[..self.cursor]
-                    .grapheme_indices(true)
-                    .next_back()
-                    .map(|(i, _)| i)
-                    .unwrap_or_default();
-            } else if self.line[self.anchor..self.cursor].width() > line_width {
-                // Set the anchor to the last grapheme cluster before the width is exceeded.
-                let mut width = 0;
-                self.anchor = self.line[..self.cursor]
-                    .grapheme_indices(true)
-                    .rev()
-                    .find_map(|(idx, g)| {
-                        width += g.width();
-                        if width > line_width {
-                            Some(idx + g.len())
-                        } else {
-                            None
-                        }
-                    })
-                    .unwrap();
-            }
-
+            self.anchor = scroll_line(&self.line, self.cursor, self.anchor, line_width);
             self.truncate_start = self.anchor > 0;
             self.truncate_end = self.line[self.anchor..].width() > line_width;
-
-            // if we keep inserting characters just before the end elipsis, we move the anchor
-            // so that those new characters are displayed
-            if self.truncate_end && self.line[self.anchor..self.cursor].width() >= line_width {
-                // Move the anchor forward by one non-zero-width grapheme.
-                self.anchor += self.line[self.anchor..]
-                    .grapheme_indices(true)
-                    .find_map(|(idx, g)| {
-                        if g.width() > 0 {
-                            Some(idx + g.len())
-                        } else {
-                            None
-                        }
-                    })
-                    .unwrap();
-            }
 
             surface.set_string_anchored(
                 self.line_area.x,
@@ -779,7 +769,7 @@ impl Component for Prompt {
         if self.truncate_end
             && self.line[self.anchor..self.cursor].width() >= self.line_area.width as usize
         {
-            col -= 1;
+            col = col.saturating_sub(1);
         }
 
         if self.truncate_start && self.cursor == self.anchor {
@@ -789,11 +779,43 @@ impl Component for Prompt {
                 .map_or(0, |g| g.width());
         }
 
-        let line = area.height as usize - 1;
+        let line = (area.height as usize).saturating_sub(1);
 
         (
             Some(Position::new(area.y as usize + line, col)),
             editor.config().cursor_shape.from_mode(Mode::Insert),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scrolled_line_shows_the_cursor() {
+        let lines = ["a".repeat(30), "é你".repeat(15), "👨‍👩‍👧e\u{301}\t".repeat(9)];
+        for line in &lines {
+            let mut cursors: Vec<_> = line.grapheme_indices(true).map(|(idx, _)| idx).collect();
+            cursors.push(line.len());
+            // The widest character needs two columns.
+            for width in 2..12 {
+                // The previous anchor can come from another line.
+                for anchor in 0..40 {
+                    for &cursor in &cursors {
+                        let start = scroll_line(line, cursor, anchor, width);
+                        assert!(start <= cursor);
+                        let shown = &line[start..cursor];
+                        assert!(shown.width() <= width, "{shown:?} in {width} columns");
+                    }
+                }
+            }
+        }
+        for cursor in [0, 3] {
+            assert!(scroll_line("你你", cursor, 1, 0) <= cursor);
+        }
+        assert_eq!(scroll_line("short", 5, 3, 10), 0);
+        assert_eq!(scroll_line(&lines[0], 30, 0, 10), 20);
+        assert_eq!(scroll_line(&lines[0], 15, 0, 10), 6);
     }
 }

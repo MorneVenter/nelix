@@ -1,0 +1,16 @@
+import a, b from "parts.kcl"
+//^ @keyword.control.import
+//          ^ @keyword.control.import
+//               ^ @string
+part = sketch(on = XY) {
+//     ^ @keyword
+//                     ^ @punctuation.bracket
+    w = var 3
+//      ^ @keyword
+//          ^ @constant.numeric
+    h = part.size.x
+//      ^ @variable
+//          ^ @punctuation.delimiter
+//           ^ @variable.other.member
+//                ^ @variable.other.member
+}

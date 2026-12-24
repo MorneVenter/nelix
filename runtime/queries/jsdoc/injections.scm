@@ -1,6 +1,7 @@
-; Parse general comment tags
+; Parse general comment tags. Only in descriptions: over the whole document this
+; would hide the highlights of tag names and types.
 
-((document) @injection.content
+((description) @injection.content
  (#set! injection.include-children)
  (#set! injection.language "comment"))
 

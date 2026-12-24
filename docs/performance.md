@@ -31,6 +31,7 @@ pull request, against the commit it is based on.
 | Startup | From starting the process to the first frame, with a 10,000 line Rust file. Median. |
 | Startup, until highlighted | The same, to the last frame of the first screen. |
 | Scrolling and typing | From a key press to the frame it causes. 99th percentile. |
+| Enter | The same for Enter, right after a letter is drawn, while its syntax tree isn't finished. |
 | Memory | The most the process used. |
 | 200 MB file | A log file of plain text. |
 | 1 MB line | A minified JavaScript file with a single line. |
@@ -82,8 +83,9 @@ seconds for the same steps.
 - The colors of a large file appear slightly later than before, and an open
   document uses more memory, because an older tree is kept while a new one is
   made.
-- Commands that need the exact syntax tree still wait for it, about 50 ms in a
-  10,000 line file. Enter is one of them, because it computes the indentation.
+- Commands that need the exact syntax tree still wait for it, for up to a second.
+  Enter is one of them, because it computes the indentation: right after another
+  key it took 69 ms in a 10,000 line file.
 - Typing in a 1 MB line misses the 16 ms target.
 - Opening a 200 MB file takes longer than 50 ms, because all of it is read
   first.

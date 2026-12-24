@@ -12,10 +12,12 @@
 (tag_start name: (_) @tag)
 (tag_end name: (_) @tag)
 (self_closing_tag name: (_) @tag)
+(void_element name: (_) @tag)
 
 (tag_start ["<" ">"] @punctuation.bracket)
 (tag_end ["</" ">"] @punctuation.bracket)
 (self_closing_tag ["<" "/>"] @punctuation.bracket)
+(void_element ["<" ">"] @punctuation.bracket)
 
 (style_tag_start "style" @tag)
 (style_tag_end "style" @tag)

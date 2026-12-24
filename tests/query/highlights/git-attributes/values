@@ -1,0 +1,18 @@
+ *.rs text eol=lf
+#^ @operator
+#  ^ @string
+#     ^ @variable
+#          ^ @variable
+#             ^ @operator
+#              ^ @string
+ docs/** -diff !merge
+#^ @string
+#     ^ @operator
+#        ^ @operator
+#         ^ @variable
+#              ^ @operator
+#               ^ @variable
+ [attr]mine text
+#  ^ @string
+#      ^ @string
+#           ^ @variable

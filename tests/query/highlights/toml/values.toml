@@ -1,0 +1,19 @@
+ [package]
+# ^ @type
+#        ^ @punctuation.bracket
+ name = "x"
+#^ @variable.other.member
+#     ^ @operator
+#       ^ @string
+ a.b = { c = [1, 2.5, true] }
+#^ @variable.other.member
+# ^ @punctuation.delimiter
+#  ^ @variable.other.member
+#        ^ @variable.other.member
+#             ^ @constant.numeric.integer
+#                ^ @constant.numeric.float
+#                     ^ @constant.builtin.boolean
+ date = 2024-01-01
+#       ^ @string.special
+ [[bin]]
+#  ^ @type

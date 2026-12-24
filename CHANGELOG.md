@@ -44,6 +44,11 @@ Usability improvements:
 - Files with very long lines, such as minified JavaScript, are usable
 - Opening another file from the same git repository is faster
 - Creating, renaming and deleting files no longer freezes the editor while a language server replies
+- Renaming a symbol, accepting a completion and running a code action no longer freeze it either. Imports for a completion are added when they arrive
+- Shell commands no longer freeze the editor. Press `Esc` or `Ctrl-c` to stop one, along with everything it started
+- A slow or silent debug adapter no longer freezes the editor
+- A formatter that hangs no longer blocks saving or quitting. After 5 seconds the file is saved unformatted
+- Commands run from the command palette can open pickers and prompts
 
 Fixes:
 
@@ -51,6 +56,21 @@ Fixes:
 - Files and folders can be moved to a different drive or filesystem
 - Selecting a surrounding pair works with the cursor on its opening bracket
 - Bad data from language servers, debug adapters or the environment no longer crashes the editor
+- Crashes with long prompts, snippets, repeated completions, very small windows and mappings that close the last window
+- Reloading while a file is being saved no longer loses text, and one failed save no longer drops the others on exit
+- Saving keeps the owner of a file and works with `crontab -e`
+- A large file no longer loses its highlighting for good when it is slow to parse
+- `:get`, `:set` and `:toggle` work for all soft-wrap settings, and several of them can be used in one mapping
+- `:set whitespace.render all` works when `whitespace.render` was a table
+- `goto_file` ignores punctuation after a path
+- Functions and other textobjects at the end of a file without a final newline can be selected
+- In insert mode, the key that breaks off a key sequence keeps its own meaning
+- Failed renames and code actions show a message
+- Restarting a debug session works after the program ended, and breakpoints no longer jump to the first line
+
+Updated languages and queries:
+
+- 154 tree-sitter grammars are updated, with better parsing for Kotlin, Swift, Perl, Scala, C#, SQL and others
 
 Packaging:
 

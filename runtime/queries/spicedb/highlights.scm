@@ -6,11 +6,17 @@
   "permission"
   "relation"
   "nil"
+  "partial"
+  "use"
+  "import"
 ] @keyword
 
 [
   ","
   ":"
+  "."
+  ";"
+  "/"
 ] @punctuation.delimiter
 
 [
@@ -27,9 +33,11 @@
   "&"
   "#"
   "->"
+  "..."
   "="
 ] @operator
-("with") @keyword.operator
+["with" "and"] @keyword.operator
+(self_expression) @variable.builtin
 
 [
   "nil"
@@ -45,3 +53,13 @@
   (func_identifier)
   (method_identifier)
 ] @function.method
+
+(string_literal) @string
+(expiration_trait) @attribute
+(caveat_comment) @comment
+(caveat_string) @string
+
+(use_flag name: (identifier) @attribute)
+(partial_reference name: (identifier) @type)
+(permission_type_annotation (identifier) @type)
+["any" "all"] @function.builtin

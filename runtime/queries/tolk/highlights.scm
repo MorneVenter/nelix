@@ -49,9 +49,13 @@
   "repeat"
   "mutate"
   "struct"
+  "enum"
+  "contract"
   "type"
   "match"
   "lazy"
+  "private"
+  "readonly"
   (null_literal)
   (builtin_specifier)
 ] @keyword
@@ -95,6 +99,7 @@
   "!"
   "&&"
   "||"
+  "??"
 
   "->"
   "=>"
@@ -126,4 +131,13 @@
 (struct_field_declaration
   name: (identifier) @variable.other.member)
 (instance_argument
+  name: (identifier) @variable.other.member)
+
+(enum_declaration
+  name: (identifier) @type.enum)
+(enum_member_declaration
+  name: (identifier) @constant)
+(contract_declaration
+  name: (identifier) @type)
+(contract_field
   name: (identifier) @variable.other.member)

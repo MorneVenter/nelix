@@ -1,0 +1,32 @@
+%YAML 1.2
+#^ @keyword
+---
+#^ @punctuation.special
+name: &anchor value
+#^ @variable.other.member
+#   ^ @punctuation.delimiter
+#     ^ @punctuation.special
+#      ^ @type
+#             ^ @string
+"quoted": 'single'
+#^ @variable.other.member
+#         ^ @string
+list:
+  - 1
+# ^ @punctuation.delimiter
+#   ^ @constant.numeric.integer
+  - 2.5
+#   ^ @constant.numeric.float
+  - true
+#   ^ @constant.builtin.boolean
+  - null
+#   ^ @constant.builtin
+  - *anchor
+#   ^ @punctuation.special
+#    ^ @type
+flow: {a: "x\n", b: !!str 5}
+#     ^ @punctuation.bracket
+#      ^ @variable.other.member
+#           ^ @constant.character.escape
+#                   ^ @type
+#                         ^ @constant.numeric.integer

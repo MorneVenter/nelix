@@ -27,6 +27,11 @@
 
 ;; Literals
 (comment) @comment
+[
+  "#region"
+  (region_end)
+] @keyword.directive
+(region_label) @comment
 (string) @string
 
 (type) @type
@@ -34,7 +39,6 @@
 (binary_operator (identifier) @type)
 (enum_definition (name) @type.enum)
 (enumerator (identifier) @type.enum.variant)
-(underscore) @type.builtin
 
 
 (variable_statement (identifier) @variable)
@@ -66,6 +70,7 @@
   "+"
   "-"
   "*"
+  "**"
   "/"
   "%"
   "=="
@@ -76,6 +81,7 @@
   "<="
   "="
   "+="
+  "**="
   "-="
   "*="
   "/="
@@ -117,10 +123,6 @@
 ] @keyword.function
 
 [
-  "export"
-] @keyword.control.import
-
-[
   "in"
   "is"
   "as"
@@ -138,7 +140,6 @@
 
 
 [
-  (remote_keyword)
   (static_keyword)
   "const"
   "signal"
@@ -146,11 +147,13 @@
 ] @keyword.storage.modifier
 
 [
-  "setget"
-  "onready"
   "extends"
   "set"
   "get"
   "await"
 ] @keyword
 
+"..." @punctuation.special
+
+; The separators of a node path belong to it.
+(get_node ["$" "%" "/"] @label)

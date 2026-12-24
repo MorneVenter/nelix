@@ -1,0 +1,13 @@
+model
+  schema 1.2
+# ^ @keyword
+#        ^ @constant.numeric
+type document
+#^ @keyword
+#    ^ @type
+  relations
+    define viewer: [user with $expression]
+#   ^ @keyword
+#          ^ @variable
+#                        ^ @keyword.operator
+#                             ^ @variable.builtin

@@ -29,6 +29,8 @@
 ; HEEx inherits the DOCTYPE tag from HTML
 (doctype) @constant
 
+(entity) @constant.character.escape
+
 ; HEEx comments are highlighted as such
 [
   "<!--"

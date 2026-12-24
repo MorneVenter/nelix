@@ -38,7 +38,11 @@
                 "tcl_version"))
 
 
-"expr" @function.builtin
+[
+  "expr"
+  "regexp"
+  "regsub"
+] @function.builtin
 
 (command
   name: (simple_word) @function.builtin
@@ -151,3 +155,5 @@
 ; tcl_endOfWord tcl_findLibrary tcl_startOfNextWord tcl_startOfPreviousWord
 ; tcl_wordBreakAfter tcl_wordBreakBefore tcltest tell time timerate tm
 ; transchan unknown unload update uplevel upvar vwait yield yieldto zlib
+
+(number) @constant.numeric

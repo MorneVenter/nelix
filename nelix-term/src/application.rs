@@ -1,5 +1,5 @@
 use arc_swap::{ArcSwap, access::Map};
-use futures_util::Stream;
+use futures_util::{FutureExt, Stream, StreamExt};
 use nelix_core::{Range, Selection, diagnostic::Severity, pos_at_coords, syntax};
 use nelix_lsp::{
     LanguageServerId, LspProgressMap,
@@ -22,8 +22,9 @@ use crate::{
     args::Args,
     compositor::{Compositor, Event},
     config::Config,
-    handlers,
-    job::Jobs,
+    ctrl, handlers,
+    job::{Foreground, Jobs, Progress},
+    key,
     keymap::Keymaps,
     ui::{self, overlay::overlaid},
 };
@@ -258,6 +259,16 @@ impl Application {
     }
 
     async fn render(&mut self) {
+        // Without a view there is nothing to draw, and the editor is about to exit.
+        if self.editor.should_close() {
+            return;
+        }
+        if !self.jobs.foreground.is_interactive() {
+            // It is drawn when the program finishes or has run for a while.
+            self.editor.needs_redraw = false;
+            return;
+        }
+
         if self.compositor.full_redraw {
             self.terminal.clear().expect("Cannot clear the terminal");
             self.compositor.full_redraw = false;
@@ -312,8 +323,6 @@ impl Application {
                 return false;
             }
 
-            use futures_util::StreamExt;
-
             tokio::select! {
                 biased;
 
@@ -322,8 +331,11 @@ impl Application {
                         return false;
                     };
                 }
-                Some(event) = input_stream.next() => {
+                Some(event) = input_stream.next(), if self.jobs.foreground.is_interactive() => {
                     self.handle_terminal_events(event).await;
+                }
+                progress = self.jobs.foreground.progress() => {
+                    self.handle_program_progress(progress, input_stream).await;
                 }
                 Some(callback) = self.jobs.callbacks.recv() => {
                     if let Some(job) = self.jobs.handle_callback(&mut self.editor, &mut self.compositor, Ok(Some(callback))) {
@@ -357,7 +369,11 @@ impl Application {
                         // set in `handle_document_write`) can run before the `DocumentSavedEvent` is processed. Slow file I/O on Windows
                         // (atomic_save's rename/fsync dance over the still-open temp file) makes this race observable.
                         // Errors produce an event too, so it cannot hang.
-                        if _idle_handled && self.editor.write_count == 0 {
+                        // A program that the editor waits for is likewise not done yet.
+                        if _idle_handled
+                            && self.editor.write_count == 0
+                            && !self.jobs.foreground.is_running()
+                        {
                             return true;
                         }
                     }
@@ -371,6 +387,44 @@ impl Application {
                 self.editor.reset_idle_timer();
             }
         }
+    }
+
+    async fn handle_program_progress<S>(&mut self, progress: Progress, input_stream: &mut S)
+    where
+        S: Stream<Item = std::io::Result<TerminalEvent>> + Unpin,
+    {
+        match progress {
+            Progress::Finished(result) => {
+                if self.jobs.foreground.has_lent_terminal() {
+                    self.compositor.need_full_redraw();
+                }
+                let mut cx = crate::compositor::Context {
+                    editor: &mut self.editor,
+                    jobs: &mut self.jobs,
+                    scroll: None,
+                };
+                match result {
+                    Ok(finish) => finish(&mut self.compositor, &mut cx),
+                    Err(err) => cx.editor.set_error(err.to_string()),
+                }
+                Foreground::resume(&mut self.compositor, &mut cx);
+                if self.editor.should_close() {
+                    return;
+                }
+            }
+            Progress::Tick => {
+                if !self.jobs.foreground.is_shown() {
+                    // Keys typed so far weren't meant to stop the program, which the user didn't
+                    // know about, so take them in before it is shown.
+                    while let Some(event) = next_ready(input_stream).await {
+                        self.handle_terminal_events(event).await;
+                    }
+                    self.jobs.foreground.show();
+                }
+            }
+            Progress::TerminalLent => return,
+        }
+        self.render().await;
     }
 
     pub fn handle_config_events(&mut self, config_event: ConfigEvent) {
@@ -674,10 +728,14 @@ impl Application {
                 nelix_event::request_redraw();
             }
             EditorEvent::DebuggerEvent((id, payload)) => {
-                let needs_render = self.editor.handle_debugger_message(id, payload).await;
+                let needs_render = self.editor.handle_debugger_message(id, payload);
                 if needs_render {
                     self.render().await;
                 }
+            }
+            EditorEvent::DebuggerReply(reply) => {
+                reply.apply(&mut self.editor);
+                self.render().await;
             }
             EditorEvent::Redraw => {
                 self.render().await;
@@ -765,7 +823,17 @@ impl Application {
             }) => false,
             #[cfg(not(windows))]
             event if event.is_escape() => false,
-            event => self.compositor.handle_event(&event.into(), &mut cx),
+            event => {
+                let event = event.into();
+                if cx.jobs.foreground.is_shown()
+                    && matches!(event, Event::Key(key!(Esc) | ctrl!('c')))
+                {
+                    cx.jobs.foreground.interrupt(cx.editor);
+                    true
+                } else {
+                    self.compositor.handle_event(&event, &mut cx)
+                }
+            }
         };
 
         if should_redraw && !self.editor.should_close() {
@@ -950,9 +1018,11 @@ impl Application {
                         // do nothing
                     }
                     Notification::Exit => {
-                        let status =
-                            format!("Language server exited: {}", language_server!().name());
-                        self.editor.set_status(status);
+                        // `:lsp-restart` already removed the server, but not its diagnostics.
+                        if let Some(server) = self.editor.language_server_by_id(server_id) {
+                            let status = format!("Language server exited: {}", server.name());
+                            self.editor.set_status(status);
+                        }
 
                         // LSPs may produce diagnostics for files that haven't been opened in nelix,
                         // we need to clear those and remove the entries from the list if this leads to
@@ -1347,6 +1417,10 @@ impl Application {
 
         let close_errs = self.close().await;
 
+        // Closing can take a while. The shell would print what the terminal sent since then, like
+        // mouse reports.
+        while let Some(Some(Ok(_))) = input_stream.next().now_or_never() {}
+
         self.restore_term()?;
 
         for err in close_errs {
@@ -1362,6 +1436,8 @@ impl Application {
         //        want to try to run as much cleanup as we can, regardless of
         //        errors along the way
         let mut errs = Vec::new();
+
+        self.jobs.foreground.shutdown().await;
 
         if let Err(err) = self
             .jobs
@@ -1381,6 +1457,22 @@ impl Application {
 
         errs
     }
+}
+
+/// The next item of `stream`, if there is one already.
+async fn next_ready<S: Stream + Unpin>(stream: &mut S) -> Option<S::Item> {
+    use futures_util::StreamExt;
+    use std::task::Poll;
+
+    // Poll with the waker of this task, because a stream may keep the first one it is given.
+    // Tokio's limit on work per poll would make a ready stream look empty.
+    tokio::task::unconstrained(std::future::poll_fn(|cx| {
+        Poll::Ready(match stream.poll_next_unpin(cx) {
+            Poll::Ready(item) => item,
+            Poll::Pending => None,
+        })
+    }))
+    .await
 }
 
 impl ui::menu::Item for lsp::MessageActionItem {

@@ -26,6 +26,8 @@
 
 (comment) @comment
 
+(missing_node "MISSING" @keyword)
+
 (negated_field
   "!" @operator
   (identifier) @variable.other.member)

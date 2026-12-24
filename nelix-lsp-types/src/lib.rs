@@ -784,12 +784,24 @@ pub struct ConfigurationParams {
 #[serde(rename_all = "camelCase")]
 pub struct ConfigurationItem {
     /// The scope to get the configuration section for.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_scope_uri"
+    )]
     pub scope_uri: Option<Url>,
 
     ///The configuration section asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
+}
+
+/// Some servers send an empty string or another invalid URI for "no scope".
+fn deserialize_scope_uri<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Url>, D::Error> {
+    let uri = Option::<String>::deserialize(deserializer)?;
+    Ok(uri.and_then(|uri| Url::parse(&uri).ok()))
 }
 
 mod url_map {
@@ -2887,5 +2899,19 @@ mod tests {
             ],
             r#"["create","rename","delete"]"#,
         );
+    }
+
+    #[test]
+    fn configuration_item_without_a_valid_scope() {
+        for scope in [r#""""#, r#""null""#, "null"] {
+            test_deserialization(
+                &format!(r#"{{"scopeUri":{scope},"section":"a"}}"#),
+                &ConfigurationItem {
+                    scope_uri: None,
+                    section: Some("a".to_string()),
+                },
+            );
+        }
+        test_deserialization("{}", &ConfigurationItem::default());
     }
 }

@@ -72,6 +72,11 @@ A `View` represents an open split in the UI. It holds the currently open
 document ID and other related state. Views encapsulate the gutter, status line,
 diagnostics, and the inner area where the code is displayed.
 
+The `Tree` lays out the views. It can reserve columns on their left for a
+sidebar (`Editor::set_sidebar_width`), which nothing uses yet. The sidebar is
+below the buffer line and above the command line, draws in `Tree::sidebar_area`,
+and gives way when the terminal is too narrow.
+
 > NOTE: Multiple views are able to display the same document, so the document
 > contains selections for each view. To retrieve, `document.selection()` takes
 > a `ViewId`.
@@ -80,11 +85,16 @@ Documents are parsed on a background thread (`document/parsing.rs`), so opening
 and editing don't wait for tree-sitter. There are two ways to get the tree:
 
 - `Document::syntax` waits until it matches the text. Use it in commands, where
-  the result has to be right.
+  the result has to be right. It gives up a second after the edit and returns
+  nothing, so a huge file can't freeze the editor.
 - `Document::recent_syntax` waits a few milliseconds at most and then returns
   the last finished tree, with functions that map positions between that tree's
   text and the current one. Use it for drawing. The parser asks for a redraw
   when it is done.
+
+If updating a tree fails, the text is parsed again from the start. If that takes
+over three seconds, the document has no tree, and the first edit a minute later
+tries again.
 
 `FileOperation` (`file_operations.rs`) creates, copies, moves or deletes a file
 or folder. An operation asks the language servers first, does its work on a
@@ -137,6 +147,10 @@ are listed in `commands/typed/list.rs`, with the code in `commands/typed.rs` and
 its modules.
 
 `keymap.rs` links commands to key combinations.
+
+Nothing may block the event loop, but what is typed after `|sort` has to act on
+the sorted text. `Foreground` in `job/foreground.rs` runs such programs: the loop
+goes on, input is held back until the program is done, and the user can stop it.
 
 
 ### Drawing

@@ -2,11 +2,14 @@ use nelix_term::application::Application;
 
 use super::*;
 
+mod debugger;
 mod files;
 mod insert;
 mod movement;
+mod options;
 mod reverse_selection_contents;
 mod rotate_selection_contents;
+mod shell;
 mod workspace_edit;
 mod write;
 

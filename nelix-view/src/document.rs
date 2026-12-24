@@ -62,6 +62,18 @@ const BUF_SIZE: usize = 8192;
 const DEFAULT_INDENT: IndentStyle = IndentStyle::Tabs;
 const DEFAULT_TAB_WIDTH: usize = 4;
 
+/// Whether the file is in a directory for temporary files, where other programs hand over files
+/// to edit.
+fn is_temporary(path: &Path) -> bool {
+    path.starts_with(std::env::temp_dir())
+        || ["/tmp", "/private/tmp", "/var/tmp"]
+            .iter()
+            .any(|dir| path.starts_with(dir))
+}
+
+/// How long saving waits for the formatter. A hanging formatter must not keep the editor open.
+const AUTO_FORMAT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub const DEFAULT_LANGUAGE_NAME: &str = "text";
 
 pub const SCRATCH_BUFFER_NAME: &str = "[scratch]";
@@ -873,13 +885,21 @@ impl Document {
     }
 
     /// The same as [`format`], but only returns formatting changes if auto-formatting
-    /// is configured.
+    /// is configured. It gives up after `AUTO_FORMAT_TIMEOUT`, because saving waits for it.
     pub fn auto_format(
         &self,
         editor: &Editor,
     ) -> Option<BoxFuture<'static, Result<Transaction, FormatterError>>> {
         if self.language_config()?.auto_format {
-            self.format_with(editor, false)
+            let format = self.format_with(editor, false)?;
+            Some(
+                async move {
+                    tokio::time::timeout(AUTO_FORMAT_TIMEOUT, format)
+                        .await
+                        .unwrap_or(Err(FormatterError::TimedOut))
+                }
+                .boxed(),
+            )
         } else {
             None
         }
@@ -929,7 +949,11 @@ impl Document {
 
             let args = match fmt_args
                 .iter()
-                .map(|content| expansion::expand(editor, Token::expand(content)))
+                .map(|content| {
+                    expansion::expand(editor, Token::expand(content), &mut |cmd| {
+                        expansion::run_shell(editor, cmd)
+                    })
+                })
                 .collect::<Result<Vec<_>, _>>()
             {
                 Ok(args) => args,
@@ -943,7 +967,8 @@ impl Document {
                 .args(args.iter().map(AsRef::as_ref))
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
-                .stderr(Stdio::piped());
+                .stderr(Stdio::piped())
+                .kill_on_drop(true);
 
             let formatting_future = async move {
                 let mut process = process
@@ -1160,7 +1185,12 @@ impl Document {
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => false,
                 Err(err) => return Err(err.into()),
             };
-            let must_copy = is_hardlink || is_symlink;
+            // A new file would belong to the current user, and `crontab -e` and similar programs
+            // only accept their temporary file if it is edited in place.
+            let must_copy = is_hardlink
+                || is_symlink
+                || nelix_stdx::faccess::is_owned_by_other_user(&write_path)
+                || is_temporary(&write_path);
             let backup = if path.exists() && atomic_save {
                 let path_ = write_path.clone();
                 // hacks: we use tempfile to handle the complex task of creating
@@ -1814,6 +1844,12 @@ impl Document {
         savepoint
     }
 
+    /// The changes from the text of `savepoint` to the current text. The savepoint must belong to
+    /// this document.
+    pub fn changes_since(&self, savepoint: &SavePoint) -> ChangeSet {
+        savepoint.revert.lock().changes().invert(self.text())
+    }
+
     pub fn restore(&mut self, view: &mut View, savepoint: &SavePoint, emit_lsp_notification: bool) {
         assert_eq!(
             savepoint.view, view.id,
@@ -2099,8 +2135,8 @@ impl Document {
         self.version_control_head = version_control_head;
     }
 
-    /// The syntax tree of the current text. Waits until it is parsed, so code that runs for every
-    /// key press or frame should use [`Self::recent_syntax`].
+    /// The syntax tree of the current text. Waits up to a second until it is parsed, so code that
+    /// runs for every key press or frame should use [`Self::recent_syntax`].
     pub fn syntax(&self) -> Option<&Syntax> {
         self.syntax.as_ref()?.current()
     }
@@ -2454,8 +2490,7 @@ impl Document {
                     .as_ref()
                     .and_then(|soft_wrap| soft_wrap.wrap_at_text_width)
             })
-            .or(config.soft_wrap.wrap_at_text_width)
-            .unwrap_or(false);
+            .unwrap_or(config.soft_wrap.wrap_at_text_width);
         if soft_wrap_at_text_width {
             // if the viewport is smaller than the specified
             // width then this setting has no effcet
@@ -2473,20 +2508,16 @@ impl Document {
             .and_then(|config| config.soft_wrap.as_ref());
         let enable_soft_wrap = language_soft_wrap
             .and_then(|soft_wrap| soft_wrap.enable)
-            .or(editor_soft_wrap.enable)
-            .unwrap_or(false);
+            .unwrap_or(editor_soft_wrap.enable);
         let max_wrap = language_soft_wrap
             .and_then(|soft_wrap| soft_wrap.max_wrap)
-            .or(config.soft_wrap.max_wrap)
-            .unwrap_or(20);
+            .unwrap_or(editor_soft_wrap.max_wrap);
         let max_indent_retain = language_soft_wrap
             .and_then(|soft_wrap| soft_wrap.max_indent_retain)
-            .or(editor_soft_wrap.max_indent_retain)
-            .unwrap_or(40);
+            .unwrap_or(editor_soft_wrap.max_indent_retain);
         let wrap_indicator = language_soft_wrap
             .and_then(|soft_wrap| soft_wrap.wrap_indicator.clone())
-            .or_else(|| config.soft_wrap.wrap_indicator.clone())
-            .unwrap_or_else(|| "↪ ".into());
+            .unwrap_or_else(|| editor_soft_wrap.wrap_indicator.clone());
         let tab_width = self.tab_width() as u16;
         TextFormat {
             soft_wrap: enable_soft_wrap && viewport_width > 10,
@@ -2602,6 +2633,7 @@ pub enum FormatterError {
     WaitForOutputFailed,
     InvalidUtf8Output,
     NonZeroExitStatus(Option<String>),
+    TimedOut,
 }
 
 impl std::error::Error for FormatterError {}
@@ -2619,6 +2651,7 @@ impl Display for FormatterError {
             Self::NonZeroExitStatus(None) => {
                 write!(f, "Formatter exited with non zero exit status")
             }
+            Self::TimedOut => write!(f, "Formatter took too long"),
         }
     }
 }

@@ -256,6 +256,8 @@ fn request_completions(
 
     let ui = compositor.find::<ui::EditorView>().unwrap();
     ui.last_insert.1.push(InsertEvent::RequestCompletion);
+    // Canceled when completions are cleared, which also makes the savepoint outdated.
+    let not_cleared = editor.handlers.completions.request_controller.restart();
     let handle_ = handle.clone();
     let request_completions = async move {
         let mut context = HashMap::new();
@@ -279,6 +281,10 @@ fn request_completions(
             context.insert(response.provider, response.context);
         }
         dispatch(move |editor, compositor| {
+            if not_cleared.is_canceled() {
+                log::info!("dropping outdated completion response");
+                return;
+            }
             show_completion(editor, compositor, items, context, trigger)
         })
         .await;

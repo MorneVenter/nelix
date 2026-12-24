@@ -151,6 +151,7 @@
   "struct"
   "enum"
   "type"
+  "macro"
 ] @keyword.storage.type
 
 "let" @keyword.storage
@@ -163,7 +164,6 @@
 
 [
   "const"
-  "ref"
 ] @keyword.storage.modifier
 
 ; TODO: variable.mut to highlight mutable identifiers via locals.scm

@@ -15,6 +15,7 @@
 ] @punctuation.delimiter
 
 [
+  "!"
   "!="
   "%"
   "%="
@@ -66,6 +67,8 @@
   "uni"
   "move"
   "recover"
+  "await"
+  "async"
 ] @keyword
 
 "fn" @keyword.function

@@ -1,0 +1,16 @@
+a = foo.bar(1).baz
+//^ @keyword.operator
+//      ^ @function.method
+//          ^ @constant.numeric.integer
+//             ^ @variable.other.member
+b = load("x\(c)y", true, 1.5)
+//  ^ @function.method
+//       ^ @string
+//         ^ @punctuation.special
+//           ^ @variable
+//            ^ @punctuation.special
+//                 ^ @constant.builtin
+//                       ^ @constant.numeric.float
+d: unknown = null
+// ^ @type.builtin
+//           ^ @constant.builtin

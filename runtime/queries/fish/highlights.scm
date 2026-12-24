@@ -143,6 +143,7 @@
 ;; Variables
 
 (variable_name) @variable
+(override_variable "=" @operator)
 (variable_expansion) @constant
 
 ;; Nodes

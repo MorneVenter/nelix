@@ -58,6 +58,10 @@
  (keyword_delimited)
  (keyword_replication)
  (keyword_auto_increment)
+ (keyword_identity)
+ (keyword_inputformat)
+ (keyword_outputformat)
+ (keyword_serde)
  (keyword_default)
  (keyword_collate)
  (keyword_concurrently)
@@ -156,6 +160,16 @@
   (keyword_lateral)
   (keyword_natural)
   (keyword_alter)
+  (keyword_grant)
+  (keyword_granted)
+  (keyword_revoke)
+  (keyword_privileges)
+  (keyword_maintain)
+  (keyword_qualify)
+  (keyword_pivot)
+  (keyword_unpivot)
+  (keyword_within)
+  (keyword_respect)
   (keyword_drop)
   (keyword_add)
   (keyword_view)
@@ -445,3 +459,7 @@
   ","
   "."
 ] @punctuation.delimiter
+
+(named_argument
+  name: (identifier) @variable.parameter
+  "=>" @operator)

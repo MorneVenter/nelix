@@ -1,0 +1,8 @@
+VERSION 0.8
+FROM alpine
+build:
+  SHELL ["/bin/sh"]
+# ^ @keyword
+#        ^ @string
+  STOPSIGNAL SIGTERM
+# ^ @keyword

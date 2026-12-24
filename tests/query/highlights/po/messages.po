@@ -1,0 +1,7 @@
+#: src/main.c:12
+#, c-format
+msgid "Hello %s\n"
+#^ @keyword
+#      ^ @string
+#              ^ @constant.character.escape
+msgstr "Hallo %s\n"

@@ -1,6 +1,6 @@
 use std::fmt::Write;
 use std::io::BufReader;
-use std::ops::{self, Deref};
+use std::ops;
 
 use crate::job::Job;
 
@@ -12,7 +12,7 @@ use nelix_core::indent::MAX_INDENT;
 use nelix_core::line_ending;
 use nelix_stdx::path::home_dir;
 use nelix_view::document::{DEFAULT_LANGUAGE_NAME, read_to_string};
-use nelix_view::editor::{CloseError, ConfigEvent};
+use nelix_view::editor::{CloseError, ConfigEvent, settings::Setting};
 use nelix_view::expansion;
 use nelix_view::file_operations::FileOperation;
 use serde_json::Value;
@@ -689,6 +689,9 @@ fn reload(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyh
         return Ok(());
     }
 
+    // An unfinished write would be lost, since it can read the text from the document later.
+    cx.block_try_flush_writes()?;
+
     let scrolloff = cx.editor.config().scrolloff;
     let trust_full = doc_trust_full(cx.editor);
     let (view, doc) = current!(cx.editor);
@@ -709,6 +712,9 @@ fn reload_all(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> 
     if event != PromptEvent::Validate {
         return Ok(());
     }
+
+    // See `reload`.
+    cx.block_try_flush_writes()?;
 
     let scrolloff = cx.editor.config().scrolloff;
     let view_id = view!(cx.editor).id;
@@ -1246,8 +1252,13 @@ fn debug_eval(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
         else {
             bail!("No stack frame {frame} for thread {thread_id}");
         };
-        let response = nelix_lsp::block_on(debugger.eval(args.join(" "), Some(frame_id)))?;
-        cx.editor.set_status(response.result);
+        let epoch = debugger.thread_epoch(thread_id);
+        let reply = debugger.eval(args.join(" "), Some(frame_id));
+        cx.editor
+            .on_debugger_reply(epoch, reply, |editor, reply| match reply {
+                Ok(response) => editor.set_status(response.result),
+                Err(err) => editor.set_error(format!("'debug-eval': {err}")),
+            });
     }
     Ok(())
 }
@@ -1374,9 +1385,7 @@ fn get_option(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
     let key = &args[0].to_lowercase();
     let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
 
-    let config = serde_json::json!(cx.editor.config().deref());
-    let pointer = format!("/{}", key.replace('.', "/"));
-    let value = config.pointer(&pointer).ok_or_else(key_error)?;
+    let value = cx.editor.config().setting(key).ok_or_else(key_error)?;
 
     cx.editor.set_status(value.to_string());
     Ok(())
@@ -1394,22 +1403,24 @@ fn set_option(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
     let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
     let field_error = |_| anyhow::anyhow!("Could not parse field `{}`", arg);
 
-    let mut config = serde_json::json!(&cx.editor.config().deref());
-    let pointer = format!("/{}", key.replace('.', "/"));
-    let value = config.pointer_mut(&pointer).ok_or_else(key_error)?;
+    let old_config = cx.editor.pending_config();
+    let current = old_config.setting(key).ok_or_else(key_error)?;
 
-    *value = if value.is_string() {
-        // JSON strings require quotes, so we can't .parse() directly
-        Value::String(arg.to_string())
-    } else {
-        arg.parse().map_err(field_error)?
+    let value = match Setting::find(key) {
+        Some(setting) => setting.kind.parse(arg),
+        // A whole section, or a key inside a setting that is a table.
+        None if current.is_string() => Ok(Value::String(arg.to_string())),
+        None => arg.parse(),
     };
-    let config = serde_json::from_value(config).map_err(field_error)?;
+    let config = value
+        .map_err(anyhow::Error::from)
+        .and_then(|value| old_config.with_setting(key, value))
+        .map_err(field_error)?;
 
     cx.editor
         .config_events
         .0
-        .send(ConfigEvent::Update(config))?;
+        .send(ConfigEvent::Update(Box::new(config)))?;
     Ok(())
 }
 
@@ -1429,17 +1440,16 @@ fn toggle_option(
 
     let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
 
-    let mut config = serde_json::json!(&cx.editor.config().deref());
-    let pointer = format!("/{}", key.replace('.', "/"));
-    let value = config.pointer_mut(&pointer).ok_or_else(key_error)?;
+    let old_config = cx.editor.pending_config();
+    let current = old_config.setting(key).ok_or_else(key_error)?;
 
-    *value = match value {
+    let value = match &current {
         Value::Bool(value) => {
             ensure!(
                 args.len() == 1,
                 "Bad arguments. For boolean configurations use: `:toggle {key}`"
             );
-            Value::Bool(!*value)
+            Value::Bool(!value)
         }
         Value::String(value) => {
             ensure!(
@@ -1468,7 +1478,7 @@ fn toggle_option(
             ensure!(
                 args.len() == 2,
                 "Bad arguments. For {kind} configurations use: `:toggle {key} val1 val2 ...`",
-                kind = match value {
+                kind = match current {
                     Value::Number(_) => "number",
                     Value::Array(_) => "array",
                     Value::Object(_) => "object",
@@ -1485,14 +1495,14 @@ fn toggle_option(
 
             if let Some(wrongly_typed_value) = values
                 .iter()
-                .find(|v| std::mem::discriminant(*v) != std::mem::discriminant(&*value))
+                .find(|v| std::mem::discriminant(*v) != std::mem::discriminant(&current))
             {
-                bail!("value '{wrongly_typed_value}' has a different type than '{value}'");
+                bail!("value '{wrongly_typed_value}' has a different type than '{current}'");
             }
 
             values
                 .iter()
-                .skip_while(|e| *e != value)
+                .skip_while(|e| **e != current)
                 .nth(1)
                 .unwrap_or(&values[0])
                 .clone()
@@ -1500,13 +1510,14 @@ fn toggle_option(
     };
 
     let status = format!("'{key}' is now set to {value}");
-    let config = serde_json::from_value(config)
+    let config = old_config
+        .with_setting(key, value)
         .map_err(|err| anyhow::anyhow!("Failed to parse config: {err}"))?;
 
     cx.editor
         .config_events
         .0
-        .send(ConfigEvent::Update(config))?;
+        .send(ConfigEvent::Update(Box::new(config)))?;
     cx.editor.set_status(status);
     Ok(())
 }
@@ -1730,7 +1741,7 @@ fn append_output(
         return Ok(());
     }
 
-    shell(cx, &args.join(" "), &ShellBehavior::Append);
+    shell(cx, &args.join(" "), ShellBehavior::Append);
     Ok(())
 }
 
@@ -1743,23 +1754,23 @@ fn insert_output(
         return Ok(());
     }
 
-    shell(cx, &args.join(" "), &ShellBehavior::Insert);
+    shell(cx, &args.join(" "), ShellBehavior::Insert);
     Ok(())
 }
 
 fn pipe_to(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow::Result<()> {
-    pipe_impl(cx, args, event, &ShellBehavior::Ignore)
+    pipe_impl(cx, args, event, ShellBehavior::Ignore)
 }
 
 fn pipe(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow::Result<()> {
-    pipe_impl(cx, args, event, &ShellBehavior::Replace)
+    pipe_impl(cx, args, event, ShellBehavior::Replace)
 }
 
 fn pipe_impl(
     cx: &mut compositor::Context,
     args: Args,
     event: PromptEvent,
-    behavior: &ShellBehavior,
+    behavior: ShellBehavior,
 ) -> anyhow::Result<()> {
     if event != PromptEvent::Validate {
         return Ok(());
@@ -1782,7 +1793,7 @@ fn run_shell_command(
     let args = args.join(" ");
 
     let callback = async move {
-        let output = shell_impl_async(&shell, &args, None).await?;
+        let output = run_in_background(&shell, &args).await?;
         let call: job::Callback = Callback::EditorCompositor(Box::new(
             move |editor: &mut Editor, compositor: &mut Compositor| {
                 if !output.trim().is_empty() {

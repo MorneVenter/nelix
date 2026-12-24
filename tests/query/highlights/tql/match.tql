@@ -1,0 +1,9 @@
+match x {
+//^ @keyword.control.conditional
+//    ^ @variable
+  1..5 => { drop y }
+// ^ @operator
+//   ^ @constant.numeric
+//     ^ @operator
+//          ^ @variable
+}

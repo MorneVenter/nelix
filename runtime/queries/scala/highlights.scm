@@ -182,7 +182,6 @@
 [
   "class"
   "enum"
-  "extension"
   "given"
   "object"
   "package"
@@ -192,10 +191,12 @@
   "var"
 ] @keyword.storage.type
 
+; `extension` is also a valid name.
+(extension_definition "extension" @keyword.storage.type)
+
 [
   "as"
   "derives"
-  "end"
   "extends"
 ;; `forSome` existential types not implemented yet
 ;; `macro` not implemented yet
@@ -205,6 +206,7 @@
 ] @keyword
 
 (null_literal) @constant.builtin
+(end_marker) @keyword
 (wildcard) @keyword
 
 ;; special keywords

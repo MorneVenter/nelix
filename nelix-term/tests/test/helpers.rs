@@ -18,16 +18,19 @@ use tempfile::NamedTempFile;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 #[cfg(windows)]
-use crossterm::event::{Event, KeyEvent};
+use crossterm::event::{
+    Event, KeyEvent, KeyModifiers as Modifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 #[cfg(not(windows))]
-use termina::event::{Event, KeyEvent};
+use termina::event::{Event, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseEventKind};
 
 /// Specify how to set up the input text with line feeds
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub enum LineFeedHandling {
     /// Replaces all LF chars with the system's appropriate line feed character,
     /// and if one doesn't exist already, appends the system's appropriate line
     /// ending to the end of a string.
+    #[default]
     Native,
 
     /// Do not modify the input text in any way. What you give is what you test.
@@ -56,12 +59,6 @@ impl LineFeedHandling {
     }
 }
 
-impl Default for LineFeedHandling {
-    fn default() -> Self {
-        Self::Native
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct TestCase {
     pub in_text: String,
@@ -69,8 +66,6 @@ pub struct TestCase {
     pub in_keys: String,
     pub out_text: String,
     pub out_selection: Selection,
-
-    pub line_feed_handling: LineFeedHandling,
 }
 
 impl<S, R, V> From<(S, R, V)> for TestCase
@@ -100,13 +95,24 @@ where
             in_keys: keys.into(),
             out_text,
             out_selection,
-            line_feed_handling,
         }
     }
 }
 
+pub type TerminalEvent = Event;
+
 pub fn key(key: nelix_view::input::KeyEvent) -> Event {
     Event::Key(KeyEvent::from(key))
+}
+
+/// A click with the left button at a column and row of the terminal.
+pub fn click(column: u16, row: u16) -> Event {
+    Event::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: Modifiers::empty(),
+    })
 }
 
 #[inline]
@@ -119,6 +125,11 @@ pub async fn test_key_sequence(
     test_key_sequences(app, vec![(in_keys, test_fn)], should_exit).await
 }
 
+/// Runs each step's keys, waits until the editor is idle and then calls the step's function.
+/// A step without keys only waits, which gives background work a chance to finish.
+///
+/// Afterwards the editor quits without saving, unless `should_exit` says that the last step
+/// already did.
 #[allow(clippy::type_complexity)]
 pub async fn test_key_sequences(
     app: &mut Application,
@@ -144,6 +155,8 @@ pub async fn test_key_sequences(
             }
         }
 
+        // The timer stops once the editor is idle. Without keys nothing would start it again.
+        app.editor.reset_idle_timer();
         let app_exited = !app.event_loop_until_idle(&mut rx_stream).await;
 
         if !app_exited {
@@ -173,7 +186,7 @@ pub async fn test_key_sequences(
     }
 
     if !should_exit {
-        for key_event in parse_macro("<esc>:q!<ret>")?.into_iter() {
+        for key_event in parse_macro("<esc>:qa!<ret>")?.into_iter() {
             tx.send(Ok(Event::Key(KeyEvent::from(key_event))))?;
         }
 
@@ -399,8 +412,6 @@ impl AppBuilder {
         self
     }
 
-    // Remove this attribute once `with_config` is used in a test:
-    #[allow(dead_code)]
     pub fn with_config(mut self, mut config: Config) -> Self {
         let keys = replace(&mut config.keys, nelix_term::keymap::default());
         merge_keys(&mut config.keys, keys);
@@ -457,6 +468,7 @@ impl AppBuilder {
 pub async fn run_event_loop_until_idle(app: &mut Application) {
     let (_, rx) = tokio::sync::mpsc::unbounded_channel();
     let mut rx_stream = UnboundedReceiverStream::new(rx);
+    app.editor.reset_idle_timer();
     app.event_loop_until_idle(&mut rx_stream).await;
 }
 
@@ -481,7 +493,7 @@ pub fn reload_file(file: &mut NamedTempFile) -> anyhow::Result<()> {
     let f = std::fs::OpenOptions::new()
         .write(true)
         .read(true)
-        .open(&path)?;
+        .open(path)?;
     *file.as_file_mut() = f;
     Ok(())
 }

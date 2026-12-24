@@ -40,7 +40,6 @@
   (switch_body)
   (switch_statement)
   (tuple_expression)
-  (tuple_pattern)
   (tuple_type)
   (type_parameter_constraint)
   (typeof_expression)

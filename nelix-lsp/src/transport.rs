@@ -452,6 +452,8 @@ impl Transport {
                     if let Some(msg) = msg {
                         if is_pending && is_shutdown(&msg) {
                             log::info!("Language server not initialized, shutting down");
+                            // Nothing more is written, so nobody needs to wait for it.
+                            transport.shutdown_flushed.notify_one();
                             break;
                         } else if is_pending && !is_initialize(&msg) {
                             // ignore notifications
@@ -472,17 +474,15 @@ impl Transport {
                                     .shutdown_requested
                                     .store(true, Ordering::Release);
                             }
-                            match transport.send_payload_to_server(&mut server_stdin, msg).await {
-                                Ok(_) => {
-                                    // `exit` is the last thing a shutting-down client sends;
-                                    // signal that it has reached the server's stdin.
-                                    if is_exit_msg {
-                                        transport.shutdown_flushed.notify_one();
-                                    }
-                                }
-                                Err(err) => {
-                                    error!("{} err: <- {err:?}", transport.name);
-                                }
+                            if let Err(err) =
+                                transport.send_payload_to_server(&mut server_stdin, msg).await
+                            {
+                                error!("{} err: <- {err:?}", transport.name);
+                            }
+                            // `exit` is the last thing a shutting-down client sends; signal that
+                            // it has reached the server's stdin, or that it never will.
+                            if is_exit_msg {
+                                transport.shutdown_flushed.notify_one();
                             }
                         }
                     } else {
@@ -502,5 +502,61 @@ impl Transport {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn skips_messages_that_are_not_json_rpc() {
+        let input = "Content-Length: 4\r\n\r\nnullContent-Length: 38\r\n\r\n\
+            {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":null}";
+        let mut reader = BufReader::new(input.as_bytes());
+        let (mut buffer, mut content) = (String::new(), Vec::new());
+        let null =
+            Transport::recv_server_message(&mut reader, &mut buffer, &mut content, "test").await;
+        assert!(matches!(null, Err(Error::Parse(_))));
+        let next =
+            Transport::recv_server_message(&mut reader, &mut buffer, &mut content, "test").await;
+        assert!(matches!(next, Ok(ServerMessage::Output(_))));
+    }
+
+    /// Nobody writes to a server that never started, so quitting must not wait for it.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn shutdown_during_startup_is_flushed() {
+        use std::{process::Stdio, time::Duration};
+
+        let mut server = tokio::process::Command::new("cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let (_calls, client_tx, _initialized, flushed) = Transport::start(
+            BufReader::new(server.stdout.take().unwrap()),
+            BufWriter::new(server.stdin.take().unwrap()),
+            BufReader::new(server.stderr.take().unwrap()),
+            LanguageServerId::default(),
+            "test".to_string(),
+        );
+        let (chan, _) = tokio::sync::mpsc::channel(1);
+        client_tx
+            .send(Payload::Request {
+                chan,
+                value: jsonrpc::MethodCall {
+                    jsonrpc: Some(jsonrpc::Version::V2),
+                    id: jsonrpc::Id::Num(1),
+                    method: <lsp::request::Shutdown as lsp::request::Request>::METHOD.to_string(),
+                    params: jsonrpc::Params::None,
+                },
+            })
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(10), flushed.notified())
+            .await
+            .expect("nobody waits for a server that is not running");
     }
 }

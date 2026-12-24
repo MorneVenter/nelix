@@ -32,7 +32,6 @@
   (key_string_escaped_char)
   (value_string_escaped_char)
   (oneline_string_escaped_char)
-  (multiline_string_escaped_char)
   (filename_escaped_char)
   (json_string_escaped_char)
 ] @constant.character.escape
@@ -68,6 +67,28 @@
   "urlEncode"
   "urlDecode"
   "count"
+  "base64Decode"
+  "base64Encode"
+  "base64UrlSafeDecode"
+  "base64UrlSafeEncode"
+  "certificate"
+  "charsetDecode"
+  "charsetEncode"
+  "dateFormat"
+  "first"
+  "ip"
+  "last"
+  "rawbytes"
+  "redirects"
+  "replaceRegex"
+  "toFloat"
+  "toHex"
+  "toString"
+  "urlQueryParam"
+  "utf8Decode"
+  "utf8Encode"
+  "version"
+  (function)
 ] @function.builtin
 
 (filter) @attribute
@@ -111,7 +132,10 @@
   "isString"
   "isCollection"
   "isNumber"
+  "isDate"
   "isIsoDate"
+  "isList"
+  "isObject"
   "isEmpty"
 ] @keyword.operator
 
@@ -139,3 +163,6 @@
   "file,"
   "hex,"
 ] @string.special
+
+(certificate_attribute) @string.special
+(verbosity_option level: _ @constant.builtin)

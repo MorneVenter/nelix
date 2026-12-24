@@ -106,3 +106,7 @@
 
 (comment) @comment.line
 (header_comment) @comment.line.documentation
+
+(only "only" @keyword)
+(separate ["separate" "as" "then" "end"] @keyword)
+(only (identifier) @variable)

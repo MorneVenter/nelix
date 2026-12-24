@@ -91,7 +91,9 @@
   (break)
 ] @keyword
 
-(return) @keyword.control.return
+; `return` is an ordinary function to the grammar.
+((identifier) @keyword.control.return
+  (#eq? @keyword.control.return "return"))
 
 [
   "if"

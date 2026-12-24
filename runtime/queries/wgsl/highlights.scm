@@ -119,7 +119,8 @@
 (attribute
   (identifier) @attribute)
 
-(comment) @comment
+(line_comment) @comment.line
+(block_comment) @comment.block
 
 ; built-in wgsl functions: https://webgpufundamentals.org/webgpu/lessons/webgpu-wgsl-function-reference.html
 (

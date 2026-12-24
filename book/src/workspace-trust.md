@@ -82,11 +82,7 @@ instances — different workspaces never write the same file.
 
 Settings live under `[editor.workspace-trust]`:
 
-| Key       | Values                              | Default     | Effect                                                                       |
-| ---       | ---                                 | ---         | ---                                                                          |
-| `level`   | `"none"`, `"servers"`, `"insecure"` | `"servers"` | What is auto-trusted in every workspace. See below.                          |
-| `prompt`  | `true`, `false`                     | `true`      | Whether to surface the modal popup. The `[⚠]` indicator is shown regardless. |
-| `trusted` | list of glob patterns               | `[]`        | Workspaces matching a pattern are trusted without a grant. Discouraged; see below. |
+{{#include ./generated/settings.md:workspace-trust}}
 
 ### Recommended setups
 

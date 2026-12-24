@@ -3,15 +3,20 @@ use crate::{Align, Editor, align_view};
 use anyhow::bail;
 use dap::requests::DisconnectArguments;
 use dap::requests::ThreadsArguments;
+use futures_util::{FutureExt, future::join_all};
 use log::{error, warn};
-use nelix_core::Selection;
+use nelix_core::{Selection, syntax::config::DebugAdapterConfig};
 use nelix_dap::{
-    self as dap, Client, ConnectionType, Payload, Request, ThreadId, registry::DebugAdapterId,
+    self as dap, Client, ConnectionType, Epoch, Payload, Request, SourceBreakpoint, ThreadId,
+    registry::DebugAdapterId,
 };
-use nelix_lsp::block_on;
 use serde_json::{Value, json};
-use std::fmt::Write;
-use std::path::PathBuf;
+use std::{
+    fmt::{self, Write},
+    future::Future,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+};
 
 #[macro_export]
 macro_rules! debugger {
@@ -26,38 +31,136 @@ macro_rules! debugger {
 // general utils:
 pub fn dap_pos_to_pos(doc: &nelix_core::Rope, line: usize, column: usize) -> Option<usize> {
     // 1-indexing to 0 indexing
-    let line = doc.try_line_to_char(line - 1).ok()?;
+    // Debuggers send 0 for an unknown line.
+    let line = doc.try_line_to_char(line.checked_sub(1)?).ok()?;
     let pos = line + column.saturating_sub(1);
     // TODO: this is probably utf-16 offsets
     Some(pos)
 }
 
-pub async fn select_thread_id(editor: &mut Editor, thread_id: ThreadId, force: bool) {
-    let debugger = debugger!(editor);
+/// Applies the reply to a request that was made to a debug adapter.
+pub struct DebuggerReply(Box<dyn FnOnce(&mut Editor) + Send>);
+
+impl DebuggerReply {
+    pub fn apply(self, editor: &mut Editor) {
+        (self.0)(editor)
+    }
+}
+
+impl fmt::Debug for DebuggerReply {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DebuggerReply")
+    }
+}
+
+impl Editor {
+    /// Waits for `reply` in the background, and then calls `apply` with it on the main loop.
+    /// Does nothing if `epoch` is over by then.
+    pub fn on_debugger_reply<T: Send + 'static>(
+        &self,
+        epoch: Epoch,
+        reply: impl Future<Output = T> + Send + 'static,
+        apply: impl FnOnce(&mut Editor, T) + Send + 'static,
+    ) {
+        self.when_ready(reply, move |editor, reply| {
+            if editor.debug_adapters.client_in(&epoch).is_some() {
+                apply(editor, reply);
+            }
+        });
+    }
+
+    fn when_ready<T: Send + 'static>(
+        &self,
+        future: impl Future<Output = T> + Send + 'static,
+        apply: impl FnOnce(&mut Editor, T) + Send + 'static,
+    ) {
+        let replies = self.debugger_replies.0.clone();
+        tokio::spawn(async move {
+            let result = future.await;
+            // This fails only when the editor is closing.
+            let _ = replies.send(DebuggerReply(Box::new(move |editor| apply(editor, result))));
+        });
+    }
+
+    /// Starts a debug adapter, or connects to one at `socket`, and passes it to `then`. Does
+    /// nothing more if starting it is cancelled.
+    pub fn start_debugger(
+        &mut self,
+        socket: Option<SocketAddr>,
+        config: DebugAdapterConfig,
+        then: impl FnOnce(&mut Editor, dap::Result<DebugAdapterId>) + Send + 'static,
+    ) {
+        let (id, start) = self.debug_adapters.start_client(socket, config);
+        self.when_ready(start, move |editor, started| match started {
+            Ok(started) => {
+                if editor.debug_adapters.finish_start(started).is_some() {
+                    then(editor, Ok(id));
+                }
+            }
+            Err(err) => {
+                if editor.debug_adapters.remove_client(id) {
+                    then(editor, Err(err));
+                }
+            }
+        });
+    }
+}
+
+/// Makes `thread_id` the current thread and goes to where it stopped. Does nothing if there is
+/// already a current thread, unless `force` is set. Returns whether it did anything.
+pub fn select_thread_id(
+    editor: &mut Editor,
+    client: DebugAdapterId,
+    thread_id: ThreadId,
+    force: bool,
+) -> bool {
+    let Some(debugger) = editor.debug_adapters.get_client_mut(client) else {
+        return false;
+    };
 
     if !force && debugger.thread_id.is_some() {
-        return;
+        return false;
     }
 
     debugger.thread_id = Some(thread_id);
     debugger.active_frame = Some(0);
-    fetch_stack_trace(debugger, thread_id).await;
-
-    let frame = debugger
-        .stack_frames
-        .get(&thread_id)
-        .and_then(|frames| frames.first().cloned());
-    if let Some(frame) = &frame {
-        jump_to_stack_frame(editor, frame);
-    }
+    fetch_stack_trace(editor, client, thread_id, move |editor| {
+        let Some(debugger) = editor.debug_adapters.get_client(client) else {
+            return;
+        };
+        // The user may have switched to another thread or frame since.
+        if debugger.thread_id == Some(thread_id)
+            && debugger.active_frame == Some(0)
+            && let Some(frame) = debugger.current_stack_frame().cloned()
+        {
+            jump_to_stack_frame(editor, &frame);
+        }
+    });
+    true
 }
 
-pub async fn fetch_stack_trace(debugger: &mut Client, thread_id: ThreadId) {
-    let (frames, _) = match debugger.stack_trace(thread_id).await {
-        Ok(frames) => frames,
-        Err(_) => return,
+/// Requests the stack of a stopped thread, and calls `then` once it is stored. Does nothing more
+/// if the thread has resumed by then.
+fn fetch_stack_trace(
+    editor: &Editor,
+    client: DebugAdapterId,
+    thread_id: ThreadId,
+    then: impl FnOnce(&mut Editor) + Send + 'static,
+) {
+    let Some(debugger) = editor.debug_adapters.get_client(client) else {
+        return;
     };
-    debugger.stack_frames.insert(thread_id, frames);
+    let epoch = debugger.thread_epoch(thread_id);
+    let reply = debugger.stack_trace(thread_id);
+    editor.on_debugger_reply(epoch, reply, move |editor, frames| match frames {
+        Ok(frames) => {
+            if let Some(debugger) = editor.debug_adapters.get_client_mut(client) {
+                debugger.stack_frames.insert(thread_id, frames);
+                then(editor);
+            }
+        }
+        Err(err) => warn!("Failed to get the stack of thread {thread_id}: {err}"),
+    });
 }
 
 pub fn jump_to_stack_frame(editor: &mut Editor, frame: &nelix_dap::StackFrame) {
@@ -90,11 +193,37 @@ pub fn jump_to_stack_frame(editor: &mut Editor, frame: &nelix_dap::StackFrame) {
     align_view(doc, view, Align::Center);
 }
 
+/// Sends the breakpoints in the file at `path` to a debugger, and updates them from its reply.
 pub fn breakpoints_changed(
-    debugger: &mut dap::Client,
+    editor: &mut Editor,
+    client: DebugAdapterId,
     path: PathBuf,
-    breakpoints: &mut [Breakpoint],
 ) -> Result<(), anyhow::Error> {
+    let Some(debugger) = editor.debug_adapters.get_client(client) else {
+        return Ok(());
+    };
+    let breakpoints = editor.breakpoints.get(&path).map_or(&[][..], Vec::as_slice);
+    let (sent, reply) = send_breakpoints(debugger, path.clone(), breakpoints)?;
+    editor.on_debugger_reply(debugger.epoch(), reply, move |editor, reply| match reply {
+        Ok(reply) => update_breakpoints(editor, &path, &sent, reply),
+        Err(err) => editor.set_error(format!("Failed to set breakpoints: {err}")),
+    });
+    Ok(())
+}
+
+type BreakpointsReply = dap::Result<Option<Vec<dap::Breakpoint>>>;
+
+fn send_breakpoints(
+    debugger: &Client,
+    path: PathBuf,
+    breakpoints: &[Breakpoint],
+) -> Result<
+    (
+        Vec<SourceBreakpoint>,
+        impl Future<Output = BreakpointsReply> + use<>,
+    ),
+    anyhow::Error,
+> {
     if let Some(caps) = debugger.caps.as_ref() {
         if breakpoints.iter().any(|b| b.condition.is_some())
             && !caps.supports_conditional_breakpoints.unwrap_or_default()
@@ -114,40 +243,55 @@ pub fn breakpoints_changed(
             bail!("Can't edit breakpoint: debugger does not support logpoints")
         }
     }
-    let source_breakpoints = breakpoints
+    let sent = source_breakpoints(breakpoints);
+    let reply = debugger.set_breakpoints(path, sent.clone());
+    Ok((sent, reply))
+}
+
+fn source_breakpoints(breakpoints: &[Breakpoint]) -> Vec<SourceBreakpoint> {
+    breakpoints
         .iter()
-        .map(|breakpoint| nelix_dap::SourceBreakpoint {
+        .map(|breakpoint| SourceBreakpoint {
             line: breakpoint.line + 1, // convert from 0-indexing to 1-indexing (TODO: could set debugger to 0-indexing on init)
             column: breakpoint.column,
             condition: breakpoint.condition.clone(),
             hit_condition: breakpoint.hit_condition.clone(),
             log_message: breakpoint.log_message.clone(),
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
 
-    let request = debugger.set_breakpoints(path, source_breakpoints);
-    match block_on(request) {
-        Ok(Some(dap_breakpoints)) => {
-            for (breakpoint, dap_breakpoint) in breakpoints.iter_mut().zip(dap_breakpoints) {
-                breakpoint.id = dap_breakpoint.id;
-                breakpoint.verified = dap_breakpoint.verified;
-                breakpoint.message = dap_breakpoint.message;
-                // TODO: handle breakpoint.message
-                // TODO: verify source matches
-                breakpoint.line = dap_breakpoint.line.unwrap_or(0).saturating_sub(1); // convert to 0-indexing
-                // TODO: no unwrap
-                breakpoint.column = dap_breakpoint.column;
-                // TODO: verify end_linef/col instruction reference, offset
-            }
-        }
-        Err(e) => anyhow::bail!("Failed to set breakpoints: {}", e),
-        _ => {}
+/// Applies the reply to `sent`, the breakpoints in the file at `path` when the request was made.
+/// If they have changed since, the reply to the request for that change follows.
+fn update_breakpoints(
+    editor: &mut Editor,
+    path: &Path,
+    sent: &[SourceBreakpoint],
+    reply: Option<Vec<dap::Breakpoint>>,
+) {
+    let (Some(breakpoints), Some(reply)) = (editor.breakpoints.get_mut(path), reply) else {
+        return;
     };
-    Ok(())
+    if source_breakpoints(breakpoints) != sent {
+        return;
+    }
+    for (breakpoint, dap_breakpoint) in breakpoints.iter_mut().zip(reply) {
+        breakpoint.id = dap_breakpoint.id;
+        breakpoint.verified = dap_breakpoint.verified;
+        breakpoint.message = dap_breakpoint.message;
+        // TODO: handle breakpoint.message
+        // TODO: verify source matches
+        if let Some(line) = dap_breakpoint.line {
+            breakpoint.line = line.saturating_sub(1); // convert to 0-indexing
+        }
+        // TODO: no unwrap
+        breakpoint.column = dap_breakpoint.column;
+        // TODO: verify end_linef/col instruction reference, offset
+    }
 }
 
 impl Editor {
-    pub async fn handle_debugger_message(
+    pub fn handle_debugger_message(
         &mut self,
         id: DebugAdapterId,
         payload: nelix_dap::Payload,
@@ -183,22 +327,40 @@ impl Editor {
 
                         let all_threads_stopped = all_threads_stopped.unwrap_or_default();
 
+                        // A thread that stops again has resumed, even if the reply that says so
+                        // hasn't been applied yet.
+                        if thread_id.is_some() && debugger.thread_id == thread_id {
+                            debugger.resume_application();
+                        }
+                        debugger.thread_changed(thread_id.filter(|_| !all_threads_stopped));
+
                         if all_threads_stopped {
-                            if let Ok(response) = debugger
-                                .request::<dap::requests::Threads>(Some(ThreadsArguments {}))
-                                .await
-                            {
-                                for thread in response.threads {
-                                    fetch_stack_trace(debugger, thread.id).await;
+                            let current = thread_id.unwrap_or_default();
+                            let epoch = debugger.thread_epoch(current);
+                            let reply = debugger
+                                .request::<dap::requests::Threads>(Some(ThreadsArguments {}));
+                            self.on_debugger_reply(epoch, reply, move |editor, reply| {
+                                let threads = match reply {
+                                    Ok(reply) => reply.threads,
+                                    Err(err) => {
+                                        warn!("Failed to get the threads: {err}");
+                                        return;
+                                    }
+                                };
+                                let selected = select_thread_id(editor, id, current, false);
+                                for thread in threads {
+                                    if !selected || thread.id != current {
+                                        fetch_stack_trace(editor, id, thread.id, |_| ());
+                                    }
                                 }
-                                select_thread_id(self, thread_id.unwrap_or_default(), false).await;
-                            }
+                            });
                         } else if let Some(thread_id) = thread_id {
                             debugger.thread_states.insert(thread_id, reason.clone()); // TODO: dap uses "type" || "reason" here
 
-                            fetch_stack_trace(debugger, thread_id).await;
                             // whichever thread stops is made "current" (if no previously selected thread).
-                            select_thread_id(self, thread_id, false).await;
+                            if !select_thread_id(self, id, thread_id, false) {
+                                fetch_stack_trace(self, id, thread_id, |_| ());
+                            }
                         }
 
                         let scope = match thread_id {
@@ -219,7 +381,10 @@ impl Editor {
 
                         self.set_status(status);
                     }
-                    Event::Continued(events::ContinuedBody { thread_id, .. }) => {
+                    Event::Continued(events::ContinuedBody {
+                        thread_id,
+                        all_threads_continued,
+                    }) => {
                         let debugger = match self.debug_adapters.get_client_mut(id) {
                             Some(debugger) => debugger,
                             None => return false,
@@ -228,6 +393,8 @@ impl Editor {
                         debugger
                             .thread_states
                             .insert(thread_id, "running".to_owned());
+                        let all_threads = all_threads_continued.unwrap_or_default();
+                        debugger.thread_changed((!all_threads).then_some(thread_id));
                         if debugger.thread_id == Some(thread_id) {
                             debugger.resume_application();
                         }
@@ -376,19 +543,49 @@ impl Editor {
                         };
 
                         // send existing breakpoints
-                        for (path, breakpoints) in &mut self.breakpoints {
-                            // TODO: call futures in parallel, await all
-                            let _ = breakpoints_changed(debugger, path.clone(), breakpoints);
+                        let mut requests = Vec::new();
+                        for (path, breakpoints) in &self.breakpoints {
+                            match send_breakpoints(debugger, path.clone(), breakpoints) {
+                                Ok((sent, reply)) => {
+                                    let path = path.clone();
+                                    requests.push(async move { (path, sent, reply.await) });
+                                }
+                                Err(err) => warn!("{err}"),
+                            }
                         }
                         // TODO: fetch breakpoints (in case we're attaching)
 
-                        if let Err(err) = debugger.configuration_done().await {
-                            self.set_error(format!("Debugger configuration failed: {}", err));
-                        } else {
-                            self.set_status("Debugged application started");
-                        }
-
+                        // Events that arrive before the configuration is done need this too.
+                        let epoch = debugger.epoch();
                         self.debug_adapters.set_active_client(id);
+                        self.on_debugger_reply(
+                            epoch,
+                            join_all(requests),
+                            move |editor, replies| {
+                                for (path, sent, reply) in replies {
+                                    match reply {
+                                        Ok(reply) => {
+                                            update_breakpoints(editor, &path, &sent, reply)
+                                        }
+                                        Err(err) => warn!("Failed to set breakpoints: {err}"),
+                                    }
+                                }
+                                let Some(debugger) = editor.debug_adapters.get_client(id) else {
+                                    return;
+                                };
+                                let reply = debugger.configuration_done();
+                                editor.on_debugger_reply(
+                                    epoch,
+                                    reply,
+                                    |editor, reply| match reply {
+                                        Ok(()) => editor.set_status("Debugged application started"),
+                                        Err(err) => editor.set_error(format!(
+                                            "Debugger configuration failed: {err}"
+                                        )),
+                                    },
+                                );
+                            },
+                        );
                     }
                     Event::Terminated(terminated) => {
                         let debugger = match self.debug_adapters.get_client_mut(id) {
@@ -412,55 +609,26 @@ impl Editor {
                             suspend_debuggee: None,
                         });
 
-                        if let Err(err) = debugger.disconnect(disconnect_args).await {
-                            self.set_error(format!(
-                                "Cannot disconnect debugger upon terminated event receival {:?}",
-                                err
-                            ));
-                            return false;
-                        }
-
-                        match restart_arg {
-                            Some(Value::Bool(false)) | None => {
-                                self.debug_adapters.remove_client(id);
-                                self.debug_adapters.unset_active_client();
-                                self.set_status(
-                                    "Terminated debugging session and disconnected debugger.",
-                                );
-
-                                // Go through all breakpoints and set verfified to false
-                                // this should update the UI to show the breakpoints are no longer connected
-                                for breakpoints in self.breakpoints.values_mut() {
-                                    for breakpoint in breakpoints.iter_mut() {
-                                        breakpoint.verified = false;
-                                    }
+                        let epoch = debugger.epoch();
+                        let connection_type = debugger.connection_type();
+                        let reply = debugger.disconnect(disconnect_args);
+                        let active = self.debug_adapters.get_active_client().map(Client::id);
+                        self.on_debugger_reply(epoch, reply, move |editor, reply| {
+                            if let Err(err) = reply {
+                                editor.set_error(format!(
+                                    "Cannot disconnect debugger upon terminated event receival {err:?}"
+                                ));
+                                return;
+                            }
+                            match restart_arg {
+                                Some(Value::Bool(false)) | None => {
+                                    editor.debugger_terminated(id, active);
+                                }
+                                Some(arguments) => {
+                                    editor.restart_debugging(id, connection_type, arguments);
                                 }
                             }
-                            Some(val) => {
-                                log::info!("Attempting to restart debug session.");
-                                let connection_type = match debugger.connection_type() {
-                                    Some(connection_type) => connection_type,
-                                    None => {
-                                        self.set_error("No starting request found, to be used in restarting the debugging session.");
-                                        return false;
-                                    }
-                                };
-
-                                let relaunch_resp = if let ConnectionType::Launch = connection_type
-                                {
-                                    debugger.launch(val).await
-                                } else {
-                                    debugger.attach(val).await
-                                };
-
-                                if let Err(err) = relaunch_resp {
-                                    self.set_error(format!(
-                                        "Failed to restart debugging session: {:?}",
-                                        err
-                                    ));
-                                }
-                            }
-                        }
+                        });
                     }
                     Event::Exited(resp) => {
                         let exit_code = resp.exit_code;
@@ -531,52 +699,127 @@ impl Editor {
                             }
                         };
 
-                        let result = self.debug_adapters.start_client(Some(socket), &config);
-
-                        let client_id = match result {
-                            Ok(child) => child,
-                            Err(err) => {
-                                self.set_error(format!(
-                                    "Failed to create child debugger: {:?}",
-                                    err
-                                ));
-                                return true;
-                            }
-                        };
-
-                        let client = match self.debug_adapters.get_client_mut(client_id) {
-                            Some(child) => child,
-                            None => {
-                                self.set_error("Failed to get child debugger.");
-                                return true;
-                            }
-                        };
-
-                        let relaunch_resp = if let ConnectionType::Launch = arguments.request {
-                            client.launch(arguments.configuration).await
-                        } else {
-                            client.attach(arguments.configuration).await
-                        };
-                        if let Err(err) = relaunch_resp {
-                            self.set_error(format!("Failed to start debugging session: {:?}", err));
-                            return true;
-                        }
-
-                        Ok(json!({
-                            "success": true,
-                        }))
+                        self.start_debugger(Some(socket), config, move |editor, child| {
+                            let child = match child {
+                                Ok(child) => child,
+                                Err(err) => {
+                                    editor.set_error(format!(
+                                        "Failed to create child debugger: {err:?}"
+                                    ));
+                                    editor.reply_to_debugger(
+                                        id,
+                                        request.seq,
+                                        &request.command,
+                                        Err(err),
+                                    );
+                                    return;
+                                }
+                            };
+                            let Some(client) = editor.debug_adapters.get_client_mut(child) else {
+                                return;
+                            };
+                            let epoch = client.epoch();
+                            let reply = connect(client, arguments.request, arguments.configuration);
+                            editor.on_debugger_reply(epoch, reply, move |editor, reply| {
+                                if let Err(err) = &reply {
+                                    editor.set_error(format!(
+                                        "Failed to start debugging session: {err:?}"
+                                    ));
+                                }
+                                let reply = reply.map(|_| json!({ "success": true }));
+                                editor.reply_to_debugger(id, request.seq, &request.command, reply);
+                            });
+                        });
+                        return true;
                     }
                     Err(err) => Err(err),
                 };
 
-                if let Some(debugger) = self.debug_adapters.get_client_mut(id) {
-                    debugger
-                        .reply(request.seq, &request.command, reply)
-                        .await
-                        .ok();
-                }
+                self.reply_to_debugger(id, request.seq, &request.command, reply);
             }
         }
         true
+    }
+
+    fn reply_to_debugger(
+        &self,
+        id: DebugAdapterId,
+        request_seq: u64,
+        command: &str,
+        reply: dap::Result<Value>,
+    ) {
+        if let Some(debugger) = self.debug_adapters.get_client(id)
+            && let Err(err) = debugger.reply(request_seq, command, reply)
+        {
+            error!("Failed to reply to the debugger: {err}");
+        }
+    }
+
+    /// Cleans up after a session. `active` is the client that was active when it ended.
+    fn debugger_terminated(&mut self, id: DebugAdapterId, active: Option<DebugAdapterId>) {
+        // Another session may have started since.
+        if self.debug_adapters.get_active_client().map(Client::id) == active {
+            self.debug_adapters.unset_active_client();
+        }
+        self.debug_adapters.remove_client(id);
+        self.set_status("Terminated debugging session and disconnected debugger.");
+
+        // Go through all breakpoints and set verfified to false
+        // this should update the UI to show the breakpoints are no longer connected
+        for breakpoints in self.breakpoints.values_mut() {
+            for breakpoint in breakpoints.iter_mut() {
+                breakpoint.verified = false;
+            }
+        }
+    }
+
+    fn restart_debugging(
+        &mut self,
+        id: DebugAdapterId,
+        connection_type: Option<ConnectionType>,
+        arguments: Value,
+    ) {
+        log::info!("Attempting to restart debug session.");
+        let Some(connection_type) = connection_type else {
+            self.set_error(
+                "No starting request found, to be used in restarting the debugging session.",
+            );
+            return;
+        };
+        let Some(debugger) = self.debug_adapters.get_client_mut(id) else {
+            return;
+        };
+        let epoch = debugger.epoch();
+        let reply = connect(debugger, connection_type, arguments);
+        self.on_debugger_reply(epoch, reply, |editor, reply| {
+            if let Err(err) = reply {
+                editor.set_error(format!("Failed to restart debugging session: {err:?}"));
+            }
+        });
+    }
+}
+
+/// Launches or attaches to the program to debug.
+pub fn connect(
+    debugger: &mut Client,
+    connection_type: ConnectionType,
+    arguments: Value,
+) -> impl Future<Output = dap::Result<Value>> + use<> {
+    match connection_type {
+        ConnectionType::Launch => debugger.launch(arguments).left_future(),
+        ConnectionType::Attach => debugger.attach(arguments).right_future(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_line_has_no_position() {
+        let text = nelix_core::Rope::from("one\ntwo\n");
+        assert_eq!(dap_pos_to_pos(&text, 0, 0), None);
+        assert_eq!(dap_pos_to_pos(&text, 2, 1), Some(4));
+        assert_eq!(dap_pos_to_pos(&text, 9, 1), None);
     }
 }

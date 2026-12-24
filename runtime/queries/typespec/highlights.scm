@@ -4,6 +4,7 @@
   "is"
   "extends"
   "valueof"
+  "typeof"
 ] @keyword.operator
 
 [
@@ -11,6 +12,7 @@
   "scalar"
   "interface"
   "alias"
+  "const"
 ] @keyword
 
 [
@@ -40,6 +42,8 @@
   "<"
   ">"
   "["
+  "#{"
+  "#["
   "]"
 ] @punctuation.bracket
 
@@ -47,6 +51,7 @@
   ","
   ";"
   "."
+  "::"
   ":"
 ] @punctuation.delimiter
 
@@ -175,3 +180,16 @@
 ] @constant.numeric.integer
 
 (builtin_type) @type.builtin
+
+(const_statement
+  name: (identifier) @constant)
+
+(object_member
+  key: (identifier) @variable.other.member)
+
+(named_template_argument
+  name: (identifier) @type.parameter)
+
+(directive
+  "#" @keyword.directive
+  name: (identifier_or_member_expression) @keyword.directive)

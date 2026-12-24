@@ -58,6 +58,8 @@
 (qualified_type_identifier) @type
 
 (enum_definition (identifier) @type)
+(extenum_definition (identifier) @type)
+(enumview_definition (identifier) @type)
 (struct_definition (identifier) @type)
 (tuple_struct_definition (identifier) @type)
 (type_definition (identifier) @type)
@@ -145,7 +147,7 @@
   "<<" ">>" "|" "&" "^"
   "=" "+=" "-=" "*=" "/=" "%="
   "<" ">" ">=" "<=" "==" "!="
-  "&&" "||"
+  "&&" "||" "=~" "<+" "<?"
   "|>"
   "=>" "->"
   "!" "!!" "?"
@@ -156,17 +158,17 @@
 [ (mutability) "mut" ] @keyword.storage.modifier
 
 [
-  "struct" "enum" "type" "trait" "typealias" "traitalias" "suberror"
+  "struct" "enum" "type" "trait" "typealias" "traitalias" "suberror" "extenum" "enumview"
 ] @keyword.storage.type
 
 [
-  "pub" "priv" "readonly" "all" "open" "extern"
+  "pub" "priv" "readonly" "all" "open" "extern" "declare"
 ] @keyword.storage.modifier
 
 [
-  "guard" "let" "letrec" "and" "const"
-  "with" "as" "is" "lexmatch?" "using" "where" "longest" "nobreak"
-  "defer"
+  "guard" "guard!" "let" "var" "letrec" "and" "const"
+  "with" "as" "is" "lexmatch?" "using" "where" "longest" "first" "nobreak"
+  "defer" "errdefer" "extend" "lexscan"
 ] @keyword
 
 "derive" @keyword
@@ -185,7 +187,7 @@
 
 "async" @keyword
 
-[ "try" "raise" "catch" "noraise" ] @keyword.control.exception
+[ "try" "try!" "try?" "raise" "catch" "noraise" "nocancel" ] @keyword.control.exception
 
 ((lowercase_identifier) @keyword
  (#any-of? @keyword

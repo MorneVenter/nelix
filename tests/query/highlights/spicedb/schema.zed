@@ -1,0 +1,24 @@
+use expiration
+//^ @keyword
+//  ^ @attribute
+definition doc {
+//^ @keyword
+//         ^ @type
+  relation reader: user with expiration
+//^ @keyword
+//         ^ @variable.other.member
+//                 ^ @type
+//                      ^ @keyword.operator
+//                           ^ @attribute
+  permission view = reader + parent->view
+//^ @keyword
+//           ^ @function.method
+//                         ^ @operator
+//                                 ^ @operator
+//                                   ^ @variable.other.member
+}
+caveat limit(a int) { a < 10 }
+//^ @keyword
+//           ^ @variable.parameter
+//                      ^ @operator
+//                        ^ @constant.numeric.integer

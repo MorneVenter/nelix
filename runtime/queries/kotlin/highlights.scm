@@ -112,6 +112,9 @@
 ;	"typeof" ; NOTE: It is reserved for future use
 ] @keyword
 
+; `context` is also a valid name.
+(context_receiver "context" @keyword)
+
 ("fun") @keyword.function
 
 (jump_expression) @keyword.control.return

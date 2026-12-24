@@ -1,12 +1,12 @@
-use std::collections::HashSet;
 use std::collections::btree_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 
 use crate::editor::Action;
 use crate::events::{
     DiagnosticsDidChange, DocumentDidChange, DocumentDidClose, LanguageServerInitialized,
 };
-use crate::{DocumentId, Editor, ViewId, file_operations::FileOperation};
+use crate::{Document, DocumentId, Editor, ViewId, file_operations::FileOperation};
 use nelix_core::Uri;
 use nelix_core::diagnostic::DiagnosticProvider;
 use nelix_event::register_hook;
@@ -101,7 +101,73 @@ impl Display for ApplyEditErrorKind {
     }
 }
 
+/// The state of the open documents when an edit was requested, to tell whether it still fits.
+#[derive(Debug, Clone)]
+pub struct EditBasis {
+    doc: DocumentId,
+    versions: HashMap<DocumentId, i32>,
+}
+
+/// The documents that `edit` changes the text of.
+fn edited_documents(edit: &lsp::WorkspaceEdit) -> Vec<&nelix_lsp::Url> {
+    match &edit.document_changes {
+        Some(lsp::DocumentChanges::Edits(edits)) => {
+            edits.iter().map(|edit| &edit.text_document.uri).collect()
+        }
+        Some(lsp::DocumentChanges::Operations(operations)) => operations
+            .iter()
+            .filter_map(|operation| match operation {
+                lsp::DocumentChangeOperation::Edit(edit) => Some(&edit.text_document.uri),
+                lsp::DocumentChangeOperation::Op(_) => None,
+            })
+            .collect(),
+        None => edit.changes.iter().flat_map(HashMap::keys).collect(),
+    }
+}
+
 impl Editor {
+    /// Call this when requesting an edit from a language server for `doc`, and apply the edit with
+    /// [`Editor::apply_edit_for`].
+    pub fn edit_basis(&self, doc: DocumentId) -> EditBasis {
+        let versions = self.documents().map(|doc| (doc.id(), doc.version()));
+        EditBasis {
+            doc,
+            versions: versions.collect(),
+        }
+    }
+
+    /// Applies an edit that a language server took its time to send. Changes nothing if the
+    /// document it was requested for was closed or changed, or one that it edits was changed.
+    pub fn apply_edit_for(
+        &mut self,
+        basis: &EditBasis,
+        offset_encoding: OffsetEncoding,
+        edit: &lsp::WorkspaceEdit,
+    ) -> Result<(), ApplyEditError> {
+        let unchanged = |doc: &Document| match basis.versions.get(&doc.id()) {
+            Some(version) => doc.version() == *version,
+            // Opened after the request, so the server read it from the disk.
+            None => !doc.is_modified(),
+        };
+        let error = |failed_change_idx| ApplyEditError {
+            kind: ApplyEditErrorKind::DocumentChanged,
+            failed_change_idx,
+        };
+        if !self.document(basis.doc).is_some_and(unchanged) {
+            return Err(error(0));
+        }
+        for (i, url) in edited_documents(edit).into_iter().enumerate() {
+            let Ok(uri) = Uri::try_from(url) else {
+                continue;
+            };
+            let doc = uri.as_path().and_then(|path| self.document_by_path(path));
+            if !doc.is_none_or(unchanged) {
+                return Err(error(i));
+            }
+        }
+        self.apply_workspace_edit(offset_encoding, edit)
+    }
+
     fn apply_text_edits(
         &mut self,
         url: &nelix_lsp::Url,

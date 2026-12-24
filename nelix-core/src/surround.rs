@@ -58,9 +58,13 @@ fn find_nth_closest_pairs_ts(
     mut skip: usize,
 ) -> Result<(usize, usize)> {
     let mut opening = range.from();
-    // We want to expand the selection if we are already on the found pair,
-    // otherwise we would need to subtract "-1" from "range.to()".
-    let mut closing = range.to();
+    // A selected pair expands to the pair around it, so search behind the selection. A cursor on a
+    // bracket means that bracket.
+    let mut closing = if range.is_single_grapheme(text) {
+        range.from()
+    } else {
+        range.to()
+    };
 
     while skip > 0 {
         let start = closing;

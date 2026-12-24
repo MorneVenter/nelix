@@ -16,7 +16,7 @@ use crate::commands;
 use crate::compositor::Compositor;
 use crate::events::{OnModeSwitch, PostCommand, PostInsertChar};
 use crate::handlers::completion::request::{Trigger, request_incomplete_completion_list};
-use crate::job::dispatch;
+use crate::job::{Callback, dispatch};
 use crate::keymap::MappableCommand;
 use crate::ui::lsp::signature_help::SignatureHelp;
 use crate::ui::{self, Popup};
@@ -31,6 +31,7 @@ mod item;
 mod path;
 mod request;
 mod resolve;
+pub mod unresolved;
 mod word;
 
 async fn handle_response(
@@ -201,6 +202,56 @@ pub fn trigger_auto_completion(editor: &Editor, trigger_char_only: bool) {
             doc: doc.id(),
             view: view.id,
         });
+    }
+}
+
+/// Runs `callback` as soon as no completion menu is open.
+///
+/// While the menu is open, the text may hold a previewed item that language servers don't know of,
+/// and accepting or closing it goes back to the text from when it opened. Edits made meanwhile
+/// would be lost.
+pub fn once_menu_closed(
+    editor: &mut Editor,
+    compositor: &mut Compositor,
+    callback: impl FnOnce(&mut Editor, &mut Compositor) + Send + 'static,
+) {
+    let editor_view = compositor.find::<ui::EditorView>().unwrap();
+    if editor_view.completion.is_none() {
+        callback(editor, compositor);
+        return;
+    }
+    let callback = Box::new(move |editor: &mut Editor, compositor: &mut Compositor| {
+        // Another menu may have opened by now.
+        once_menu_closed(editor, compositor, callback);
+    });
+    editor_view
+        .after_completion
+        .push(Callback::EditorCompositor(callback));
+}
+
+/// Makes an edit that wasn't typed, such as one from a language server. Must be called while no
+/// completion menu is open, see [`once_menu_closed`].
+///
+/// Completions that are being requested would go back to the text from before the edit when
+/// accepted, so they are requested again.
+pub fn edit_outside_completion(
+    editor: &mut Editor,
+    compositor: &mut Compositor,
+    edit: impl FnOnce(&mut Editor),
+) {
+    let requested = editor.handlers.completions.request_controller.is_running();
+    let editor_view = compositor.find::<ui::EditorView>().unwrap();
+    editor_view.clear_completion(editor);
+    edit(editor);
+    if requested && editor.mode == Mode::Insert {
+        let (view, doc) = current_ref!(editor);
+        let cursor = doc.selection(view.id).primary();
+        let event = CompletionEvent::ManualTrigger {
+            cursor: cursor.cursor(doc.text().slice(..)),
+            doc: doc.id(),
+            view: view.id,
+        };
+        editor.handlers.completions.event(event);
     }
 }
 

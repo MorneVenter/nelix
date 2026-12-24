@@ -1916,7 +1916,6 @@ name = "nelix-dap"
 version = "26.12.0"
 dependencies = [
  "anyhow",
- "futures-executor",
  "futures-util",
  "log",
  "nelix-core",
@@ -2016,6 +2015,7 @@ dependencies = [
  "bitflags 2.13.2",
  "dunce",
  "etcetera",
+ "libc",
  "percent-encoding",
  "regex-automata",
  "regex-cursor",

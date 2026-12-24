@@ -1,0 +1,19 @@
+structural ability Ask a where
+--^ @keyword.storage.modifier
+--         ^ @keyword
+--                 ^ @type
+--                       ^ @keyword
+  ask : a
+
+foo x = match x with
+--^ @variable
+--  ^ @variable.parameter
+--    ^ @keyword
+--      ^ @keyword.control.conditional
+--              ^ @keyword.control.conditional
+     0 -> 1
+--   ^ @constant.numeric
+--     ^ @operator
+     n -> n
+use base Nat
+--^ @keyword.control.import

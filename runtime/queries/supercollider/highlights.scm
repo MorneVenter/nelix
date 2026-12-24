@@ -11,7 +11,12 @@
 
 (named_argument name: (identifier) @variable.other.member)
 
-(method_call name: (method_name) @function.method)
+(function_call name: (_) @function.method)
+
+[
+  (class_method_name)
+  (instance_method_name)
+] @function.method
 
 (class) @keyword.storage.type
 
@@ -29,6 +34,8 @@
 "^"
 "=="
 "!="
+"==="
+"!=="
 "<"
 "<="
 ">"
@@ -41,6 +48,7 @@
 "/"
 "%"
 "="
+"@"
 "|@|"
 "@@"
 "@|@"
@@ -69,7 +77,19 @@
   ","
 ] @punctuation.delimiter
 
-(control_structure) @keyword.control.conditional
+[
+  "?"
+  "!?"
+  "??"
+] @operator
+
+((function_call
+  name: (_) @keyword.control.conditional)
+  (#any-of? @keyword.control.conditional "if" "case" "switch" "try" "protect"))
+
+((function_call
+  name: (_) @keyword.control.repeat)
+  (#any-of? @keyword.control.repeat "while" "for" "forBy"))
 
 (escape_sequence) @string.special
 

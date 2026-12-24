@@ -1,0 +1,395 @@
+//! Commands that need a reply from a language server have to leave the editor usable meanwhile.
+
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+use futures_util::StreamExt;
+use nelix_term::application::Application;
+use nelix_view::{DocumentId, current_ref, doc, input::parse_macro};
+use tempfile::TempDir;
+
+use super::*;
+
+/// Longer than anything takes, but shorter than the time after which a request fails.
+const PATIENCE: Duration = Duration::from_secs(15);
+
+/// The failed request and the end of the server are both reported, in any order.
+const EXITED: &[&str] = &["closed the stream", "Language server exited"];
+
+/// An editor with a file whose language server holds back its replies.
+pub struct SlowServer {
+    pub app: Application,
+    pub path: PathBuf,
+    dir: TempDir,
+}
+
+impl SlowServer {
+    /// See `fake_language_server.rs` for the kinds of `reply`.
+    pub async fn start(text: &str, reply: &str) -> anyhow::Result<Self> {
+        Self::with_timeout(text, reply, 20).await
+    }
+
+    pub async fn with_timeout(text: &str, reply: &str, timeout: u64) -> anyhow::Result<Self> {
+        let dir = tempfile::tempdir()?;
+        let root = nelix_stdx::path::canonicalize(dir.path());
+        let path = root.join("file.fake");
+        std::fs::write(&path, text)?;
+        let languages = format!(
+            r#"
+            [language-server.fake]
+            command = '{}'
+            args = ['{}', '{reply}']
+            timeout = {timeout}
+
+            [[language]]
+            name = "text"
+            scope = "source.text"
+            file-types = ["fake"]
+            language-servers = ["fake"]
+            "#,
+            env!("CARGO_BIN_EXE_fake-language-server"),
+            dir.path().join("release").display(),
+        );
+        let mut config = test_config();
+        config.editor.lsp.enable = true;
+        config.editor.auto_completion = false;
+        let app = AppBuilder::new()
+            .with_config(config)
+            .with_lang_loader(test_syntax_loader(Some(languages)))
+            .with_file(&path, None)
+            .build()?;
+        let mut server = Self { app, path, dir };
+        server
+            .wait_until(|app| {
+                let mut servers = app.editor.language_servers.iter_clients();
+                servers.any(|server| server.is_initialized())
+            })
+            .await;
+        Ok(server)
+    }
+
+    /// Lets the server send what it held back.
+    pub fn release(&self) -> anyhow::Result<()> {
+        Ok(std::fs::write(self.dir.path().join("release"), "")?)
+    }
+
+    pub async fn wait_until(&mut self, condition: impl Fn(&Application) -> bool) {
+        let started = Instant::now();
+        while !condition(&self.app) {
+            assert!(
+                started.elapsed() < PATIENCE,
+                "text: {:?}, status: {:?}",
+                self.text(),
+                self.app.editor.get_status()
+            );
+            self.handle_events("").await.unwrap();
+        }
+    }
+
+    pub async fn wait_for_text(&mut self, text: &str) {
+        self.wait_until(|app| *doc!(app.editor).text() == text)
+            .await;
+    }
+
+    /// Waits for a message that contains one of `errors`.
+    pub async fn wait_for_error(&mut self, errors: &[&str]) {
+        self.wait_until(|app| {
+            let status = app.editor.get_status();
+            status.is_some_and(|(message, _)| errors.iter().any(|error| message.contains(error)))
+        })
+        .await;
+    }
+
+    /// Leaves time for a reply that shouldn't change anything.
+    async fn run_for_a_while(&mut self) {
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(1) {
+            self.handle_events("").await.unwrap();
+        }
+    }
+
+    /// Handles `keys`, which must not take as long as the server does.
+    pub async fn press(&mut self, keys: &str) -> anyhow::Result<()> {
+        let started = Instant::now();
+        self.handle_events(keys).await?;
+        assert!(started.elapsed() < PATIENCE, "the editor was blocked");
+        Ok(())
+    }
+
+    async fn handle_events(&mut self, keys: &str) -> anyhow::Result<()> {
+        let keys = parse_macro(keys)?;
+        let keys = keys.into_iter().map(|key| Ok(helpers::key(key)));
+        let mut keys = futures_util::stream::iter(keys).chain(tokio_stream::pending());
+        // Once the editor has been idle, it waits for an event before it is idle again.
+        self.app.editor.reset_idle_timer();
+        self.app.event_loop_until_idle(&mut keys).await;
+        Ok(())
+    }
+
+    /// Types `before` and opens the completion menu.
+    async fn complete(&mut self, before: &str) -> anyhow::Result<()> {
+        self.press(&format!("i{before}<C-x>")).await?;
+        self.wait_until(|app| app.editor.last_completion.is_some())
+            .await;
+        Ok(())
+    }
+
+    pub fn text(&self) -> String {
+        doc!(self.app.editor).text().to_string()
+    }
+
+    fn cursor(&self) -> usize {
+        let (view, doc) = current_ref!(self.app.editor);
+        doc.selection(view.id)
+            .primary()
+            .cursor(doc.text().slice(..))
+    }
+
+    fn doc_id(&self) -> DocumentId {
+        doc!(self.app.editor).id()
+    }
+
+    pub async fn close(mut self) -> anyhow::Result<()> {
+        test_key_sequence(&mut self.app, Some("<esc>"), None, false).await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn keys_after_a_completion_do_not_wait_for_its_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<left>").await?;
+    assert_eq!(server.text(), "complete()\n");
+
+    server.release()?;
+    server.wait_for_text("import\ncomplete()\n").await;
+    server.press("x<esc>").await?;
+    assert_eq!(server.text(), "import\ncomplete(x)\n");
+
+    // Typing in insert mode is one undo step, with the text before the completion as its own.
+    server.press("u").await?;
+    assert_eq!(server.text(), "com\n");
+    server.press("U").await?;
+    assert_eq!(server.text(), "import\ncomplete(x)\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_that_accepts_a_completion_is_typed_after_it() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab>.a").await?;
+    assert_eq!(server.text(), "complete.a\n");
+    server.release()?;
+    server.wait_for_text("import\ncomplete.a\n").await;
+    assert_eq!(server.cursor(), "import\ncomplete.a".len());
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_import_after_insert_mode_is_its_own_undo_step() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<esc>").await?;
+    server.release()?;
+    server.wait_for_text("import\ncomplete()\n").await;
+    server.press("u").await?;
+    assert_eq!(server.text(), "complete()\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_undone_completion_gets_no_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<esc>u").await?;
+    assert_eq!(server.text(), "com\n");
+    server.release()?;
+    server.run_for_a_while().await;
+    assert_eq!(server.text(), "com\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_repeats_without_waiting_for_its_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<esc>j.").await?;
+    assert_eq!(server.text(), "complete()\ncomplete()\n");
+    server.release()?;
+    server
+        .wait_for_text("import\ncomplete()\ncomplete()\n")
+        .await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_import_waits_for_the_completion_menu() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret> ").await?;
+    server.press("com<C-x>").await?;
+    server
+        .wait_until(|app| app.editor.last_completion.is_some())
+        .await;
+    server.press("<tab>").await?;
+    assert_eq!(server.text(), "complete complete\n");
+
+    server.release()?;
+    let doc_id = server.doc_id();
+    let version = server.app.editor.document(doc_id).unwrap().version();
+    server.run_for_a_while().await;
+    let doc = server.app.editor.document(doc_id).unwrap();
+    assert_eq!(doc.version(), version, "edited under the open menu");
+
+    server.press("<ret>").await?;
+    server
+        .wait_for_text("import\nimport\ncomplete complete\n")
+        .await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_requested_completion_survives_an_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "then-completions").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret> com<C-x>").await?;
+    server.release()?;
+    server.wait_for_text("import\ncomplete com\n").await;
+    server
+        .wait_until(|app| app.editor.last_completion.is_some())
+        .await;
+    server.press("<tab><ret>").await?;
+    server
+        .wait_for_text("import\nimport\ncomplete complete\n")
+        .await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_import_is_requested_again_after_a_change() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "outdated-once").await?;
+    server.release()?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    server.wait_for_text("import\ncomplete()\n").await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_survives_a_server_error() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "error").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    server.release()?;
+    server.wait_for_error(&["no idea"]).await;
+    assert_eq!(server.text(), "complete()\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_survives_a_server_that_never_replies() -> anyhow::Result<()> {
+    let mut server = SlowServer::with_timeout("\n", "result", 2).await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    assert_eq!(server.text(), "complete()\n");
+    server.wait_for_error(&["timed out"]).await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_survives_a_server_that_exits() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "exit").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    server.release()?;
+    server.wait_for_error(EXITED).await;
+    assert_eq!(server.text(), "complete()\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn renaming_a_symbol_does_not_block() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("old\n", "result").await?;
+    server.press(" r<C-u>new<ret>").await?;
+    server.press("l").await?;
+    assert_eq!(server.cursor(), 1);
+    assert_eq!(server.text(), "old\n");
+    server.release()?;
+    server.wait_for_text("new old\n").await;
+    server.press("u").await?;
+    assert_eq!(server.text(), "old\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_is_dropped_when_the_document_changed() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("old\n", "result").await?;
+    server.press(" r<C-u>new<ret>").await?;
+    server.press("ix<esc>").await?;
+    server.release()?;
+    server.wait_for_error(&["document has changed"]).await;
+    assert_eq!(server.text(), "xold\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_is_dropped_when_the_document_was_closed() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("old\n", "result").await?;
+    let doc_id = server.doc_id();
+    server.press(" r<C-u>new<ret>").await?;
+    server.press(":new<ret>:buffer-close-others<ret>").await?;
+    assert!(server.app.editor.document(doc_id).is_none());
+    server.release()?;
+    server.wait_for_error(&["document has changed"]).await;
+    assert_eq!(server.app.editor.documents().count(), 1);
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_rename_is_reported() -> anyhow::Result<()> {
+    for (reply, message) in [("error", &["no idea"][..]), ("exit", EXITED)] {
+        let mut server = SlowServer::start("old\n", reply).await?;
+        server.press(" r<C-u>new<ret>").await?;
+        server.release()?;
+        server.wait_for_error(message).await;
+        assert_eq!(server.text(), "old\n");
+        server.close().await?;
+    }
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_code_action_does_not_block() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "result").await?;
+    server.press(" a").await?;
+    server.press("<ret>l").await?;
+    assert_eq!(server.cursor(), 1);
+    server.release()?;
+    server.wait_for_text("action text\n").await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_code_action_is_dropped_when_the_document_changed() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "result").await?;
+    server.press(" a").await?;
+    server.press("<ret>ix<esc>").await?;
+    server.release()?;
+    server.wait_for_error(&["document has changed"]).await;
+    assert_eq!(server.text(), "xtext\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_code_action_is_reported() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "error").await?;
+    server.press(" a").await?;
+    server.press("<ret>").await?;
+    server.release()?;
+    server.wait_for_error(&["no idea"]).await;
+    assert_eq!(server.text(), "text\n");
+    server.close().await
+}

@@ -20,7 +20,7 @@ For Rust changes:
 ```sh
 cargo fmt --all --check
 cargo check --locked
-cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo clippy --locked --workspace --all-targets --features integration -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace --document-private-items
 cargo test --locked --workspace
 cargo integration-test --locked
@@ -28,7 +28,7 @@ cargo integration-test --locked
 
 | Changed | Also run |
 | --- | --- |
-| Commands, default keys, `languages.toml` | `cargo xtask docgen`, and commit the result |
+| Commands, default keys, settings, `languages.toml` | `cargo xtask docgen`, and commit the result |
 | `runtime/queries` | `cargo xtask query-check` |
 | Highlight queries | `cargo xtask highlight-check` |
 | Indent queries | `cargo xtask indent-check` |
@@ -37,7 +37,7 @@ cargo integration-test --locked
 | `Cargo.toml` or `Cargo.lock` | `cargo deny check` |
 | Startup, drawing or typing | `cargo xtask bench <nlx> <baseline nlx>`, against a build of `master` |
 
-A change to documentation only needs none of the Rust checks. CI also runs on macOS and Windows, so look again at paths, line endings and `cfg` blocks.
+A change to documentation only needs none of the Rust checks. CI also runs on macOS and Windows, so look again at paths, line endings and `cfg` blocks. After changing `cfg(windows)` code, run the clippy command again with `--target x86_64-pc-windows-gnu`; `CLAUDE.md` says what that needs.
 
 ## 3. Update the documents
 

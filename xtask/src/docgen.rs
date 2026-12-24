@@ -6,6 +6,7 @@ use nelix_term::commands::MappableCommand;
 use nelix_term::commands::TYPABLE_COMMAND_LIST;
 use nelix_term::health::TsFeature;
 use nelix_view::document::Mode;
+use nelix_view::editor::settings::{Choice, Kind, SETTINGS, STATUSLINE_ELEMENTS};
 
 use std::collections::HashSet;
 use std::fs;
@@ -13,6 +14,7 @@ use std::fs;
 pub const TYPABLE_COMMANDS_MD_OUTPUT: &str = "typable-cmd.md";
 pub const STATIC_COMMANDS_MD_OUTPUT: &str = "static-cmd.md";
 pub const LANG_SUPPORT_MD_OUTPUT: &str = "lang-support.md";
+pub const SETTINGS_MD_OUTPUT: &str = "settings.md";
 
 fn md_table_heading(cols: &[String]) -> String {
     let mut header = String::new();
@@ -188,6 +190,105 @@ pub fn lang_features() -> Result<String, DynError> {
     }
 
     Ok(md)
+}
+
+/// The tables of `book/src/editor.md`, which includes each one by its anchor.
+pub fn settings() -> Result<String, DynError> {
+    let config = nelix_view::editor::Config::default();
+    let mut md = String::new();
+
+    for settings in SETTINGS.chunk_by(|a, b| a.section() == b.section()) {
+        let section = settings[0].section();
+        let mut table =
+            md_table_heading(&["Key", "Description", "Values", "Default"].map(String::from));
+        for setting in settings {
+            let key = match section {
+                Some(section) => &setting.name[section.len() + 1..],
+                None => setting.name,
+            };
+            let default = match (setting.default_note, config.setting(setting.name)) {
+                (Some(note), _) => note.to_owned(),
+                (None, Some(value)) if !value.is_null() => {
+                    md_mono(&toml::Value::try_from(value)?.to_string())
+                }
+                (None, _) => "Unset".to_owned(),
+            };
+            table.push_str(&md_table_row(
+                &[
+                    md_mono(key),
+                    setting.help.to_owned(),
+                    setting_values(&setting.kind),
+                    default,
+                ]
+                .map(|cell| cell.replace('|', "\\|")),
+            ));
+        }
+        md.push_str(&md_anchor(section.unwrap_or("editor"), &table));
+    }
+
+    let mut elements = md_table_heading(&["Key", "Description"].map(String::from));
+    for element in STATUSLINE_ELEMENTS {
+        elements.push_str(&md_table_row(&[
+            md_mono(element.value),
+            element.help.to_owned(),
+        ]));
+    }
+    md.push_str(&md_anchor("statusline-elements", &elements));
+
+    Ok(md)
+}
+
+/// Marks a part of a file so that a page can include it on its own.
+fn md_anchor(name: &str, content: &str) -> String {
+    format!("<!-- ANCHOR: {name} -->\n{content}<!-- ANCHOR_END: {name} -->\n\n")
+}
+
+/// Describes the values that a setting takes.
+fn setting_values(kind: &Kind) -> String {
+    match kind {
+        Kind::Bool => "`true`, `false`".to_owned(),
+        Kind::Integer { min, max } => match (min, max) {
+            (Some(min), Some(max)) => format!("{min} to {max}"),
+            (Some(min), None) => format!("{min} or more"),
+            (None, Some(max)) => format!("{max} or less"),
+            (None, None) => "A whole number".to_owned(),
+        },
+        Kind::Char => "A single character".to_owned(),
+        Kind::Text => "Text".to_owned(),
+        Kind::Choice(choices) => {
+            let explained = choices.iter().any(|choice| !choice.help.is_empty());
+            let choices = choices.iter().map(|Choice { value, help, .. }| {
+                if help.is_empty() {
+                    md_mono(value)
+                } else {
+                    format!("{}: {help}", md_mono(value))
+                }
+            });
+            choices
+                .collect::<Vec<_>>()
+                .join(if explained { "<br>" } else { ", " })
+        }
+        Kind::List(Kind::Choice(choices)) if *choices == STATUSLINE_ELEMENTS => {
+            "A list of the elements below".to_owned()
+        }
+        Kind::List(kind @ Kind::Choice(_)) => format!("A list of:<br>{}", setting_values(kind)),
+        Kind::List(Kind::Text) => "A list of text values".to_owned(),
+        Kind::List(kind @ Kind::Integer { .. }) => {
+            format!("A list of numbers, each {}", setting_values(kind))
+        }
+        Kind::List(kind) => format!("A list of: {}", setting_values(kind)),
+        Kind::Table(example) => format!("A table such as {}", md_mono(example)),
+        // The book has a section with an example for a table that is too long to fit here.
+        Kind::OrTable(kind, example) if example.len() > 120 => {
+            format!("{}<br>or a table as shown below", setting_values(kind))
+        }
+        Kind::OrTable(kind, example) => format!(
+            "{}<br>or a table such as {}",
+            setting_values(kind),
+            md_mono(example)
+        ),
+        Kind::Optional(kind) => setting_values(kind),
+    }
 }
 
 pub fn write(filename: &str, data: &str) {

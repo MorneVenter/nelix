@@ -1,0 +1,9 @@
+enum Role {
+//^ @keyword
+  USER @map("user")
+//^ @constant
+//     ^ @operator
+//      ^ @function.builtin
+  ADMIN
+//^ @constant
+}

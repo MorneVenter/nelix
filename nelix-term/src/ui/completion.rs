@@ -4,10 +4,11 @@ use crate::{
     compositor::{Component, Context, Event, EventResult},
     handlers::completion::{
         CompletionItem, CompletionResponse, ResolveHandler, trigger_auto_completion,
+        unresolved::{Unresolved, move_past_insertion},
     },
 };
 use nelix_core::snippets::{ActiveSnippet, RenderedSnippet, Snippet};
-use nelix_core::{self as core, Assoc, Change, Transaction, chars, fuzzy::MATCHER};
+use nelix_core::{self as core, Change, Transaction, chars, fuzzy::MATCHER};
 use nelix_lsp::{OffsetEncoding, lsp, util};
 use nelix_view::{Document, Editor, graphics::Rect};
 use nelix_view::{
@@ -214,18 +215,17 @@ impl Completion {
                     doc.append_changes_to_history(view);
 
                     // item always present here
-                    let (transaction, additional_edits, snippet, command) = match item.clone() {
-                        CompletionItem::Lsp(mut item) => {
+                    let (transaction, additional_edits, snippet, command, unresolved) = match item
+                        .clone()
+                    {
+                        CompletionItem::Lsp(item) => {
                             let language_server = language_server!(item);
 
-                            // resolve item if not yet resolved
-                            if !item.resolved
-                                && let Some(resolved_item) = Self::resolve_completion_item(
-                                    language_server,
-                                    item.item.clone(),
-                                )
-                            {
-                                item.item = resolved_item;
+                            // The server has to see this request before the completed text.
+                            let unresolved = if item.resolved {
+                                None
+                            } else {
+                                Unresolved::request(language_server, &item.item, doc.text())
                             };
 
                             let encoding = language_server.offset_encoding();
@@ -245,15 +245,19 @@ impl Completion {
                                 add_edits.map(|edits| (edits, encoding)),
                                 snippet,
                                 command,
+                                unresolved,
                             )
                         }
                         CompletionItem::Other(core::CompletionItem { transaction, .. }) => {
-                            (transaction, None, None, None)
+                            (transaction, None, None, None, None)
                         }
                     };
 
                     let original = doc.text().clone();
                     doc.apply(&transaction, view.id);
+                    if let Some(unresolved) = unresolved {
+                        unresolved.finish_later(doc, view, &transaction, trigger_offset);
+                    }
                     let placeholder = snippet.is_some();
                     if let Some(snippet) = snippet {
                         doc.active_snippet = match doc.active_snippet.take() {
@@ -278,20 +282,7 @@ impl Completion {
                             additional_edits,
                             offset_encoding, // TODO: should probably transcode in Client
                         );
-                        let completion = transaction.changes();
-                        let changes: Vec<_> = edits
-                            .changes_iter()
-                            .map(|(from, to, text)| {
-                                if from == to {
-                                    let pos = completion.map_pos(from, Assoc::Before);
-                                    (pos, pos, text)
-                                } else {
-                                    let from = completion.map_pos(from, Assoc::After);
-                                    let to = completion.map_pos(to, Assoc::Before).max(from);
-                                    (from, to, text)
-                                }
-                            })
-                            .collect();
+                        let changes = move_past_insertion(&edits, transaction.changes());
                         let transaction = Transaction::change(doc.text(), changes.into_iter());
                         doc.apply(&transaction, view.id);
                     }
@@ -399,32 +390,6 @@ impl Completion {
                 i,
             )
         });
-    }
-
-    /// Synchronously resolve the given completion item. This is used when
-    /// accepting a completion.
-    fn resolve_completion_item(
-        language_server: &nelix_lsp::Client,
-        completion_item: lsp::CompletionItem,
-    ) -> Option<lsp::CompletionItem> {
-        if !matches!(
-            language_server.capabilities().completion_provider,
-            Some(lsp::CompletionOptions {
-                resolve_provider: Some(true),
-                ..
-            })
-        ) {
-            return None;
-        }
-        let future = language_server.resolve_completion_item(&completion_item);
-        let response = nelix_lsp::block_on(future);
-        match response {
-            Ok(item) => Some(item),
-            Err(err) => {
-                log::error!("Failed to resolve completion item: {}", err);
-                None
-            }
-        }
     }
 
     /// Appends (`c: Some(c)`) or removes (`c: None`) a character to/from the filter

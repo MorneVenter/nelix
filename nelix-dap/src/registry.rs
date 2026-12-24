@@ -1,16 +1,17 @@
-use crate::{Client, Payload, Result, StackFrame};
-use futures_executor::block_on;
+use crate::{Client, Epoch, Payload, Result, StackFrame};
 use futures_util::stream::SelectAll;
 use nelix_core::syntax::config::DebugAdapterConfig;
 use slotmap::SlotMap;
-use std::fmt;
+use std::{fmt, future::Future, net::SocketAddr};
+use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 /// The resgistry is a struct that manages and owns multiple debugger clients
 /// This holds the responsibility of managing the lifecycle of each client
 /// plus showing the heirarcihical nature betweeen them
 pub struct Registry {
-    inner: SlotMap<DebugAdapterId, Client>,
+    /// The clients, or `None` for those that are still starting.
+    inner: SlotMap<DebugAdapterId, Option<Client>>,
     /// The active debugger client
     ///
     /// TODO: You can have multiple active debuggers, so the concept of a single active debugger
@@ -30,44 +31,76 @@ impl Registry {
         }
     }
 
+    /// Starts a debug adapter, or connects to one at `socket`. The future finishes once it is
+    /// ready. Pass the result to [`Self::finish_start`], or call [`Self::remove_client`] if it
+    /// failed.
     pub fn start_client(
         &mut self,
-        socket: Option<std::net::SocketAddr>,
-        config: &DebugAdapterConfig,
-    ) -> Result<DebugAdapterId> {
-        self.inner.try_insert_with_key(|id| {
-            let result = match socket {
-                Some(socket) => block_on(Client::tcp(socket, id)),
-                None => block_on(Client::process(
-                    &config.transport,
-                    &config.command,
-                    config.args.iter().map(|arg| arg.as_str()).collect(),
-                    config.port_arg.as_deref(),
-                    id,
-                )),
+        socket: Option<SocketAddr>,
+        config: DebugAdapterConfig,
+    ) -> (
+        DebugAdapterId,
+        impl Future<Output = Result<StartedClient>> + Send + use<>,
+    ) {
+        let id = self.inner.insert(None);
+        let start = async move {
+            let (mut client, incoming) = match socket {
+                Some(socket) => Client::tcp(socket, id).await?,
+                None => {
+                    Client::process(
+                        &config.transport,
+                        &config.command,
+                        config.args.iter().map(|arg| arg.as_str()).collect(),
+                        config.port_arg.as_deref(),
+                        id,
+                    )
+                    .await?
+                }
             };
-
-            let (mut client, receiver) = result?;
-            self.incoming.push(UnboundedReceiverStream::new(receiver));
-
-            client.config = Some(config.clone());
-            block_on(client.initialize(config.name.clone()))?;
+            client.initialize(config.name.clone()).await?;
             client.quirks = config.quirks.clone();
-
-            Ok(client)
-        })
+            client.config = Some(config);
+            Ok(StartedClient { client, incoming })
+        };
+        (id, start)
     }
 
-    pub fn remove_client(&mut self, id: DebugAdapterId) {
-        self.inner.remove(id);
+    /// Adds a client that has started. Returns `None`, and drops it, if it was removed meanwhile.
+    pub fn finish_start(&mut self, started: StartedClient) -> Option<&mut Client> {
+        let StartedClient { client, incoming } = started;
+        let slot = self.inner.get_mut(client.id())?;
+        self.incoming.push(UnboundedReceiverStream::new(incoming));
+        Some(slot.insert(client))
+    }
+
+    pub fn is_starting(&self) -> bool {
+        self.inner.values().any(Option::is_none)
+    }
+
+    /// Gives up on the clients that are still starting. Returns whether there were any.
+    pub fn cancel_starting(&mut self) -> bool {
+        let starting = self.is_starting();
+        self.inner.retain(|_, client| client.is_some());
+        starting
+    }
+
+    /// Returns whether the client existed.
+    pub fn remove_client(&mut self, id: DebugAdapterId) -> bool {
+        self.inner.remove(id).is_some()
     }
 
     pub fn get_client(&self, id: DebugAdapterId) -> Option<&Client> {
-        self.inner.get(id)
+        self.inner.get(id)?.as_ref()
     }
 
     pub fn get_client_mut(&mut self, id: DebugAdapterId) -> Option<&mut Client> {
-        self.inner.get_mut(id)
+        self.inner.get_mut(id)?.as_mut()
+    }
+
+    /// The client that `epoch` belongs to, unless the epoch is over.
+    pub fn client_in(&mut self, epoch: &Epoch) -> Option<&mut Client> {
+        self.get_client_mut(epoch.client)
+            .filter(|client| client.is_in(epoch))
     }
 
     pub fn get_active_client(&self) -> Option<&Client> {
@@ -95,6 +128,12 @@ impl Registry {
         self.get_active_client()
             .and_then(|debugger| debugger.current_stack_frame())
     }
+}
+
+/// A debug adapter that is ready for requests.
+pub struct StartedClient {
+    client: Client,
+    incoming: UnboundedReceiver<(DebugAdapterId, Payload)>,
 }
 
 impl Default for Registry {

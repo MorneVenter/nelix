@@ -99,6 +99,11 @@ mod imp {
         let metadata = p.metadata()?;
         Ok(metadata.nlink())
     }
+
+    pub fn is_owned_by_other_user(p: &Path) -> bool {
+        p.metadata()
+            .is_ok_and(|metadata| metadata.uid() != rustix::process::geteuid().as_raw())
+    }
 }
 
 // Licensed under MIT from faccess except for `chown`, `copy_metadata` and `is_acl_inherited`
@@ -278,16 +283,16 @@ mod imp {
             }
 
             // If it doesn't have the correct extension it isn't executable
-            if mode & FILE_GENERIC_EXECUTE == FILE_GENERIC_EXECUTE {
-                if let Some(ext) = p.extension().and_then(|s| s.to_str()) {
-                    match ext {
-                        "exe" | "com" | "bat" | "cmd" => (),
-                        _ => {
-                            return Err(io::Error::new(
-                                io::ErrorKind::InvalidData,
-                                "File not executable",
-                            ));
-                        }
+            if mode & FILE_GENERIC_EXECUTE == FILE_GENERIC_EXECUTE
+                && let Some(ext) = p.extension().and_then(|s| s.to_str())
+            {
+                match ext {
+                    "exe" | "com" | "bat" | "cmd" => (),
+                    _ => {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "File not executable",
+                        ));
                     }
                 }
             }
@@ -458,6 +463,11 @@ mod imp {
             Ok(info.nNumberOfLinks as u64)
         }
     }
+
+    // `copy_metadata` restores the owner.
+    pub fn is_owned_by_other_user(_: &Path) -> bool {
+        false
+    }
 }
 
 // Licensed under MIT from faccess except for `copy_metadata`
@@ -507,4 +517,9 @@ pub fn copy_metadata(from: &Path, to: &Path) -> io::Result<()> {
 
 pub fn hardlink_count(p: &Path) -> io::Result<u64> {
     imp::hardlink_count(p)
+}
+
+/// Whether replacing the file with a new one would change its owner.
+pub fn is_owned_by_other_user(p: &Path) -> bool {
+    imp::is_owned_by_other_user(p)
 }

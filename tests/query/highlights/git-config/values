@@ -1,0 +1,23 @@
+ [user]
+# ^ @markup.heading
+#     ^ @punctuation.bracket
+ name = Some One
+#^ @variable.other.member
+#     ^ @punctuation.delimiter
+#       ^ @string
+ age = 3
+#      ^ @constant.numeric.integer
+ [include]
+# ^ @keyword.directive
+ path = ~/.other
+#       ^ @string.special.path
+ [alias "x"]
+# ^ @markup.heading
+#        ^ @string
+ ok = true
+#     ^ @constant.builtin.boolean
+ quoted = "a\"b"
+#          ^ @string
+#           ^ @constant.character.escape
+ unquoted = a\"b
+#            ^ @constant.character.escape

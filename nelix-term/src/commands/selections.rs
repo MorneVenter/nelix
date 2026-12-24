@@ -354,6 +354,22 @@ pub(super) fn reorder_selection_contents(cx: &mut Context, strategy: ReorderStra
         }
     };
 
+    // Mapping the old selection would mix up ranges that touch each other.
+    let mut unselected = 0;
+    let mut last_end = 0;
+    let mut selected = 0;
+    let new_ranges = selection
+        .iter()
+        .zip(&ranges)
+        .map(|(range, fragment): (_, &Tendril)| {
+            unselected += range.from() - last_end;
+            last_end = range.to();
+            let from = unselected + selected;
+            selected += fragment.chars().count();
+            Range::new(from, unselected + selected).with_direction(range.direction())
+        })
+        .collect();
+
     let transaction = Transaction::change(
         doc.text(),
         selection
@@ -361,12 +377,8 @@ pub(super) fn reorder_selection_contents(cx: &mut Context, strategy: ReorderStra
             .iter()
             .zip(ranges)
             .map(|(range, fragment)| (range.from(), range.to(), Some(fragment))),
-    );
-
-    doc.set_selection(
-        view.id,
-        Selection::new(selection.ranges().into(), primary_index),
-    );
+    )
+    .with_selection(Selection::new(new_ranges, primary_index));
     doc.apply(&transaction, view.id);
 }
 
