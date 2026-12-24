@@ -1043,7 +1043,7 @@ pub mod events {
         #[serde(skip_serializing_if = "Option::is_none")]
         pub is_local_process: Option<bool>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        pub start_method: Option<String>, // TODO: use enum
+        pub start_method: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         pub pointer_size: Option<usize>,
     }

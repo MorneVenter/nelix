@@ -302,7 +302,6 @@ fn as_open_pair(doc: RopeSlice, node: &Node) -> Option<(char, char)> {
 
 /// If node is a single char return it (and its char position)
 fn as_char(doc: RopeSlice, node: &Node) -> Option<(usize, char)> {
-    // TODO: multi char/non ASCII pairs
     if node.byte_range().len() != 1 {
         return None;
     }

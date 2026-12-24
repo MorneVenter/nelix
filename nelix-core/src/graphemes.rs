@@ -67,10 +67,8 @@ impl<'a> Grapheme<'a> {
         !matches!(&self, Grapheme::Other { g } if !g.chars().next().is_some_and(char_is_whitespace))
     }
 
-    // TODO currently word boundaries are used for softwrapping.
-    // This works best for programming languages and well for prose.
-    // This could however be improved in the future by considering unicode
-    // character classes but
+    // Word boundaries are used for softwrapping. This works best for programming
+    // languages and well for prose.
     pub fn is_word_boundary(&self) -> bool {
         !matches!(&self, Grapheme::Other { g,.. } if g.chars().next().is_some_and(char_is_word))
     }

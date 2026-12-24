@@ -209,7 +209,6 @@ fn regex<'a>() -> impl Parser<'a, Output = Transform> {
     map(
         seq!(
             "/",
-            // TODO parse as ECMAScript and convert to rust regex
             text(&['/'], &['/']),
             "/",
             zero_or_more(choice!(
@@ -731,16 +730,6 @@ mod test {
             }],
         );
 
-        // invalid regex TODO: reneable tests once we actually parse this regex flavor
-        // assert_text(
-        //     "${foo/([A-Z][a-z])/format/GMI}",
-        //     "${foo/([A-Z][a-z])/format/GMI}",
-        // );
-        // assert_text(
-        //     "${foo/([A-Z][a-z])/format/funky}",
-        //     "${foo/([A-Z][a-z])/format/funky}",
-        // );
-        // assert_text("${foo/([A-Z][a-z]/format/}", "${foo/([A-Z][a-z]/format/}");
         assert_text(
             "${foo/regex\\/format/options}",
             "${foo/regex\\/format/options}",
@@ -945,5 +934,4 @@ mod test {
             }],
         );
     }
-    // TODO port more tests from https://github.com/microsoft/vscode/blob/dce493cb6e36346ef2714e82c42ce14fc461b15c/src/vs/editor/contrib/snippet/test/browser/snippetParser.test.ts
 }

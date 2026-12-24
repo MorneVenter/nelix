@@ -10,6 +10,7 @@ use nelix_dap::{
     self as dap, Client, ConnectionType, Epoch, Payload, Request, SourceBreakpoint, ThreadId,
     registry::DebugAdapterId,
 };
+use nelix_lsp::{OffsetEncoding, lsp, util::lsp_pos_to_pos};
 use serde_json::{Value, json};
 use std::{
     fmt::{self, Write},
@@ -32,10 +33,16 @@ macro_rules! debugger {
 pub fn dap_pos_to_pos(doc: &nelix_core::Rope, line: usize, column: usize) -> Option<usize> {
     // 1-indexing to 0 indexing
     // Debuggers send 0 for an unknown line.
-    let line = doc.try_line_to_char(line.checked_sub(1)?).ok()?;
-    let pos = line + column.saturating_sub(1);
-    // TODO: this is probably utf-16 offsets
-    Some(pos)
+    let line = line.checked_sub(1)?;
+    if line > doc.len_lines() {
+        return None;
+    }
+    // Like language servers by default, debuggers count columns in UTF-16 code units.
+    let position = lsp::Position {
+        line: u32::try_from(line).ok()?,
+        character: u32::try_from(column.saturating_sub(1)).unwrap_or(u32::MAX),
+    };
+    lsp_pos_to_pos(doc, position, OffsetEncoding::Utf16)
 }
 
 /// Applies the reply to a request that was made to a debug adapter.
@@ -252,7 +259,7 @@ fn source_breakpoints(breakpoints: &[Breakpoint]) -> Vec<SourceBreakpoint> {
     breakpoints
         .iter()
         .map(|breakpoint| SourceBreakpoint {
-            line: breakpoint.line + 1, // convert from 0-indexing to 1-indexing (TODO: could set debugger to 0-indexing on init)
+            line: breakpoint.line + 1, // convert from 0-indexing to 1-indexing
             column: breakpoint.column,
             condition: breakpoint.condition.clone(),
             hit_condition: breakpoint.hit_condition.clone(),
@@ -279,14 +286,10 @@ fn update_breakpoints(
         breakpoint.id = dap_breakpoint.id;
         breakpoint.verified = dap_breakpoint.verified;
         breakpoint.message = dap_breakpoint.message;
-        // TODO: handle breakpoint.message
-        // TODO: verify source matches
         if let Some(line) = dap_breakpoint.line {
             breakpoint.line = line.saturating_sub(1); // convert to 0-indexing
         }
-        // TODO: no unwrap
         breakpoint.column = dap_breakpoint.column;
-        // TODO: verify end_linef/col instruction reference, offset
     }
 }
 
@@ -355,7 +358,7 @@ impl Editor {
                                 }
                             });
                         } else if let Some(thread_id) = thread_id {
-                            debugger.thread_states.insert(thread_id, reason.clone()); // TODO: dap uses "type" || "reason" here
+                            debugger.thread_states.insert(thread_id, reason.clone());
 
                             // whichever thread stops is made "current" (if no previously selected thread).
                             if !select_thread_id(self, id, thread_id, false) {
@@ -553,7 +556,6 @@ impl Editor {
                                 Err(err) => warn!("{err}"),
                             }
                         }
-                        // TODO: fetch breakpoints (in case we're attaching)
 
                         // Events that arrive before the configuration is done need this too.
                         let epoch = debugger.epoch();
@@ -821,5 +823,19 @@ mod tests {
         assert_eq!(dap_pos_to_pos(&text, 0, 0), None);
         assert_eq!(dap_pos_to_pos(&text, 2, 1), Some(4));
         assert_eq!(dap_pos_to_pos(&text, 9, 1), None);
+    }
+
+    #[test]
+    fn columns_are_utf16_code_units() {
+        let text = nelix_core::Rope::from("a😀b\ntwo\n");
+        assert_eq!(dap_pos_to_pos(&text, 1, 2), Some(1));
+        assert_eq!(dap_pos_to_pos(&text, 1, 4), Some(2));
+    }
+
+    #[test]
+    fn column_after_the_line_is_its_end() {
+        let text = nelix_core::Rope::from("one\r\ntwo\r\n");
+        assert_eq!(dap_pos_to_pos(&text, 1, 99), Some(3));
+        assert_eq!(dap_pos_to_pos(&text, 2, usize::MAX), Some(8));
     }
 }

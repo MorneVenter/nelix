@@ -174,7 +174,6 @@ impl Transport {
         server_stdin: &mut BufWriter<ChildStdin>,
         payload: Payload,
     ) -> Result<()> {
-        //TODO: reuse string
         let json = match payload {
             Payload::Request { chan, value } => {
                 self.pending_requests
@@ -412,8 +411,6 @@ impl Transport {
             use lsp::notification::{Exit, Notification};
             matches!(payload, Payload::Notification(jsonrpc::Notification { method, .. }) if method == Exit::METHOD)
         }
-
-        // TODO: events that use capabilities need to do the right thing
 
         loop {
             tokio::select! {

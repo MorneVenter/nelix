@@ -285,37 +285,34 @@ pub(super) fn select_textobject(cx: &mut Context, objtype: textobject::TextObjec
                     Range::new(start, end).with_direction(range.direction())
                 };
 
-                let selection = doc.selection(view.id).clone().transform(|range| {
-                    match ch {
-                        'w' => textobject::textobject_word(text, range, objtype, count, false),
-                        'W' => textobject::textobject_word(text, range, objtype, count, true),
-                        't' => textobject_treesitter("class", range),
-                        'f' => textobject_treesitter("function", range),
-                        'a' => textobject_treesitter("parameter", range),
-                        'c' => textobject_treesitter("comment", range),
-                        'T' => textobject_treesitter("test", range),
-                        'e' => textobject_treesitter("entry", range),
-                        'x' => textobject_treesitter("xml-element", range),
-                        'p' => textobject::textobject_paragraph(text, range, objtype, count),
-                        'm' => textobject::textobject_pair_surround_closest(
-                            doc.syntax(),
-                            text,
-                            range,
-                            objtype,
-                            count,
-                        ),
-                        'g' => textobject_change(range),
-                        // TODO: cancel new ranges if inconsistent surround matches across lines
-                        ch if !ch.is_ascii_alphanumeric() => textobject::textobject_pair_surround(
-                            doc.syntax(),
-                            text,
-                            range,
-                            objtype,
-                            ch,
-                            count,
-                        ),
-                        _ => range,
-                    }
+                let selection = doc.selection(view.id).clone().transform(|range| match ch {
+                    'w' => textobject::textobject_word(text, range, objtype, count, false),
+                    'W' => textobject::textobject_word(text, range, objtype, count, true),
+                    't' => textobject_treesitter("class", range),
+                    'f' => textobject_treesitter("function", range),
+                    'a' => textobject_treesitter("parameter", range),
+                    'c' => textobject_treesitter("comment", range),
+                    'T' => textobject_treesitter("test", range),
+                    'e' => textobject_treesitter("entry", range),
+                    'x' => textobject_treesitter("xml-element", range),
+                    'p' => textobject::textobject_paragraph(text, range, objtype, count),
+                    'm' => textobject::textobject_pair_surround_closest(
+                        doc.syntax(),
+                        text,
+                        range,
+                        objtype,
+                        count,
+                    ),
+                    'g' => textobject_change(range),
+                    ch if !ch.is_ascii_alphanumeric() => textobject::textobject_pair_surround(
+                        doc.syntax(),
+                        text,
+                        range,
+                        objtype,
+                        ch,
+                        count,
+                    ),
+                    _ => range,
                 });
                 doc.set_selection(view.id, selection);
             };

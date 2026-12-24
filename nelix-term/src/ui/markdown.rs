@@ -106,8 +106,6 @@ pub fn highlighted_code_block<'a>(
             });
 
         let mut slice = &text[start as usize..pos as usize];
-        // TODO: do we need to handle all unicode line endings
-        // here, or is just '\n' okay?
         while let Some(end) = slice.find('\n') {
             // emit span up to newline
             let text = &slice[..end];
@@ -142,9 +140,6 @@ pub struct Markdown {
 
     config_loader: Arc<ArcSwap<syntax::Loader>>,
 }
-
-// TODO: pre-render and self reference via Pin
-// better yet, just use Tendril + subtendril for references
 
 impl Markdown {
     const TEXT_STYLE: &'static str = "ui.text";
@@ -181,7 +176,6 @@ impl Markdown {
         options.insert(Options::ENABLE_STRIKETHROUGH);
         let parser = Parser::new_ext(&self.contents, options);
 
-        // TODO: if possible, render links as terminal hyperlinks: https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda
         let mut tags = Vec::new();
         let mut spans = Vec::new();
         let mut lines = Vec::new();
@@ -268,8 +262,6 @@ impl Markdown {
                 Event::Start(tag) => {
                     tags.push(tag);
                     if spans.is_empty() && !list_stack.is_empty() {
-                        // TODO: could push indent + 2 or 3 spaces to align with
-                        // the rest of the list.
                         spans.push(Span::from(get_indent(list_stack.len())));
                     }
                 }
@@ -333,8 +325,6 @@ impl Markdown {
                 Event::SoftBreak | Event::HardBreak => {
                     push_line(&mut spans, &mut lines);
                     if !list_stack.is_empty() {
-                        // TODO: could push indent + 2 or 3 spaces to align with
-                        // the rest of the list.
                         spans.push(Span::from(get_indent(list_stack.len())));
                     }
                 }
@@ -383,7 +373,6 @@ impl Component for Markdown {
         let padding = 2;
         let contents = self.parse(None);
 
-        // TODO: account for tab width
         let max_text_width = (viewport.0.saturating_sub(padding)).min(120);
         let (width, height) = crate::ui::text::required_size(&contents, max_text_width);
 

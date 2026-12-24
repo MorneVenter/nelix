@@ -217,8 +217,6 @@ impl SnippetRender<'_> {
                 ref default,
                 ref transform,
             } => {
-                // TODO: allow resolve_var access to the doc and make it return rope slice
-                // so we can access selections and other document content without allocating
                 if let Some(val) = (self.ctx.resolve_var)(name) {
                     if let Some(transform) = transform {
                         self.push_multiline_str(&transform.apply(

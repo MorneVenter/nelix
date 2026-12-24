@@ -58,6 +58,9 @@ Fixes:
 - Bad data from language servers, debug adapters or the environment no longer crashes the editor
 - Crashes with long prompts, snippets, repeated completions, very small windows and mappings that close the last window
 - Reloading while a file is being saved no longer loses text, and one failed save no longer drops the others on exit
+- The diagnostic pickers leave out language servers whose diagnostics are turned off with `except-features` or `only-features`
+- An error while formatting a selection is shown
+- Jumping to a stack frame finds the right column after characters such as emoji
 - Saving keeps the owner of a file and works with `crontab -e`
 - A large file no longer loses its highlighting for good when it is slow to parse
 - `:get`, `:set` and `:toggle` work for all soft-wrap settings, and several of them can be used in one mapping

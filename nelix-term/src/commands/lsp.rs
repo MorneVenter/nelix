@@ -13,7 +13,9 @@ use tui::{text::Span, widgets::Row};
 use super::{Align, Context, Editor, align_view, push_jump};
 
 use nelix_core::{
-    Selection, Uri, diagnostic::DiagnosticProvider, syntax::config::LanguageServerFeature,
+    Selection, Uri,
+    diagnostic::DiagnosticProvider,
+    syntax::config::{LanguageConfiguration, LanguageServerFeature},
     text_annotations::InlineAnnotation,
 };
 use nelix_stdx::path;
@@ -35,9 +37,9 @@ use crate::{
 
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
-    fmt::Display,
     future::Future,
     path::Path,
+    sync::Arc,
 };
 
 /// Gets the first language server that is attached to a document which supports a specific feature.
@@ -149,7 +151,6 @@ fn jump_to_position(
         }
     };
     let view = view_mut!(editor);
-    // TODO: convert inside server
     let new_range = if let Some(new_range) = lsp_range_to_range(doc.text(), range, offset_encoding)
     {
         new_range
@@ -206,6 +207,27 @@ enum DiagnosticsFormat {
     HideSourcePath,
 }
 
+/// The configuration of the file at `uri`, which may not be open.
+fn language_config_for_uri(editor: &Editor, uri: &Uri) -> Option<Arc<LanguageConfiguration>> {
+    let path = uri.as_path()?;
+    if let Some(doc) = editor.document_by_path(path) {
+        return doc.language.clone();
+    }
+    let loader = editor.syn_loader.load();
+    let language = loader.language_for_filename(path)?;
+    Some(loader.language(language).config().clone())
+}
+
+/// Whether `config` turns off the diagnostics of `server`. A server that isn't listed doesn't
+/// count, because servers also report problems in files of other languages, such as a manifest.
+fn turns_off_diagnostics(config: Option<&LanguageConfiguration>, server: &str) -> bool {
+    config.is_some_and(|config| {
+        config.language_servers.iter().any(|features| {
+            features.name == server && !features.has_feature(LanguageServerFeature::Diagnostics)
+        })
+    })
+}
+
 type DiagnosticsPicker = Picker<PickerDiagnostic, DiagnosticStyles>;
 
 fn diag_picker(
@@ -213,17 +235,17 @@ fn diag_picker(
     diagnostics: impl IntoIterator<Item = (Uri, Vec<(lsp::Diagnostic, DiagnosticProvider)>)>,
     format: DiagnosticsFormat,
 ) -> DiagnosticsPicker {
-    // TODO: drop current_path comparison and instead use workspace: bool flag?
-
     // flatten the map to a vec of (url, diag) pairs
     let mut flat_diag = Vec::new();
     for (uri, diags) in diagnostics {
         flat_diag.reserve(diags.len());
+        let language_config = language_config_for_uri(cx.editor, &uri);
 
         for (diag, provider) in diags {
             if let Some(ls) = provider
                 .language_server_id()
                 .and_then(|id| cx.editor.language_server_by_id(id))
+                .filter(|ls| !turns_off_diagnostics(language_config.as_deref(), ls.name()))
             {
                 flat_diag.push(PickerDiagnostic {
                     location: Location {
@@ -607,7 +629,6 @@ pub fn diagnostics_picker(cx: &mut Context) {
 }
 
 pub fn workspace_diagnostics_picker(cx: &mut Context) {
-    // TODO not yet filtered by LanguageServerFeature, need to do something similar as Document::shown_diagnostics here for all open documents
     let diagnostics = cx.editor.diagnostics.clone();
     let picker = diag_picker(cx, diagnostics, DiagnosticsFormat::ShowSourcePath);
     cx.push_layer(Box::new(overlaid(picker)));
@@ -729,7 +750,6 @@ pub(crate) fn code_actions_for_range(
 
     doc.language_servers_with_feature(LanguageServerFeature::CodeAction)
         .filter(|ls| seen_language_servers.insert(ls.id()))
-        // TODO this should probably already been filtered in something like "language_servers_with_feature"
         .filter_map(|language_server| {
             let offset_encoding = language_server.offset_encoding();
             let language_server_id = language_server.id();
@@ -900,33 +920,6 @@ fn merge_workspace_edits(edits: Vec<lsp::WorkspaceEdit>) -> lsp::WorkspaceEdit {
     lsp::WorkspaceEdit {
         changes: Some(changes),
         ..Default::default()
-    }
-}
-
-#[derive(Debug)]
-pub struct ApplyEditError {
-    pub kind: ApplyEditErrorKind,
-    pub failed_change_idx: usize,
-}
-
-#[derive(Debug)]
-pub enum ApplyEditErrorKind {
-    DocumentChanged,
-    FileNotFound,
-    UnknownURISchema,
-    IoError(std::io::Error),
-    // TODO: check edits before applying and propagate failure
-    // InvalidEdit,
-}
-
-impl Display for ApplyEditErrorKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ApplyEditErrorKind::DocumentChanged => f.write_str("document has changed"),
-            ApplyEditErrorKind::FileNotFound => f.write_str("file not found"),
-            ApplyEditErrorKind::UnknownURISchema => f.write_str("URI schema not supported"),
-            ApplyEditErrorKind::IoError(err) => f.write_str(&format!("{err}")),
-        }
     }
 }
 
@@ -1143,7 +1136,6 @@ pub fn hover(cx: &mut Context) {
         .filter(|ls| seen_language_servers.insert(ls.id()))
         .map(|language_server| {
             let server_name = language_server.name().to_string();
-            // TODO: factor out a doc.position_identifier() that returns lsp::TextDocumentPositionIdentifier
             let pos = doc.position(view.id, language_server.offset_encoding());
             let request = language_server
                 .text_document_hover(doc.identifier(), pos, None)

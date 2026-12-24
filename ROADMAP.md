@@ -152,8 +152,9 @@ while working on the others.
 - [x] **1.1.1** Measure startup, typing latency, scrolling, large files, very long lines and memory use. Record the results in `docs/performance.md`.
   - Completed: 2026-12-24 in #6
   - Notes: `cargo xtask bench` takes the measurements.
-- [ ] **1.1.2** Review every `TODO` and `FIXME`. Fix it, open an issue for it or delete it.
-  - Notes: 171 are left; list them with `grep -rnE 'TODO|FIXME' --include='*.rs' nelix-* xtask`. Most are in `selection.rs` (10), the two `dap.rs` files (16), `ui/completion.rs` and `commands.rs` (8 each).
+- [x] **1.1.2** Review every `TODO` and `FIXME`. Fix it, open an issue for it or delete it.
+  - Completed: 2026-12-24 in #20
+  - Notes: Four bugs are fixed, and #8 to #19 describe the ones that need more work. The rest were ideas, or no longer applied, and were removed.
 - [x] **1.1.3** Review the most common open bugs in Helix, check which affect Nelix, and open an issue for each.
   - Completed: 2026-12-24 in #7
   - Notes: Looked at 150 of Helix's 428 open bugs: the most voted, the most discussed, and those about crashes. The ones that affect Nelix were fixed directly instead of opening issues. What is left is in 1.4.7.

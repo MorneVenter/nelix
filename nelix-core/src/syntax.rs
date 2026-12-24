@@ -176,7 +176,7 @@ impl LanguageData {
             return Ok(None);
         }
         let query = Query::new(grammar, &text, |_pattern, predicate| match predicate {
-            // TODO: these predicates are allowed in tags.scm queries but not yet used.
+            // These predicates are allowed in tags.scm queries but not used.
             UserPredicate::IsPropertySet { key: "local", .. } => Ok(()),
             UserPredicate::Other(pred) => match pred.name() {
                 "strip!" | "select-adjacent!" => Ok(()),
@@ -379,7 +379,6 @@ impl Loader {
         // Find all the language configurations that match this file name
         // or a suffix of the file name.
 
-        // TODO: content_regex handling conflict resolution
         self.languages_glob_matcher
             .language_for_path(path)
             .or_else(|| {
@@ -754,7 +753,6 @@ fn generate_edits(old_text: RopeSlice, changeset: &ChangeSet) -> Vec<InputEdit> 
 
     let mut iter = changeset.changes.iter().peekable();
 
-    // TODO; this is a lot easier with Change instead of Operation.
     while let Some(change) = iter.next() {
         let len = match change {
             Delete(i) | Retain(i) => *i,
@@ -1280,13 +1278,6 @@ mod test {
 
         test("quantified_nodes", 1..37);
         test("quantified_nodes_grouped", 1..37);
-        // TODO: the query for this works instead as
-        // ```
-        // ((line_comment) @capture (line_comment) @capture)
-        // ```
-        // The query used in this test case only captures the first line_comment node.
-        // Determine if this behavior is intentional in tree-sitter.
-        // test("multiple_nodes_grouped", 1..37);
     }
 
     #[test]

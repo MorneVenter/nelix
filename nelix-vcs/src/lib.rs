@@ -88,7 +88,6 @@ impl DiffProviderRegistry {
 impl Default for DiffProviderRegistry {
     fn default() -> Self {
         // currently only git is supported
-        // TODO make this configurable when more providers are added
         let providers = vec![
             #[cfg(feature = "git")]
             DiffProvider::Git,

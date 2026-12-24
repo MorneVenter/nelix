@@ -1242,8 +1242,6 @@ fn debug_eval(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
             }
         };
 
-        // TODO: support no frame_id
-
         let Some(frame_id) = debugger
             .stack_frames
             .get(&thread_id)

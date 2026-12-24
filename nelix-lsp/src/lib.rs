@@ -175,11 +175,11 @@ pub mod util {
         // Note that the end of the line here is **before** the line terminator
         // so we must use `line_end_char_index` instead of `doc.line_to_char(pos_line + 1)`
         //
-        // FIXME: Nelix does not fully comply with the LSP spec for line terminators.
+        // Nelix does not fully comply with the LSP spec for line terminators.
         // The LSP standard requires that line terminators are ['\n', '\r\n', '\r'].
         // Without the unicode-linebreak feature disabled, the `\r` terminator is not handled by nelix.
         // With the unicode-linebreak feature, nelix recognizes multiple extra line break chars
-        // which means that positions will be decoded/encoded incorrectly in their presence
+        // which means that positions will be decoded/encoded incorrectly in their presence (#17).
 
         let line = match offset_encoding {
             OffsetEncoding::Utf8 => {
@@ -188,10 +188,7 @@ pub mod util {
                 line_start..line_end
             }
             OffsetEncoding::Utf16 => {
-                // TODO directly translate line index to char-idx
-                // ropey can do this just as easily as utf-8 byte translation
-                // but the functions are just missing.
-                // Translate to char first and then utf-16 as a workaround
+                // Ropey can't translate a line index to UTF-16 directly, so go through chars.
                 let line_start = doc.line_to_char(pos_line);
                 let line_end = line_end_char_index(&doc.slice(..), pos_line);
                 doc.char_to_utf16_cu(line_start)..doc.char_to_utf16_cu(line_end)
@@ -921,7 +918,6 @@ fn start_client(
             .map(|entry| entry.file_name())
             .any(|entry| globset.is_match(entry))
     {
-        // TODO: also show the globset that should be matched: https://github.com/BurntSushi/ripgrep/issues/3274
         warn!(
             "The lsp {name:?} tried to start at {root_path:?} but failed to match it's 'required_root_patterns'"
         );

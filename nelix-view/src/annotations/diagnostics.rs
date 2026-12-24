@@ -177,9 +177,6 @@ impl<'a> InlineDiagnosticAccumulator<'a> {
         width: u16,
         horizontal_off: usize,
     ) -> bool {
-        // TODO: doing the cursor tracking here works well but is somewhat
-        // duplicate effort/tedious maybe centralize this somewhere?
-        // In the DocFormatter?
         if grapheme.char_idx == self.cursor {
             self.cursor_line = true;
             if self

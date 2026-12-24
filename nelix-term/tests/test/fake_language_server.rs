@@ -97,6 +97,7 @@ fn held_result(method: &str, params: &Value) -> Option<Value> {
             let name = params["newName"].as_str().unwrap_or_default();
             change(&params["textDocument"]["uri"], &format!("{name} "))
         }
+        "textDocument/rangeFormatting" => json!([insert_at_start("formatted ")]),
         "workspace/willRenameFiles" => change(&params["files"][0]["oldUri"], "from server "),
         _ => return None,
     };
@@ -110,6 +111,8 @@ fn result(method: &str, params: &Value) -> Value {
             "completionProvider": { "resolveProvider": true },
             "codeActionProvider": { "resolveProvider": true },
             "renameProvider": true,
+            "documentFormattingProvider": true,
+            "documentRangeFormattingProvider": true,
             "workspace": { "fileOperations": {
                 "willRename": { "filters": [{ "pattern": { "glob": "**" } }] },
             } },

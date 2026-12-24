@@ -14,9 +14,6 @@ pub(super) const BUFFER_CLOSE_OTHERS_SIGNATURE: Signature = Signature {
     ..Signature::DEFAULT
 };
 
-// TODO: SHELL_SIGNATURE should specify var args for arguments, so that just completers::filename can be used,
-// but Signature does not yet allow for var args.
-
 /// This command handles all of its input as-is with no quoting or flags.
 pub const SHELL_SIGNATURE: Signature = Signature {
     positionals: (1, Some(2)),
@@ -452,7 +449,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "clipboard-yank-join",
         aliases: &[],
-        doc: "Yank joined selections into system clipboard. A separator can be provided as first argument. Default value is newline.", // FIXME: current UI can't display long doc.
+        doc: "Yank joined selections into system clipboard. A separator can be provided as first argument. Default value is newline.",
         fun: yank_joined_to_clipboard,
         completer: CommandCompleter::none(),
         signature: Signature {
@@ -474,7 +471,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "primary-clipboard-yank-join",
         aliases: &[],
-        doc: "Yank joined selections into system primary clipboard. A separator can be provided as first argument. Default value is newline.", // FIXME: current UI can't display long doc.
+        doc: "Yank joined selections into system primary clipboard. A separator can be provided as first argument. Default value is newline.",
         fun: yank_joined_to_primary_clipboard,
         completer: CommandCompleter::none(),
         signature: Signature {
@@ -852,7 +849,6 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
         aliases: &["set"],
         doc: "Set a config option at runtime.\nFor example to disable smart case search, use `:set search.smart-case false`.",
         fun: set_option,
-        // TODO: Add support for completion of the options value(s), when appropriate.
         completer: CommandCompleter::positional(&[completers::setting]),
         signature: Signature {
             positionals: (2, Some(2)),

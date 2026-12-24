@@ -65,7 +65,6 @@ pub enum MouseButton {
 pub struct KeyEvent {
     pub code: KeyCode,
     pub modifiers: KeyModifiers,
-    // TODO: termina now supports kind & state if terminal supports kitty's extended protocol
 }
 
 impl KeyEvent {

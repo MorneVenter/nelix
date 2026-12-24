@@ -30,7 +30,6 @@ impl ChangeSetBuilder<'_> {
 
         // Pure insertions/removals do not require a character diff.
         // Very large changes are ignored because their character diff is expensive to compute
-        // TODO adjust heuristic to detect large changes?
         if len_before == 0
             || len_after == 0
             || len_after > 5 * len_before
@@ -71,7 +70,6 @@ impl ChangeSetBuilder<'_> {
             self.res.insert(fragment);
         } else {
             // for reasonably small hunks, generating a ChangeSet from char diff can save memory
-            // TODO use a tokenizer (word diff?) for improved performance
             let hunk_before = self.file.before[before.start as usize..before.end as usize]
                 .iter()
                 .flat_map(|&it| self.file.interner[it].chars());

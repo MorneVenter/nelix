@@ -41,8 +41,6 @@ pub struct Menu<T: Item> {
 impl<T: Item> Menu<T> {
     const LEFT_PADDING: usize = 1;
 
-    // TODO: it's like a slimmed down picker, share code? (picker = menu + prompt with different
-    // rendering)
     pub fn new(
         options: Vec<T>,
         editor_data: <T as Item>::Data,

@@ -1,7 +1,6 @@
 use crate::RopeSlice;
 use crate::movement::Direction;
 
-// TODO: switch to std::str::Pattern when it is stable.
 pub trait CharMatcher {
     fn char_match(&self, ch: char) -> bool;
 }

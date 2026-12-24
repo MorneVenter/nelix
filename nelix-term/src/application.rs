@@ -288,8 +288,6 @@ impl Application {
             .autoresize()
             .expect("Unable to determine terminal size");
 
-        // TODO: need to recalculate view tree if necessary
-
         let surface = self.terminal.current_buffer_mut();
 
         self.compositor.render(area, surface, &mut cx);
@@ -350,7 +348,6 @@ impl Application {
                         nelix_event::status::Severity::Warning => Severity::Warning,
                         nelix_event::status::Severity::Error => Severity::Error,
                     };
-                    // TODO: show multiple status messages at once to avoid clobbering
                     self.editor.status_msg = Some((msg.message, severity));
                     nelix_event::request_redraw();
                 }
@@ -702,7 +699,6 @@ impl Application {
 
         self.editor
             .set_doc_path(doc_save_event.doc_id, &doc_save_event.path);
-        // TODO: fix being overwritten by lsp
         self.editor.set_status(format!(
             "'{}' written, {lines}L {size}",
             get_relative_path(&doc_save_event.path).to_string_lossy(),
@@ -1335,7 +1331,6 @@ impl Application {
 
         let doc = doc_mut!(self.editor, &doc_id);
         if let Some(range) = selection {
-            // TODO: convert inside server
             if let Some(new_range) = lsp_range_to_range(doc.text(), range, offset_encoding) {
                 let view = view_mut!(self.editor);
 

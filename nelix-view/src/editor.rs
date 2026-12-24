@@ -555,7 +555,6 @@ impl Editor {
         });
 
         for (_, language_server) in language_servers_not_in_doc {
-            // TODO: this now races with on_init code if the init happens too quickly
             language_server.text_document_did_open(
                 doc_url.clone(),
                 doc.version(),

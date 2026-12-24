@@ -161,7 +161,6 @@ impl Snippet {
                 } => SnippetElement::Variable {
                     name,
                     default: default.map(|default| self.elaborate(default, ancestors)),
-                    // TODO: error for invalid transforms
                     transform: transform.and_then(Transform::new).map(Box::new),
                 },
                 parser::SnippetElement::Text(text) => SnippetElement::Text(text),
@@ -236,7 +235,6 @@ impl Snippet {
                 kind: TabstopKind::Transform(Arc::new(transform)),
             })
         } else {
-            // TODO: proper error
             self.tabstops.push(Tabstop {
                 idx,
                 parent,

@@ -164,7 +164,7 @@ pub fn insert_newline(cx: &mut Context) {
     let selection = doc.selection(view.id);
     let mut ranges = SmallVec::with_capacity(selection.len());
 
-    // TODO: this is annoying, but we need to do it to properly calculate pos after edits
+    // Needed to calculate the positions after the edits.
     let mut global_offs = 0;
     let mut new_text = String::new();
 
@@ -290,9 +290,6 @@ pub fn insert_newline(cx: &mut Context) {
             )
         };
 
-        // TODO: range replace or extend
-        // range.replace(|range| range.is_empty(), head); -> fn extend if cond true, new head pos
-        // can be used with cx.mode to do replace or extend on most changes
         ranges.push(new_range);
         global_offs += new_text.chars().count() as isize - chars_deleted as isize;
         let tendril = Tendril::from(&new_text);
@@ -383,8 +380,6 @@ pub fn delete_char_backward(cx: &mut Context) {
             dedent(doc, range)
                 .map(|dedent| (dedent, None))
                 .or_else(|| {
-                    // [TODO] should this be fixed to get the auto pairs for
-                    // each selection after 46af40017c0704142516b5740cf1a000ba4fd7c1 ?
                     auto_pairs::hook_delete(doc.text(), range, auto_pairs?)
                         .map(|(delete, new_range)| (delete, Some(new_range)))
                 })

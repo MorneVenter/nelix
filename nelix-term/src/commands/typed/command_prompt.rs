@@ -171,9 +171,6 @@ pub fn complete_command_args(
 ) -> Vec<ui::prompt::Completion> {
     use command_line::{CompletionState, ExpansionKind, Tokenizer};
 
-    // TODO: completion should depend on the location of the cursor instead of the end of the
-    // string. This refactor is left for the future but the below completion code should respect
-    // the cursor position if it becomes a parameter.
     let cursor = input.len();
     let prefix = &input[..cursor];
     let mut tokenizer = Tokenizer::new(prefix, false);

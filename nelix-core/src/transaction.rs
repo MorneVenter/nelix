@@ -8,7 +8,6 @@ use std::{borrow::Cow, iter::once};
 pub type Change = (usize, usize, Option<Tendril>);
 pub type Deletion = (usize, usize);
 
-// TODO: pub(crate)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operation {
     /// Move cursor by n characters.
@@ -96,8 +95,6 @@ impl ChangeSet {
         }
     }
 
-    // TODO: from iter
-
     #[doc(hidden)] // used by lsp to convert to LSP changes
     pub fn changes(&self) -> &[Operation] {
         &self.changes
@@ -180,7 +177,7 @@ impl ChangeSet {
         let mut head_a = changes_a.next();
         let mut head_b = changes_b.next();
 
-        let mut changes = Self::with_capacity(len); // TODO: max(a, b), shrink_to_fit() afterwards
+        let mut changes = Self::with_capacity(len);
 
         loop {
             use Operation::*;
@@ -232,7 +229,6 @@ impl ChangeSet {
                             head_b = changes_b.next();
                         }
                         Ordering::Greater => {
-                            // TODO: cover this with a test
                             // figure out the byte index of the truncated string end
                             let (pos, _) = s.char_indices().nth(j).unwrap();
                             s.replace_range(0..pos, "");
@@ -969,6 +965,26 @@ mod test {
     }
 
     #[test]
+    fn composition_deletes_start_of_insertion() {
+        use Operation::*;
+
+        let doc = Rope::from("ab");
+        let insert = Transaction::insert(&doc, &Selection::point(1), "世界xyz".into());
+        let mut inserted = doc.clone();
+        assert!(insert.apply(&mut inserted));
+        let delete = Transaction::delete(&inserted, [(1, 3)].into_iter());
+
+        let composed = insert.changes.compose(delete.changes);
+        assert_eq!(
+            composed.changes,
+            &[Retain(1), Insert("xyz".into()), Retain(1)]
+        );
+        let mut text = doc;
+        assert!(composed.apply(&mut text));
+        assert_eq!(text, "axyzb");
+    }
+
+    #[test]
     fn invert() {
         use Operation::*;
 
@@ -1029,8 +1045,6 @@ mod test {
         assert_eq!(cs.map_pos(4, Assoc::Before), 4); // before a delete
         assert_eq!(cs.map_pos(5, Assoc::Before), 4); // inside a delete
         assert_eq!(cs.map_pos(5, Assoc::After), 4); // inside a delete
-
-        // TODO: delete tracking
 
         // stays inbetween replacements
         let cs = ChangeSet {

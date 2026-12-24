@@ -49,10 +49,8 @@ pub struct LspCompletionItem {
     pub item: lsp::CompletionItem,
     pub provider: LanguageServerId,
     pub resolved: bool,
-    // TODO: we should not be filtering and sorting incomplete completion list
-    // according to the spec but vscode does that anyway and most servers (
-    // including rust-analyzer) rely on that.. so we can't do that without
-    // breaking completions.
+    // According to the spec we should not filter and sort an incomplete completion
+    // list, but VS Code does and most servers, including rust-analyzer, rely on it.
     pub provider_priority: i8,
 }
 
@@ -67,7 +65,7 @@ impl LspCompletionItem {
     }
 }
 
-#[allow(clippy::large_enum_variant)] // TODO: In a separate PR attempt the `Box<LspCompletionItem>` pattern.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, PartialEq, Clone)]
 pub enum CompletionItem {
     Lsp(LspCompletionItem),
