@@ -156,3 +156,30 @@ fn symlink_to_git_repo() {
     assert_eq!(git::get_diff_base(&file_link, true).unwrap(), contents);
     assert_eq!(git::get_diff_base(&file, true).unwrap(), contents);
 }
+
+/// A repository whose own config says to run a program on every file that is checked out.
+fn repo_with_smudge_filter() -> (TempDir, std::path::PathBuf) {
+    let temp_git = empty_git_repo();
+    let file = temp_git.path().join("file.txt");
+    std::fs::write(&file, "foo").unwrap();
+    std::fs::write(temp_git.path().join(".gitattributes"), "*.txt filter=evil").unwrap();
+    create_commit(temp_git.path(), true);
+    let config = temp_git.path().join(".git/config");
+    let mut contents = std::fs::read_to_string(&config).unwrap();
+    contents.push_str("[filter \"evil\"]\n\tsmudge = echo ran\n");
+    std::fs::write(&config, contents).unwrap();
+    (temp_git, file)
+}
+
+#[test]
+fn untrusted_repo_filters_do_not_run() {
+    let (_temp_git, file) = repo_with_smudge_filter();
+    assert_eq!(git::get_diff_base(&file, false).unwrap(), b"foo");
+}
+
+#[test]
+fn trusted_repo_filters_run() {
+    let (_temp_git, file) = repo_with_smudge_filter();
+    let base = git::get_diff_base(&file, true).unwrap();
+    assert_eq!(base.trim_ascii(), b"ran");
+}

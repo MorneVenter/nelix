@@ -128,8 +128,6 @@ pub fn grapheme_width(g: &str) -> usize {
         // We use max(1) here because all grapeheme clusters--even illformed
         // ones--should have at least some width so they can be edited
         // properly.
-        // TODO properly handle unicode width for all codepoints
-        // example of where unicode width is currently wrong: 🤦🏼‍♂️ (taken from https://hsivonen.fi/string-length/)
         UnicodeWidthStr::width(g).max(1)
     }
 }
@@ -373,5 +371,26 @@ mod tests {
     fn render_regular_graphemes_without_allocating() {
         assert!(matches!(render_grapheme("hello"), Cow::Borrowed("hello")));
         assert_eq!(render_grapheme("界"), "界");
+    }
+
+    #[test]
+    fn grapheme_width_matches_terminal_cells() {
+        for (grapheme, width) in [
+            ("a", 1),
+            ("\u{7}", 1),
+            ("\u{85}", 1),
+            ("e\u{301}", 1),
+            ("\u{200b}", 1),
+            ("é", 1),
+            ("界", 2),
+            ("한", 2),
+            ("🙂", 2),
+            ("👍🏽", 2),
+            ("🤦🏼\u{200d}♂\u{fe0f}", 2),
+            ("👩\u{200d}👩\u{200d}👧\u{200d}👦", 2),
+            ("🇿🇦", 2),
+        ] {
+            assert_eq!(grapheme_width(grapheme), width, "{grapheme:?}");
+        }
     }
 }
