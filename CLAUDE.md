@@ -44,8 +44,6 @@ cargo xtask highlight-check   # highlight queries, against tests/query
 cargo xtask theme-check       # themes
 ```
 
-Four `write` integration tests expect permission errors and fail when run as root.
-
 ## Architecture
 
 Crates are layered; `docs/architecture.md` has the details.

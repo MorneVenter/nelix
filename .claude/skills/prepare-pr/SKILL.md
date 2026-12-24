@@ -35,7 +35,7 @@ cargo integration-test --locked
 | Themes | `cargo xtask theme-check` |
 | `book/` | `mdbook build book` |
 
-A change to documentation only needs none of the Rust checks. The four `write` tests that fail as root are expected. CI also runs on macOS and Windows, so look again at paths, line endings and `cfg` blocks.
+A change to documentation only needs none of the Rust checks. CI also runs on macOS and Windows, so look again at paths, line endings and `cfg` blocks.
 
 ## 3. Update the documents
 
