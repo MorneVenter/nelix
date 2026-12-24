@@ -408,7 +408,7 @@ comment-token = "//"
 
 [[grammar]]
 name = "sway"
-source = { git = "https://github.com/FuelLabs/tree-sitter-sway", rev = "e491a005ee1d310f4c138bf215afd44cfebf959c" }
+source = { git = "https://github.com/FuelLabs/tree-sitter-sway", rev = "9b7845ce06ecb38b040c3940970b4fd0adc331d1" }
 
 [[language]]
 name = "toml"
@@ -858,7 +858,7 @@ args = { console = "internalConsole", attachCommands = [ "platform select remote
 
 [[grammar]]
 name = "c3"
-source = { git = "https://github.com/c3lang/tree-sitter-c3", rev = "15d3502510af0a6c888c663ec8d6aca8791216ce" }
+source = { git = "https://github.com/c3lang/tree-sitter-c3", rev = "c2545c2817e5c43a2caf1a7c455ce86737eb3959" }
 
 [[language]]
 name = "cel"
@@ -2030,7 +2030,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "wesl"
-source = { git = "https://github.com/wgsl-tooling-wg/tree-sitter-wesl", rev = "94ee6122680ef8ce2173853ca7c99f7aaeeda8ce" }
+source = { git = "https://github.com/wgsl-tooling-wg/tree-sitter-wesl", rev = "b600a65818e4dd7f4d32407d1427643c27f3c389" }
 
 [[language]]
 name = "wgsl"
@@ -2043,7 +2043,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "wgsl"
-source = { git = "https://github.com/szebniok/tree-sitter-wgsl", rev = "272e89ef2aeac74178edb9db4a83c1ffef80a463" }
+source = { git = "https://github.com/szebniok/tree-sitter-wgsl", rev = "40259f3c77ea856841a4e0c4c807705f3e4a2b65" }
 
 [[language]]
 name = "llvm"
@@ -2055,7 +2055,7 @@ injection-regex = "llvm"
 
 [[grammar]]
 name = "llvm"
-source = { git = "https://github.com/benwilliamgraham/tree-sitter-llvm", rev = "c14cb839003348692158b845db9edda201374548" }
+source = { git = "https://github.com/benwilliamgraham/tree-sitter-llvm", rev = "2914786ae6774d4c4e25a230f4afe16aa68fe1c1" }
 
 [[language]]
 name = "llvm-mir"
@@ -2541,7 +2541,7 @@ language-servers = [ "r" ]
 
 [[grammar]]
 name = "r"
-source = { git = "https://github.com/r-lib/tree-sitter-r", rev = "0e6ef7741712c09dc3ee6e81c42e919820cc65ef" }
+source = { git = "https://github.com/r-lib/tree-sitter-r", rev = "58a22794466c0fc15b0d3b40531db751593721e8" }
 
 [[language]]
 name = "rmarkdown"
@@ -3001,7 +3001,7 @@ language-servers = [ "fortls" ]
 
 [[grammar]]
 name = "fortran"
-source = { git = "https://github.com/stadelmanma/tree-sitter-fortran", rev = "2880b7aab4fb7cc618de1ef3d4c6d93b2396c031" }
+source = { git = "https://github.com/stadelmanma/tree-sitter-fortran", rev = "d05165a6f0bd044ba1f89865927a752dd5168e66" }
 
 [[language]]
 name = "ungrammar"
@@ -3043,7 +3043,7 @@ formatter = { command = "cue", args = ["fmt", "-"] }
 
 [[grammar]]
 name = "cue"
-source = { git = "https://github.com/eonpatapon/tree-sitter-cue", rev = "8a5f273bfa281c66354da562f2307c2d394b6c81" }
+source = { git = "https://github.com/eonpatapon/tree-sitter-cue", rev = "eefee1c1ee76ccf0d7880814155b67c1738d5f89" }
 
 [[language]]
 name = "slang"
@@ -4377,7 +4377,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "tcl"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-tcl", rev = "56ad1fa6a34ba800e5495d1025a9b0fda338d5b8" }
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-tcl", rev = "90e87ed495a04fd0bf18db4be12b7033cd7402f6" }
 
 [[language]]
 name = "supercollider"
@@ -4535,7 +4535,7 @@ language-servers = []
 
 [[grammar]]
 name = "move"
-source = { git = "https://github.com/tzakian/tree-sitter-move", rev = "8bc0d1692caa8763fef54d48068238d9bf3c0264" }
+source = { git = "https://github.com/tzakian/tree-sitter-move", rev = "640ee15e4a7b0d09a4bc95dcc71336c28d97999b" }
 
 [[language]]
 name = "pest"
@@ -4757,7 +4757,7 @@ formatter = {command = "koto", args = ["--format"]}
 
 [[grammar]]
 name = "koto"
-source = { git = "https://github.com/koto-lang/tree-sitter-koto", rev = "633744bca404ae4edb961a3c2d7bc947a987afa4" }
+source = { git = "https://github.com/koto-lang/tree-sitter-koto", rev = "e8d41cbaca867aa1b0213e1fc1caeaf593da7bf7" }
 
 [[language]]
 name = "gpr"
@@ -4830,7 +4830,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "gren"
-source = { git = "https://github.com/MaeBrooks/tree-sitter-gren", rev = "76554f4f2339f5a24eed19c58f2079b51c694152" }
+source = { git = "https://github.com/MaeBrooks/tree-sitter-gren", rev = "cecd8ce9b18f1803d37682f33b6224978fd04d31" }
 
 [[language]]
 name = "ghostty"

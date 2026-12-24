@@ -24,7 +24,13 @@
 (attribute) @attribute
 
 ; Conditionals
-"if" @keyword.control.conditional
+[
+  "if"
+  "else"
+  "otherwise"
+  "fallback"
+  "try"
+] @keyword.control.conditional
 
 ; Repeats
 "for" @keyword.control.repeat
@@ -34,6 +40,8 @@
 
 ; Keywords
 "let" @keyword
+
+"func" @keyword.function
 
 "in" @keyword.operator
 
@@ -57,7 +65,12 @@
   "!~"
   "!"
   "="
+  "~"
+  "->"
 ] @operator
+
+(spread_expression
+  "..." @operator)
 
 ; Fields & Properties
 (field
@@ -128,6 +141,8 @@
 (number) @constant.numeric
 
 (float) @constant.numeric.float
+
+(multiplier) @string.special.symbol
 
 (si_unit
   (float)

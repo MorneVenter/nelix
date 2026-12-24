@@ -1,0 +1,6 @@
+x = "a {y} b"
+# ^ @operator
+#   ^ @string
+#      ^ @punctuation.special
+#       ^ @variable
+#        ^ @punctuation.special

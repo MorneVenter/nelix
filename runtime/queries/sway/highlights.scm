@@ -62,7 +62,7 @@
   argument: (identifier) @namespace)
 (use_wildcard
   (identifier) @namespace)
-(dep_item
+(mod_item
   name: (identifier) @namespace)
 (scoped_use_list
   path: (identifier)? @namespace)
@@ -207,7 +207,8 @@
 ] @keyword.other
 
 "use" @keyword.control.import
-(dep_item "dep" @keyword.control.import !body)
+(mod_item "mod" @keyword.control.import)
+(type_item "type" @keyword.storage.type)
 (use_as_clause "as" @keyword.control.import)
 
 (type_cast_expression "as" @keyword.operator)
@@ -215,7 +216,6 @@
 [
   "as"
   "pub"
-  "dep"
 
   "abi"
   "impl"

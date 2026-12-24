@@ -155,6 +155,7 @@
   "alias"
   "virtual" ; Bevy / naga_oil extension
   "override" ; Bevy / naga_oil extension
+  (visibility)
 ] @keyword
 
 ; expressions
