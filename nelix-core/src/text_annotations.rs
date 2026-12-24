@@ -198,8 +198,13 @@ impl<A, M> Layer<'_, A, M> {
         self.current_index.set(new_index);
     }
 
+    /// The next annotation, which stays available to [`Self::consume`].
+    fn peek(&self) -> Option<&A> {
+        self.annotations.get(self.current_index.get())
+    }
+
     pub fn consume(&self, char_idx: usize, get_char_idx: impl Fn(&A) -> usize) -> Option<&A> {
-        let annot = self.annotations.get(self.current_index.get())?;
+        let annot = self.peek()?;
         debug_assert!(get_char_idx(annot) >= char_idx);
         if get_char_idx(annot) == char_idx {
             self.current_index.set(self.current_index.get() + 1);
@@ -368,6 +373,25 @@ impl<'a> TextAnnotations<'a> {
     /// so that virtual text lines are automatically skipped.
     pub fn clear_line_annotations(&mut self) {
         self.line_annotations.clear();
+    }
+
+    /// The first char index at or after `char_idx` that an annotation is interested in.
+    pub(crate) fn next_anchor(&self, char_idx: usize) -> usize {
+        let inline = self
+            .inline_annotations
+            .iter()
+            .filter_map(|layer| Some(layer.peek()?.char_idx));
+        let overlays = self
+            .overlays
+            .iter()
+            .filter_map(|layer| Some(layer.peek()?.char_idx));
+        let lines = self.line_annotations.iter().map(|(anchor, _)| anchor.get());
+        inline
+            .chain(overlays)
+            .chain(lines)
+            .min()
+            .unwrap_or(usize::MAX)
+            .max(char_idx)
     }
 
     pub(crate) fn next_inline_annotation_at(

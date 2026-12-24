@@ -117,8 +117,6 @@ impl EditorView {
             decorations.add_decoration(line_decoration);
         }
 
-        let syntax_highlighter =
-            Self::doc_syntax_highlighter(doc, view_offset.anchor, inner.height, &loader);
         let mut overlays = Vec::new();
 
         overlays.push(Self::overlay_syntax_highlights(
@@ -210,7 +208,7 @@ impl EditorView {
             doc,
             view_offset,
             &text_annotations,
-            syntax_highlighter,
+            &loader,
             overlays,
             theme,
             decorations,
@@ -275,7 +273,7 @@ impl EditorView {
             .for_each(|area| surface.set_style(area, ruler_theme))
     }
 
-    fn viewport_byte_range(
+    pub(super) fn viewport_byte_range(
         text: nelix_core::RopeSlice,
         row: usize,
         height: u16,
@@ -288,25 +286,6 @@ impl EditorView {
         let end = text.line_to_byte(last_visible_line + 1);
 
         start..end
-    }
-
-    /// Get the syntax highlighter for a document in a view represented by the first line
-    /// and column (`offset`) and the last line. This is done instead of using a view
-    /// directly to enable rendering syntax highlighted docs anywhere (eg. picker preview)
-    pub fn doc_syntax_highlighter<'editor>(
-        doc: &'editor Document,
-        anchor: usize,
-        height: u16,
-        loader: &'editor syntax::Loader,
-    ) -> Option<syntax::Highlighter<'editor>> {
-        let syntax = doc.syntax()?;
-        let text = doc.text().slice(..);
-        let row = text.char_to_line(anchor.min(text.len_chars()));
-        let range = Self::viewport_byte_range(text, row, height);
-        let range = range.start as u32..range.end as u32;
-
-        let highlighter = syntax.highlighter(text, loader, range);
-        Some(highlighter)
     }
 
     pub fn overlay_syntax_highlights(

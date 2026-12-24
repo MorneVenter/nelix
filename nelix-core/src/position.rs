@@ -158,11 +158,13 @@ pub fn visual_offset_from_block(
         DocumentFormatter::new_at_prev_checkpoint(text, text_fmt, annotations, anchor);
     let block_start = formatter.next_char_pos();
 
+    formatter.skip_plain_text(pos, usize::MAX);
     while let Some(grapheme) = formatter.next() {
         last_pos = grapheme.visual_pos;
         if formatter.next_char_pos() > pos {
             return (grapheme.visual_pos, block_start);
         }
+        formatter.skip_plain_text(pos, usize::MAX);
     }
 
     (last_pos, block_start)
@@ -206,7 +208,19 @@ pub fn visual_offset_from_anchor(
         return Err(VisualOffsetError::PosBeforeAnchorRow);
     }
 
-    while let Some(grapheme) = formatter.next() {
+    // Both `anchor` and `pos` have to be seen, whichever comes first.
+    let next_target = |next_char_pos: usize| {
+        if next_char_pos <= anchor.min(pos) {
+            anchor.min(pos)
+        } else {
+            anchor.max(pos)
+        }
+    };
+    loop {
+        formatter.skip_plain_text(next_target(formatter.next_char_pos()), usize::MAX);
+        let Some(grapheme) = formatter.next() else {
+            break;
+        };
         last_pos = grapheme.visual_pos;
 
         if formatter.next_char_pos() > pos {
@@ -421,7 +435,19 @@ pub fn char_idx_at_visual_block_offset(
     let mut last_char_idx = formatter.next_char_pos();
     let mut found_non_virtual_on_row = false;
     let mut last_row = 0;
-    for grapheme in &mut formatter {
+    loop {
+        let next_row = formatter.next_visual_pos().row;
+        if next_row <= row {
+            let end_col = if next_row == row { column } else { usize::MAX };
+            if formatter.skip_plain_text(usize::MAX, end_col) {
+                last_char_idx = formatter.next_char_pos() - 1;
+                last_row = next_row;
+                found_non_virtual_on_row = next_row == row;
+            }
+        }
+        let Some(grapheme) = formatter.next() else {
+            break;
+        };
         match grapheme.visual_pos.row.cmp(&row) {
             Ordering::Equal => {
                 if grapheme.visual_pos.col + grapheme.width() > column {

@@ -124,6 +124,15 @@ impl<'a> DecorationManager<'a> {
         }
     }
 
+    /// The char index of the next grapheme that a decoration needs to see.
+    pub fn next_position(&self) -> usize {
+        self.decorations
+            .iter()
+            .map(|(_, position)| *position)
+            .min()
+            .unwrap_or(usize::MAX)
+    }
+
     pub fn decorate_line(&mut self, renderer: &mut TextRenderer, pos: LinePos) {
         for (decoration, _) in &mut self.decorations {
             decoration.decorate_line(renderer, pos);
