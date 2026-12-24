@@ -1,0 +1,21 @@
+interface HasSize {
+//^ @keyword.storage.type
+//        ^ @type
+    in property <int> size;
+}
+export component Box inherits Rectangle {
+//     ^ @keyword.storage.type
+//               ^ @type
+    slot content;
+//  ^ @keyword.storage.type
+//       ^ @variable
+    match root.size {
+//  ^ @keyword.control.conditional
+        1: Text { }
+//      ^ @constant.numeric.integer
+    }
+    @deprecated("old") in property <int> a;
+//  ^ @attribute
+//              ^ @string
+//                     ^ @keyword.storage.modifier
+}

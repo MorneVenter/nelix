@@ -13,7 +13,16 @@
   "Type"
   "Sleep"
   "Hide"
-  "Show" ] @keyword
+  "Show"
+  "Env"
+  "Copy"
+  "Paste"
+  "Wait"
+  "Require"
+  "Source" ] @keyword
+
+[ "Screen"
+  "Line" ] @constant.builtin
 
 [ "Shell"
   "FontFamily"
@@ -35,7 +44,7 @@
   "WindowBarSize"
   "CursorBlink" ] @type
 
-[ "@" ] @operator
+[ "@" "+" ] @operator
 (control) @function.macro
 (float) @constant.numeric.float
 (integer) @constant.numeric.integer
@@ -44,3 +53,5 @@
 (path) @string.special.path
 (time) @string.special.symbol
 (boolean) @constant.builtin.boolean
+
+(regex) @string.regexp

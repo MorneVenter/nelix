@@ -2693,7 +2693,7 @@ language-servers = [ "vala-language-server" ]
 
 [[grammar]]
 name = "vala"
-source = { git = "https://github.com/vala-lang/tree-sitter-vala", rev = "97e6db3c8c73b15a9541a458d8e797a07f588ef4" }
+source = { git = "https://github.com/vala-lang/tree-sitter-vala", rev = "dff1b1cf0c80ce625902b90359dbd50be6bfdbde" }
 
 [[language]]
 name = "hare"
@@ -2849,7 +2849,7 @@ indent = { tab-width = 4, unit = "\t" }
 
 [[grammar]]
 name = "v"
-source = {git = "https://github.com/vlang/v-analyzer", subpath = "tree_sitter_v", rev = "59a8889d84a293d7c0366d14c8dbb0eec24fe889"}
+source = {git = "https://github.com/vlang/v-analyzer", subpath = "tree_sitter_v", rev = "1edcc6f0a634c6943cbd9df748fb3c6d5b94c467"}
 
 [[language]]
 name = "verilog"
@@ -3057,7 +3057,7 @@ indent = { tab-width = 4, unit = "  " }
 
 [[grammar]]
 name = "slang"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-slang", rev = "327b1b821c255867a4fb724c8eee48887e3d014b" }
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-slang", rev = "1dbcc4abc7b3cdd663eb03d93031167d6ed19f56" }
 
 [[language]]
 name = "slint"
@@ -3071,7 +3071,7 @@ language-servers = [ "slint-lsp" ]
 
 [[grammar]]
 name = "slint"
-source = { git = "https://github.com/slint-ui/tree-sitter-slint", rev = "f94f96ce093ec153f037228ac2fac5f1a3cd9ac6" }
+source = { git = "https://github.com/slint-ui/tree-sitter-slint", rev = "0571ad2fddb0079bb5d0dc849a49ca872e21c954" }
 
 [[language]]
 name = "task"
@@ -3094,7 +3094,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "xit"
-source = { git = "https://github.com/synaptiko/tree-sitter-xit", rev = "7d7902456061bc2ad21c64c44054f67b5515734c" }
+source = { git = "https://github.com/synaptiko/tree-sitter-xit", rev = "a4fad351bfa5efdcb379b40c36671413fbe9caac" }
 
 [[language]]
 name = "esdl"
@@ -3244,7 +3244,7 @@ grammar = "vhs"
 
 [[grammar]]
 name = "vhs"
-source = { git = "https://github.com/charmbracelet/tree-sitter-vhs", rev = "9534865e614c95eb9418e5e73f061c32fa4d9540" }
+source = { git = "https://github.com/charmbracelet/tree-sitter-vhs", rev = "0c6fae9d2cfc5b217bfd1fe84a7678f5917116db" }
 
 [[language]]
 name = "kdl"
@@ -3721,7 +3721,7 @@ file-types = ["rst"]
 
 [[grammar]]
 name = "rst"
-source = { git = "https://github.com/stsewd/tree-sitter-rst", rev = "6322f2629f29d8b442f4ca897904d407672ebb78" }
+source = { git = "https://github.com/stsewd/tree-sitter-rst", rev = "a60f1070b824cb8bb8409b4b6d7da0d07997c30e" }
 
 [[language]]
 name = "capnp"
@@ -4858,7 +4858,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "tera"
-source = { git = "https://github.com/uncenter/tree-sitter-tera", rev = "3a38c368e806268daac9923a27e72bcafbbc16bb" }
+source = { git = "https://github.com/uncenter/tree-sitter-tera", rev = "72c5edefc3cb0a1be52a5722dc1daf5e1dab0629" }
 
 [[language]]
 name = "fga"
@@ -5618,7 +5618,7 @@ language-servers = ["varlink-language-server"]
 
 [[grammar]]
 name = "varlink"
-source = { git = "https://github.com/bachorp/tree-sitter-varlink", rev = "a80ecffda60b28612cbda652e38d97c1d8b90568" }
+source = { git = "https://github.com/bachorp/tree-sitter-varlink", rev = "95f420e12b703fdc66cd0c2c46c801fe189a178b" }
 
 [[language]]
 name = "metamath"

@@ -1,0 +1,5 @@
+<p>{% include "a.html" ignore missing %}</p>
+{#    ^ @keyword.control.import #}
+{#            ^ @string #}
+{#                     ^ @keyword.control.import #}
+{#                            ^ @keyword.control.import #}

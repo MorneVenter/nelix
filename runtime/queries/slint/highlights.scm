@@ -99,6 +99,7 @@
   "=>"
   "->"
   "<=>"
+  "<<"
 ] @operator
 
 [
@@ -222,15 +223,36 @@
 (component_modifier
   "inherits" @keyword.storage.type)
 
-(uses_clause
-  "uses" @keyword.storage.type)
+(interface_definition
+  "interface" @keyword.storage.type)
 
-(implements_clause
-  "implements" @keyword.storage.type)
+(implement_statement
+  "implement" @keyword.storage.type
+  target: (_) @variable)
 
-(used_interface
-  "from" @keyword.control.import
-  source: (_) @variable)
+(slot_declaration
+  "slot" @keyword.storage.type
+  name: (_) @variable)
+
+(slot_assignment
+  name: (_) @variable)
+
+(slot_forwarding
+  name: (_) @variable)
+
+(match_element
+  "match" @keyword.control.conditional)
+
+(closure_expression
+  argument: (_) @variable.parameter)
+
+(property_deprecation
+  "@deprecated" @attribute)
+
+[
+  (shadowable)
+  (testable)
+] @attribute
 
 (changed_event
   "changed" @keyword)
