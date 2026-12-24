@@ -22,8 +22,10 @@
   "!" "!=" "!!"
   "<" "<=" "<<"
   ">" ">=" ">>"
-  "&" "|"
-  "&&" "||"
+  "&" "&=" "|" "|="
+  "&&" "&&=" "||" "||="
+  "^" "^=" "<<=" ">>=" "~"
+  "->" ".."
 ] @operator
 
 ; punctuation.bracket
@@ -64,21 +66,14 @@
 ; variable.other.member
 ; ---------------------
 
+(storage_variable
+  name: (identifier) @variable.other.member)
+
 (field
   name: (identifier) @variable.other.member)
 
-(contract_body
-  (constant
-    name: (identifier) @variable.other.member))
-
-(trait_body
-  (constant
-    name: (identifier) @variable.other.member))
-
 (field_access_expression
   name: (identifier) @variable.other.member)
-
-(lvalue (_) (_) @variable.other.member)
 
 (instance_argument
   name: (identifier) @variable.other.member)
@@ -102,7 +97,10 @@
 (native_function
   name: (identifier) @function)
 
-(static_function
+(asm_function
+  name: (identifier) @function)
+
+(global_function
   name: (identifier) @function)
 
 (static_call_expression
@@ -120,7 +118,7 @@
 (external_function
   "external" @function.method)
 
-(function
+(storage_function
   name: (identifier) @function.method)
 
 ; function.method
@@ -158,8 +156,18 @@
 ; ----------------------
 
 [
-  "while" "repeat" "do" "until"
+  "while" "repeat" "do" "until" "foreach"
 ] @keyword.control.repeat
+
+(foreach_statement
+  "in" @keyword.control.repeat)
+
+; keyword.control.exception
+; -------------------------
+
+[
+  "try" "catch"
+] @keyword.control.exception
 
 ; keyword.control.import
 ; ----------------------
@@ -174,7 +182,9 @@
 ; keyword.operator
 ; ----------------
 
-"initOf" @keyword.operator
+[
+  "initOf" "codeOf"
+] @keyword.operator
 
 ; keyword.directive
 ; -----------------
@@ -187,6 +197,7 @@
 [
   "fun"
   "native"
+  "asm"
 ] @keyword.function
 
 ; keyword.storage.type
@@ -240,7 +251,10 @@
 ; constant
 ; --------
 
-(constant
+(global_constant
+  name: (identifier) @constant)
+
+(storage_constant
   name: (identifier) @constant)
 
 ; string
@@ -248,11 +262,13 @@
 
 (string) @string
 
+(escape_sequence) @constant.character.escape
+
 ; string.special.path
 ; -------------------
 
-(import_statement
-  library: (string) @string.special.path)
+(import
+  name: (string) @string.special.path)
 
 ; type
 ; ----
@@ -279,6 +295,11 @@
   "<" @punctuation.bracket
   ">" @punctuation.bracket)
 
+(set_type
+  "set" @type.builtin
+  "<" @punctuation.bracket
+  ">" @punctuation.bracket)
+
 (bounced_type
   "bounced" @type.builtin
   "<" @punctuation.bracket
@@ -296,3 +317,29 @@
 
 (initOf
   name: (identifier) @constructor)
+
+(codeOf
+  name: (identifier) @constructor)
+
+; assembly
+; --------
+
+(tvm_instruction) @function.builtin
+
+(asm_integer) @constant.numeric.integer
+
+(asm_string) @string
+
+[
+  (asm_control_register)
+  (asm_stack_register)
+] @variable.builtin
+
+[
+  (asm_hex_bitstring)
+  (asm_bin_bitstring)
+  (asm_boc_hex)
+] @constant.numeric
+
+(asm_sequence
+  ["<{" "}>" "}>c" "}>s" "}>CONT"] @punctuation.bracket)

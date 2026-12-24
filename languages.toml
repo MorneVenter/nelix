@@ -3936,7 +3936,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "t32"
-source = { git = "https://gitlab.com/xasc/tree-sitter-t32", rev = "6da5e3cbabd376b566d04282005e52ffe67ef74a" }
+source = { git = "https://gitlab.com/xasc/tree-sitter-t32", rev = "d36444f35ca71cc2dbd4c7db6ef872281fafedd1" }
 
 [[language]]
 name = "webc"
@@ -4093,7 +4093,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "unison"
-source = { git = "https://github.com/kylegoetz/tree-sitter-unison", rev = "3c97db76d3cdbd002dfba493620c2d5df2fd6fa9" }
+source = { git = "https://github.com/kylegoetz/tree-sitter-unison", rev = "b08375429ed3a226fd9ed2376c59960bfd3d70b5" }
 
 [[language]]
 name = "todotxt"
@@ -4174,7 +4174,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "dbml"
-source = { git = "https://github.com/dynamotn/tree-sitter-dbml", rev = "2e2fa5640268c33c3d3f27f7e676f631a9c68fd9" }
+source = { git = "https://github.com/dynamotn/tree-sitter-dbml", rev = "5066af94a26dabceb2d71fd928ddb7a20f99b8a3" }
 
 [[language]]
 name = "bitbake"
@@ -4265,7 +4265,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "tact"
-source = { git = "https://github.com/tact-lang/tree-sitter-tact", rev = "ec57ab29c86d632639726631fb2bb178d23e1c91" }
+source = { git = "https://github.com/tact-lang/tree-sitter-tact", rev = "1c689f0a8bbe5910db628a62bfc26d37f54bf9be" }
 
 [[language]]
 name = "pkl"
@@ -4389,7 +4389,7 @@ indent = { tab-width = 4, unit = "\t" }
 
 [[grammar]]
 name = "supercollider"
-source = { git = "https://github.com/madskjeldgaard/tree-sitter-supercollider", rev = "3b35bd0fded4423c8fb30e9585c7bacbcd0e8095" }
+source = { git = "https://github.com/madskjeldgaard/tree-sitter-supercollider", rev = "2b03ff49dd19b046add072d0861c4d1ca8a384c8" }
 
 [[language]]
 name = "rpmspec"
@@ -4742,7 +4742,7 @@ language-servers = ["amber-lsp"]
 
 [[grammar]]
 name = "amber"
-source = { git = "https://github.com/amber-lang/tree-sitter-amber", rev = "107c6d4a420fb0c5962b62ebd9347b7eb0015957" }
+source = { git = "https://github.com/amber-lang/tree-sitter-amber", rev = "258055584785afd219e36a6497141ebe7230c11a" }
 
 [[language]]
 name = "koto"
@@ -4922,7 +4922,7 @@ source = { git = "https://github.com/nilshelmig/tree-sitter-sourcepawn", rev = "
 
 [[grammar]]
 name = "vim"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-vim", rev = "f3cd62d8bd043ef20507e84bb6b4b53731ccf3a7" }
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-vim", rev = "70521bc96d5f09e7ac80effe0d563f45b68cdcfc" }
 
 [[language]]
 name = "vim"

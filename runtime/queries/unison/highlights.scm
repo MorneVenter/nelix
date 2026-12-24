@@ -8,24 +8,33 @@
 
 ;; Keywords
 [
-  (kw_forall)
-  (kw_equals)
-  (do)
-  (kw_let)
-  (ability)
-  (where)
+  "forall"
+  "∀"
+  "="
+  "do"
+  "handle"
+  "ability"
+  "where"
+  "termLink"
+  "typeLink"
+  "namespace"
+  "@rewrite"
+  "term"
+  "case"
+  "signature"
 ] @keyword
 
-(kw_let) @keyword.function
-(type_kw) @keyword.storage.modifier
-(structural) @keyword.storage.modifier
-("use") @keyword.control.import
-(unique) @keyword.storage.modifier
+"let" @keyword.function
+"type" @keyword.storage.modifier
+"structural" @keyword.storage.modifier
+"use" @keyword.control.import
+"unique" @keyword.storage.modifier
 
 [
   (operator)
-  (pipe)
-  (arrow_symbol)
+  "|"
+  "->"
+  "==>"
   (or)
   (and)
 ] @operator
@@ -34,9 +43,9 @@
   "if"
   "else"
   "then"
-  (match)
-  (with)
-  (cases)
+  "match"
+  "with"
+  "cases"
 ] @keyword.control.conditional
 
 (blank_pattern) @variable.builtin
@@ -100,7 +109,6 @@
 
 ;; Punctuation
 [
-  (type_signature_colon)
   ":"
 ] @punctuation.delimiter
 

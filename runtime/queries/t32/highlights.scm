@@ -178,7 +178,7 @@
 
 ; Variables, constants and labels
 (macro) @variable.builtin
-(trace32_hll_variable) @variable.builtin
+(macro "&" @variable.builtin)
 
 (
   (command_expression
@@ -213,6 +213,8 @@
 
 ; Control flow
 (if_block
+  command: (identifier) @keyword.control.conditional)
+(elif_block
   command: (identifier) @keyword.control.conditional)
 (else_block
   command: (identifier) @keyword.control.conditional)

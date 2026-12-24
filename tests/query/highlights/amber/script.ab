@@ -1,0 +1,24 @@
+import { split } from "std/text"
+//^ @keyword.control.import
+//               ^ @keyword.control.import
+//                    ^ @string
+pub fun greet(name: Text): Null {
+//^ @keyword
+//  ^ @keyword.function
+//      ^ @function
+//            ^ @variable.parameter
+//                  ^ @type.builtin
+    echo("hi {name}")
+//  ^ @function.builtin
+//       ^ @string
+//           ^ @punctuation.special
+//            ^ @variable
+//                ^ @punctuation.special
+    for i in 0..3 { mv "a" "b" failed { fail 1 } }
+//  ^ @keyword.control.repeat
+//        ^ @keyword.control.repeat
+//            ^ @operator
+//                  ^ @function.builtin
+//                             ^ @keyword.control.exception
+//                             ^ @keyword.control.exception
+}

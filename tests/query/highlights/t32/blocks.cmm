@@ -1,0 +1,15 @@
+ IF &a==1
+;^ @keyword.control.conditional
+;   ^ @variable.builtin
+;       ^ @constant.numeric.integer
+(
+  PRINT "one"
+; ^ @keyword
+;       ^ @string
+)
+ ELSE IF &a==2
+;^ @keyword.control.conditional
+;     ^ @keyword.control.conditional
+(
+  PRINT "two"
+)
