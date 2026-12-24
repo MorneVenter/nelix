@@ -1,6 +1,6 @@
 use futures_util::{FutureExt, stream::FuturesUnordered};
 use nelix_lsp::{
-    Client, LanguageServerId, OffsetEncoding, block_on,
+    Client, LanguageServerId, OffsetEncoding,
     lsp::{
         self, CodeAction, CodeActionKind, CodeActionOrCommand, CodeActionTriggerKind,
         DiagnosticSeverity, NumberOrString,
@@ -28,7 +28,8 @@ use nelix_view::{
 
 use crate::{
     compositor::{self, Compositor},
-    job::{Callback, Job},
+    handlers::completion::{edit_outside_completion, once_menu_closed},
+    job::{self, Callback, Job},
     ui::{self, FileLocation, Picker, Popup, PromptEvent, overlay::overlaid},
 };
 
@@ -679,7 +680,15 @@ pub fn code_action(cx: &mut Context) {
                     return;
                 }
                 // Always present on validate.
-                action.unwrap().execute(editor);
+                if let Some(pending) = action.unwrap().execute(editor) {
+                    tokio::spawn(async move {
+                        let finish = pending.await;
+                        job::dispatch(move |editor, compositor| {
+                            finish_edit(editor, compositor, finish);
+                        })
+                        .await;
+                    });
+                }
             });
             picker.move_down(); // pre-select the first item
 
@@ -691,6 +700,17 @@ pub fn code_action(cx: &mut Context) {
         };
 
         Ok(Callback::EditorCompositor(Box::new(call)))
+    });
+}
+
+/// Lets `finish` edit documents when the reply to a request arrives.
+fn finish_edit(
+    editor: &mut Editor,
+    compositor: &mut Compositor,
+    finish: impl FnOnce(&mut Editor) + Send + 'static,
+) {
+    once_menu_closed(editor, compositor, move |editor, compositor| {
+        edit_outside_completion(editor, compositor, finish);
     });
 }
 
@@ -1201,6 +1221,7 @@ pub fn rename_symbol(cx: &mut Context) {
                     return;
                 }
                 let (view, doc) = current!(cx.editor);
+                let doc_id = doc.id();
 
                 let Some(language_server) = doc
                     .language_servers_with_feature(LanguageServerFeature::RenameSymbol)
@@ -1217,14 +1238,26 @@ pub fn rename_symbol(cx: &mut Context) {
                     .rename_symbol(doc.identifier(), pos, input.to_string())
                     .unwrap();
 
-                match block_on(future) {
-                    Ok(edits) => {
-                        let _ = cx
-                            .editor
-                            .apply_workspace_edit(offset_encoding, &edits.unwrap_or_default());
-                    }
-                    Err(err) => cx.editor.set_error(err.to_string()),
-                }
+                let basis = cx.editor.edit_basis(doc_id);
+                cx.jobs.callback(async move {
+                    let reply = future.await;
+                    let finish = move |editor: &mut Editor| {
+                        let edit = match reply {
+                            Ok(edit) => edit.unwrap_or_default(),
+                            Err(err) => {
+                                editor.set_error(format!("Could not rename the symbol: {err}"));
+                                return;
+                            }
+                        };
+                        if let Err(err) = editor.apply_edit_for(&basis, offset_encoding, &edit) {
+                            editor.set_error(format!("Could not rename the symbol: {}", err.kind));
+                        }
+                    };
+                    let call = move |editor: &mut Editor, compositor: &mut Compositor| {
+                        finish_edit(editor, compositor, finish);
+                    };
+                    Ok(Callback::EditorCompositor(Box::new(call)))
+                });
             },
         )
         .with_line(prefill, editor);

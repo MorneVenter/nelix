@@ -309,3 +309,87 @@ async fn a_completion_survives_a_server_that_exits() -> anyhow::Result<()> {
     assert_eq!(server.text(), "complete()\n");
     server.close().await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn renaming_a_symbol_does_not_block() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("old\n", "result").await?;
+    server.press(" r<C-u>new<ret>").await?;
+    server.press("l").await?;
+    assert_eq!(server.cursor(), 1);
+    assert_eq!(server.text(), "old\n");
+    server.release()?;
+    server.wait_for_text("new old\n").await;
+    server.press("u").await?;
+    assert_eq!(server.text(), "old\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_is_dropped_when_the_document_changed() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("old\n", "result").await?;
+    server.press(" r<C-u>new<ret>").await?;
+    server.press("ix<esc>").await?;
+    server.release()?;
+    server.wait_for_error(&["document has changed"]).await;
+    assert_eq!(server.text(), "xold\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_is_dropped_when_the_document_was_closed() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("old\n", "result").await?;
+    let doc_id = server.doc_id();
+    server.press(" r<C-u>new<ret>").await?;
+    server.press(":new<ret>:buffer-close-others<ret>").await?;
+    assert!(server.app.editor.document(doc_id).is_none());
+    server.release()?;
+    server.wait_for_error(&["document has changed"]).await;
+    assert_eq!(server.app.editor.documents().count(), 1);
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_rename_is_reported() -> anyhow::Result<()> {
+    for (reply, message) in [("error", &["no idea"][..]), ("exit", EXITED)] {
+        let mut server = SlowServer::start("old\n", reply).await?;
+        server.press(" r<C-u>new<ret>").await?;
+        server.release()?;
+        server.wait_for_error(message).await;
+        assert_eq!(server.text(), "old\n");
+        server.close().await?;
+    }
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_code_action_does_not_block() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "result").await?;
+    server.press(" a").await?;
+    server.press("<ret>l").await?;
+    assert_eq!(server.cursor(), 1);
+    server.release()?;
+    server.wait_for_text("action text\n").await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_code_action_is_dropped_when_the_document_changed() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "result").await?;
+    server.press(" a").await?;
+    server.press("<ret>ix<esc>").await?;
+    server.release()?;
+    server.wait_for_error(&["document has changed"]).await;
+    assert_eq!(server.text(), "xtext\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_code_action_is_reported() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "error").await?;
+    server.press(" a").await?;
+    server.press("<ret>").await?;
+    server.release()?;
+    server.wait_for_error(&["no idea"]).await;
+    assert_eq!(server.text(), "text\n");
+    server.close().await
+}
