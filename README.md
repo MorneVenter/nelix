@@ -43,6 +43,10 @@ Read the documentation at <https://morneventer.github.io/nelix/>. Its source is 
 To work on Nelix itself, see [CONTRIBUTING.md](./docs/CONTRIBUTING.md) and the
 [architecture overview](./docs/architecture.md).
 
+# Roadmap
+
+See the [roadmap](./ROADMAP.md) for planned features and their progress.
+
 # License
 
 Nelix is licensed under the [Mozilla Public License 2.0](./LICENSE).
