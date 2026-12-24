@@ -37,6 +37,8 @@ const SETTLED: Duration = Duration::from_millis(500);
 /// that noise in a very fast measurement doesn't.
 const REGRESSION_FACTOR: f64 = 1.5;
 const REGRESSION_MARGIN: f64 = 3.0;
+/// How often to measure at most when something looks slower.
+const ROUNDS: usize = 3;
 
 struct Measurement {
     name: &'static str,
@@ -360,20 +362,44 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), DynError> {
         return Ok(());
     };
 
-    let mut regressions = Vec::new();
+    let mut results = results;
+    let mut baselines = measure(&baseline, &samples)?;
+    // Other programs can slow down a single run several times over, so a result only counts as
+    // slower if it stays that way.
+    for _ in 1..ROUNDS {
+        if !results.iter().zip(&baselines).any(is_regression) {
+            break;
+        }
+        keep_best(&mut results, measure(&nlx, &samples)?);
+        keep_best(&mut baselines, measure(&baseline, &samples)?);
+    }
+
     println!("| Measurement | Baseline | Result |\n| --- | ---: | ---: |");
-    for (old, new) in measure(&baseline, &samples)?.iter().zip(&results) {
+    for (new, old) in results.iter().zip(&baselines) {
         println!(
             "| {} | {:.1} {} | {:.1} {} |",
             new.name, old.value, old.unit, new.value, new.unit
         );
-        if new.value > old.value * REGRESSION_FACTOR && new.value > old.value + REGRESSION_MARGIN {
-            regressions.push(new.name);
-        }
     }
+    let regressions: Vec<_> = results
+        .iter()
+        .zip(&baselines)
+        .filter(|pair| is_regression(*pair))
+        .map(|(new, _)| new.name)
+        .collect();
     if regressions.is_empty() {
         Ok(())
     } else {
         Err(format!("much slower than the baseline: {}", regressions.join(", ")).into())
+    }
+}
+
+fn is_regression((new, old): (&Measurement, &Measurement)) -> bool {
+    new.value > old.value * REGRESSION_FACTOR && new.value > old.value + REGRESSION_MARGIN
+}
+
+fn keep_best(best: &mut [Measurement], again: Vec<Measurement>) {
+    for (best, again) in best.iter_mut().zip(again) {
+        best.value = best.value.min(again.value);
     }
 }
