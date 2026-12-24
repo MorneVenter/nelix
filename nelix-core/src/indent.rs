@@ -105,6 +105,10 @@ pub fn auto_detect_indent_style(document_text: &Rope) -> Option<IndentStyle> {
                 }
             };
 
+            // The lines of a block comment line up one column after its start, which says
+            // nothing about the indentation.
+            let mut is_comment_line = false;
+
             // Count the line's total leading tab/space characters.
             let mut leading_count = 1;
             let mut count_is_done = false;
@@ -122,13 +126,20 @@ pub fn auto_detect_indent_style(document_text: &Rope) -> Option<IndentStyle> {
                     // Ignore blank lines.
                     c if char_is_line_ending(c) => continue 'outer,
 
-                    _ => break,
+                    c => {
+                        is_comment_line = c == '*';
+                        break;
+                    }
                 }
 
                 // Bound the worst-case execution time for weird text files.
                 if leading_count > 256 {
                     continue 'outer;
                 }
+            }
+
+            if is_comment_line && !is_tabs && leading_count == prev_line_leading_count + 1 {
+                continue;
             }
 
             // If there was an increase in indentation over the previous
@@ -1601,6 +1612,16 @@ mod test {
                 tab_width
             ),
             None
+        );
+    }
+
+    #[test]
+    fn block_comments_do_not_set_the_indent_style() {
+        let comment = "        /**\n         * a\n         */\n        int x;\n";
+        let text = format!("struct a {{\n{}}};\n", comment.repeat(5));
+        assert_eq!(
+            auto_detect_indent_style(&Rope::from(text)),
+            Some(IndentStyle::Spaces(8))
         );
     }
 }
