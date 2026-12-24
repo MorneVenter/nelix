@@ -43,7 +43,6 @@ let
     fs.unions [
       ./.envrc
       ./rustfmt.toml
-      ./screenshot.png
       ./book
       ./docs
       ./runtime
