@@ -689,6 +689,9 @@ fn reload(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyh
         return Ok(());
     }
 
+    // An unfinished write would be lost, since it can read the text from the document later.
+    cx.block_try_flush_writes()?;
+
     let scrolloff = cx.editor.config().scrolloff;
     let trust_full = doc_trust_full(cx.editor);
     let (view, doc) = current!(cx.editor);
@@ -709,6 +712,9 @@ fn reload_all(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> 
     if event != PromptEvent::Validate {
         return Ok(());
     }
+
+    // See `reload`.
+    cx.block_try_flush_writes()?;
 
     let scrolloff = cx.editor.config().scrolloff;
     let view_id = view!(cx.editor).id;
