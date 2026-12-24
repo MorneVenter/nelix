@@ -48,7 +48,7 @@ async fn windows_without_room_for_text() -> anyhow::Result<()> {
             &mut app,
             vec![
                 (Some(split.repeat(count).as_str()), None),
-                (Some("llllj"), None),
+                (Some("lllljzjzk"), None),
                 (Some("<C-w>o"), None),
             ],
             false,

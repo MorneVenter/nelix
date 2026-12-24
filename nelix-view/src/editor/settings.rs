@@ -442,7 +442,7 @@ pub const SETTINGS: &[Setting] = &[
     Setting::new(
         "atomic-save",
         Kind::Bool,
-        "Whether to use atomic operations to write documents to disk. This prevents data loss if the editor is interrupted while writing the file, but may confuse some file watching/hot reloading programs",
+        "Whether to use atomic operations to write documents to disk. This prevents data loss if the editor is interrupted while writing the file, but may confuse some file watching/hot reloading programs. Files of other users and files in temporary directories are always written in place",
     ),
     Setting::new(
         "trim-final-newlines",

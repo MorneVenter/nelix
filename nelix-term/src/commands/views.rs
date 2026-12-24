@@ -87,7 +87,7 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
             head = char_idx_at_visual_offset(
                 doc_text,
                 view_offset.anchor,
-                (view_offset.vertical_offset + height - scrolloff - 1) as isize,
+                (view_offset.vertical_offset + height).saturating_sub(scrolloff + 1) as isize,
                 0,
                 &text_fmt,
                 &annotations,

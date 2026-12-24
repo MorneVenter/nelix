@@ -32,7 +32,7 @@
 | `workspace-lsp-roots` | Directories relative to the workspace root that are treated as LSP roots. Should only be set in `.nelix/config.toml` | A list of text values | `[]` |
 | `default-line-ending` | The line ending to use for new documents | `native`: the platform's native line ending (`crlf` on Windows, otherwise `lf`)<br>`lf`<br>`crlf`<br>`ff`: only in builds with the `unicode-lines` feature<br>`cr`: only in builds with the `unicode-lines` feature<br>`nel`: only in builds with the `unicode-lines` feature | `"native"` |
 | `insert-final-newline` | Whether to automatically insert a trailing line-ending on write if missing | `true`, `false` | `true` |
-| `atomic-save` | Whether to use atomic operations to write documents to disk. This prevents data loss if the editor is interrupted while writing the file, but may confuse some file watching/hot reloading programs | `true`, `false` | `true` |
+| `atomic-save` | Whether to use atomic operations to write documents to disk. This prevents data loss if the editor is interrupted while writing the file, but may confuse some file watching/hot reloading programs. Files of other users and files in temporary directories are always written in place | `true`, `false` | `true` |
 | `trim-final-newlines` | Whether to automatically remove line-endings after the final one on write | `true`, `false` | `false` |
 | `trim-trailing-whitespace` | Whether to automatically remove whitespace preceding line endings on write | `true`, `false` | `false` |
 | `popup-border` | Which floating windows to draw a border around | `none`, `all`, `popup`, `menu` | `"none"` |
