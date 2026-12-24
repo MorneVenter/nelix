@@ -72,9 +72,13 @@ jobs:
           cache-grammars: 'true'
 
       - name: Run unit and doc tests
-        run: cargo test --locked --workspace
+        id: unit-tests
+        run: cargo test --locked --workspace --no-fail-fast
 
+      # Run these even if a unit test failed, so one run reports all problems, but not if
+      # an earlier step kept the unit tests from running.
       - name: Run integration tests
+        if: ${{ !cancelled() && steps.unit-tests.outcome != 'skipped' }}
         run: cargo integration-test --locked
 
   runtime:

@@ -15,6 +15,13 @@ mod test {
         Ok(())
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn steps_without_keys_end() -> anyhow::Result<()> {
+        let mut app = AppBuilder::new().build()?;
+        // Events left over from starting the editor can end the first few.
+        test_key_sequences(&mut app, vec![(None, None); 5], false).await
+    }
+
     mod auto_pairs;
     mod command_line;
     mod commands;

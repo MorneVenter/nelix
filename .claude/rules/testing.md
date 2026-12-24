@@ -28,5 +28,6 @@ async fn delete_word_with_two_cursors() -> anyhow::Result<()> {
 - For config, files or several steps, use `AppBuilder` with `test_with_config`, or `test_key_sequences` with a closure that inspects `app.editor`. See `splits.rs`.
 - Add a new test file as a `mod` in `nelix-term/tests/integration.rs`, or it never runs.
 - `test_config()` turns off language servers and word completion. Tests must not need the network, a language server or the user's config.
-- Don't use `sleep` to wait for the editor. `test_key_sequences` runs the event loop until idle between steps.
+- Don't use `sleep` to wait for the editor. `test_key_sequences` runs the event loop until idle after each step. To wait for background work, add a step without keys.
+- Pass `should_exit` as `true` only if the keys quit the editor. Otherwise the helpers quit it, whatever is open or unsaved.
 - A failing test is yours until shown otherwise; compare with `master`.
