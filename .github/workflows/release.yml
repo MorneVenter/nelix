@@ -96,6 +96,10 @@ jobs:
 
       - name: Download grammars
         uses: actions/download-artifact@v8
+        with:
+          # Without a name this also downloads the binaries of any dist jobs that
+          # already finished, and each artifact goes to its own subdirectory.
+          name: grammars
 
       - name: Move grammars under runtime
         if: "!startsWith(matrix.os, 'windows')"
@@ -172,9 +176,8 @@ jobs:
 
       - name: Install cargo-deb
         if: matrix.build == 'x86_64-linux'
-        uses: taiki-e/install-action@16b05812d776ae1dfaabc8277e421fb6d2506419 # v2.82.7
-        with:
-          tool: cargo-deb
+        # The prebuilt binary needs a newer glibc than the runner has.
+        run: cargo install cargo-deb@3.7.0 --locked
 
       - name: Build Deb
         shell: bash

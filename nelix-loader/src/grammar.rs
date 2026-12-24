@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
@@ -446,6 +446,14 @@ impl VendoredGrammar {
     }
 }
 
+const MAX_FETCH_ATTEMPTS: u32 = 4;
+
+/// Whether a failed fetch is worth retrying: the server was reached but failed to answer.
+/// Other errors, like being offline or a missing repository, are reported right away.
+fn is_transient_fetch_error(error: &str) -> bool {
+    error.contains("RPC failed") || error.contains("The requested URL returned error: 5")
+}
+
 fn fetch_grammar(grammar: GrammarConfiguration) -> Result<FetchStatus> {
     let GrammarSource::Git {
         remote, revision, ..
@@ -466,7 +474,14 @@ fn fetch_grammar(grammar: GrammarConfiguration) -> Result<FetchStatus> {
     }
 
     // Fetch the grammar if the revision doesn't match.
-    repo.fetch(&remote, revision, object_format)?;
+    let mut attempt = 1;
+    while let Err(err) = repo.fetch(&remote, revision, object_format) {
+        if attempt == MAX_FETCH_ATTEMPTS || !is_transient_fetch_error(&err.to_string()) {
+            return Err(err);
+        }
+        std::thread::sleep(Duration::from_secs(2 << attempt));
+        attempt += 1;
+    }
 
     Ok(FetchStatus::GitUpdated {
         revision: revision.to_string(),
@@ -760,4 +775,26 @@ fn mtime(path: &Path) -> Result<SystemTime> {
 pub fn load_runtime_file(language: &str, filename: &str) -> Result<String, std::io::Error> {
     let path = crate::runtime_file(PathBuf::new().join("queries").join(language).join(filename));
     std::fs::read_to_string(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_transient_fetch_error;
+
+    #[test]
+    fn only_server_failures_are_retried() {
+        for error in [
+            "error: RPC failed; HTTP 504 curl 22 The requested URL returned error: 504",
+            "fatal: unable to access 'https://example.com/': The requested URL returned error: 503",
+        ] {
+            assert!(is_transient_fetch_error(error), "{error}");
+        }
+        for error in [
+            "fatal: unable to access 'https://example.com/': Could not resolve host: example.com",
+            "fatal: repository 'https://example.com/' not found",
+            "fatal: unable to access 'https://example.com/': The requested URL returned error: 403",
+        ] {
+            assert!(!is_transient_fetch_error(error), "{error}");
+        }
+    }
 }
