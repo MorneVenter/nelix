@@ -1,6 +1,7 @@
 use std::collections::btree_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
+use std::path::{Path, PathBuf};
 
 use crate::editor::Action;
 use crate::events::{
@@ -62,7 +63,7 @@ pub enum ApplyEditErrorKind {
 /// Whether a create/rename may replace its existing target. Without `overwrite` or
 /// `ignore_if_exists` it throws an error and aborts the edit.
 fn may_replace(
-    path: &std::path::Path,
+    path: &Path,
     overwrite: Option<bool>,
     ignore_if_exists: Option<bool>,
 ) -> Result<bool, ApplyEditErrorKind> {
@@ -104,6 +105,135 @@ impl Display for ApplyEditErrorKind {
 pub struct EditBasis {
     doc: DocumentId,
     versions: HashMap<DocumentId, i32>,
+}
+
+/// A part of a workspace edit.
+enum EditStep<'a> {
+    Text {
+        url: &'a nelix_lsp::Url,
+        version: Option<i32>,
+        edits: Vec<lsp::TextEdit>,
+    },
+    Files(&'a lsp::ResourceOp),
+}
+
+impl<'a> EditStep<'a> {
+    fn text(edit: &'a lsp::TextDocumentEdit) -> Self {
+        let edits = edit.edits.iter().map(|edit| match edit {
+            lsp::OneOf::Left(edit) => edit.clone(),
+            lsp::OneOf::Right(annotated) => annotated.text_edit.clone(),
+        });
+        Self::Text {
+            url: &edit.text_document.uri,
+            version: edit.text_document.version,
+            edits: edits.collect(),
+        }
+    }
+
+    fn all(edit: &'a lsp::WorkspaceEdit) -> Vec<Self> {
+        match &edit.document_changes {
+            Some(lsp::DocumentChanges::Edits(edits)) => edits.iter().map(Self::text).collect(),
+            Some(lsp::DocumentChanges::Operations(operations)) => operations
+                .iter()
+                .map(|operation| match operation {
+                    lsp::DocumentChangeOperation::Edit(edit) => Self::text(edit),
+                    lsp::DocumentChangeOperation::Op(op) => Self::Files(op),
+                })
+                .collect(),
+            None => {
+                let changes = edit.changes.iter().flatten();
+                let text = changes.map(|(url, edits)| Self::Text {
+                    url,
+                    version: None,
+                    edits: edits.clone(),
+                });
+                text.collect()
+            }
+        }
+    }
+}
+
+/// Which files will exist after the first steps of an edit.
+#[derive(Default)]
+struct PlannedFiles(HashMap<PathBuf, bool>);
+
+impl PlannedFiles {
+    /// Whether an earlier step moves, creates or deletes the file or a folder that it is in.
+    fn is_changed(&self, path: &Path) -> bool {
+        path.ancestors().any(|path| self.0.contains_key(path))
+    }
+
+    /// `None` if that depends on what is in a folder that an earlier step changes.
+    fn exists(&self, path: &Path) -> Option<bool> {
+        match self.0.get(path) {
+            Some(exists) => Some(*exists),
+            None if self.is_changed(path) => None,
+            None => Some(path.exists()),
+        }
+    }
+
+    /// Fails if the operation would, as far as that can be known without doing it.
+    fn plan(&mut self, op: &lsp::ResourceOp) -> Result<(), ApplyEditErrorKind> {
+        use std::io::{Error, ErrorKind};
+        let path = |url| {
+            let uri = Uri::try_from(url)?;
+            let path = uri.as_path().expect("URIs are valid paths");
+            Ok::<_, ApplyEditErrorKind>(nelix_stdx::path::canonicalize(path))
+        };
+        match op {
+            lsp::ResourceOp::Create(op) => {
+                let path = path(&op.uri)?;
+                let options = op.options.as_ref();
+                if self.exists(&path) == Some(true) {
+                    may_replace(
+                        &path,
+                        options.and_then(|options| options.overwrite),
+                        options.and_then(|options| options.ignore_if_exists),
+                    )?;
+                }
+                self.0.insert(path, true);
+            }
+            lsp::ResourceOp::Delete(op) => {
+                let path = path(&op.uri)?;
+                let is_set = |option: Option<bool>| option.unwrap_or(false);
+                let options = op.options.as_ref();
+                if self.exists(&path) == Some(false)
+                    && std::fs::symlink_metadata(&path).is_err()
+                    && !options.is_some_and(|options| is_set(options.ignore_if_not_exists))
+                {
+                    let message = format!("{} does not exist", path.display());
+                    return Err(Error::new(ErrorKind::NotFound, message).into());
+                }
+                let is_untouched = !self.0.keys().any(|changed| changed.starts_with(&path));
+                if is_untouched
+                    && !self.is_changed(&path)
+                    && !options.is_some_and(|options| is_set(options.recursive))
+                    && path.read_dir().is_ok_and(|mut dir| dir.next().is_some())
+                {
+                    let message = format!("{} is not empty", path.display());
+                    return Err(Error::new(ErrorKind::DirectoryNotEmpty, message).into());
+                }
+                self.0.insert(path, false);
+            }
+            lsp::ResourceOp::Rename(op) => {
+                let (from, to) = (path(&op.old_uri)?, path(&op.new_uri)?);
+                let options = op.options.as_ref();
+                if self.exists(&to) == Some(true)
+                    && !same_file::is_same_file(&from, &to).unwrap_or(false)
+                    && !may_replace(
+                        &to,
+                        options.and_then(|options| options.overwrite),
+                        options.and_then(|options| options.ignore_if_exists),
+                    )?
+                {
+                    return Ok(());
+                }
+                self.0.insert(from, false);
+                self.0.insert(to, true);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The documents that `edit` changes the text of.
@@ -166,6 +296,34 @@ impl Editor {
         self.apply_workspace_edit(offset_encoding, edit)
     }
 
+    /// Opens the document that a workspace edit changes the text of.
+    fn open_for_edit(&mut self, url: &nelix_lsp::Url) -> Result<DocumentId, ApplyEditErrorKind> {
+        let uri = Uri::try_from(url).inspect_err(|err| log::error!("{err}"))?;
+        let path = uri.as_path().expect("URIs are valid paths");
+        self.open(path, Action::Load).map_err(|err| {
+            let err = format!("failed to open document: {}: {err}", path.display());
+            log::error!("{err}");
+            self.set_error(err);
+            ApplyEditErrorKind::FileNotFound
+        })
+    }
+
+    /// Fails if an edit was made for another version than `current`.
+    fn check_edit_version(
+        &mut self,
+        url: &nelix_lsp::Url,
+        version: Option<i32>,
+        current: i32,
+    ) -> Result<(), ApplyEditErrorKind> {
+        if version.is_none_or(|version| version == current) {
+            return Ok(());
+        }
+        let err = format!("outdated workspace edit for {:?}", url.path());
+        log::error!("{err}, expected {current} but got {version:?}");
+        self.set_error(err);
+        Err(ApplyEditErrorKind::DocumentChanged)
+    }
+
     fn apply_text_edits(
         &mut self,
         url: &nelix_lsp::Url,
@@ -173,38 +331,9 @@ impl Editor {
         text_edits: Vec<lsp::TextEdit>,
         offset_encoding: OffsetEncoding,
     ) -> Result<(), ApplyEditErrorKind> {
-        let uri = match Uri::try_from(url) {
-            Ok(uri) => uri,
-            Err(err) => {
-                log::error!("{err}");
-                return Err(err.into());
-            }
-        };
-        let path = uri.as_path().expect("URIs are valid paths");
-
-        let doc_id = match self.open(path, Action::Load) {
-            Ok(doc_id) => doc_id,
-            Err(err) => {
-                let err = format!(
-                    "failed to open document: {}: {}",
-                    path.to_string_lossy(),
-                    err
-                );
-                log::error!("{}", err);
-                self.set_error(err);
-                return Err(ApplyEditErrorKind::FileNotFound);
-            }
-        };
-
-        let doc = doc_mut!(self, &doc_id);
-        if let Some(version) = version
-            && version != doc.version()
-        {
-            let err = format!("outdated workspace edit for {path:?}");
-            log::error!("{err}, expected {} but got {version}", doc.version());
-            self.set_error(err);
-            return Err(ApplyEditErrorKind::DocumentChanged);
-        }
+        let doc_id = self.open_for_edit(url)?;
+        let current = doc_mut!(self, &doc_id).version();
+        self.check_edit_version(url, version, current)?;
 
         // Need to determine a view for apply/append_changes_to_history
         let view_id = self.get_synced_view_id(doc_id);
@@ -217,96 +346,83 @@ impl Editor {
         Ok(())
     }
 
+    /// Looks for a step that would fail, and opens the documents that will be edited. Adds those
+    /// that weren't open yet to `opened`.
+    fn check_edit_steps(
+        &mut self,
+        steps: &[EditStep],
+        opened: &mut Vec<DocumentId>,
+    ) -> Result<(), ApplyEditError> {
+        let mut files = PlannedFiles::default();
+        // How much the version of each document will have gone up.
+        let mut edits_before: HashMap<DocumentId, i32> = HashMap::new();
+        for (i, step) in steps.iter().enumerate() {
+            let checked = match step {
+                EditStep::Files(op) => files.plan(op),
+                EditStep::Text {
+                    url,
+                    version,
+                    edits,
+                } => {
+                    let path = Uri::try_from(*url).ok();
+                    let path = path.as_ref().and_then(Uri::as_path);
+                    let path = path.map(nelix_stdx::path::canonicalize);
+                    if path.as_ref().is_some_and(|path| files.is_changed(path)) {
+                        // There may not be anything to open yet.
+                        continue;
+                    }
+                    let was_open = path.is_some_and(|path| self.document_by_path(path).is_some());
+                    self.open_for_edit(url).and_then(|id| {
+                        if !was_open {
+                            opened.push(id);
+                        }
+                        let before = edits_before.entry(id).or_default();
+                        let current = doc_mut!(self, &id).version() + *before;
+                        *before += i32::from(!edits.is_empty());
+                        self.check_edit_version(url, *version, current)
+                    })
+                }
+            };
+            checked.map_err(|kind| ApplyEditError {
+                kind,
+                failed_change_idx: i,
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Applies an edit from a language server. Nothing changes if a part of it can't be applied,
+    /// unless that only turns out while creating, moving or deleting files.
     pub fn apply_workspace_edit(
         &mut self,
         offset_encoding: OffsetEncoding,
         workspace_edit: &lsp::WorkspaceEdit,
     ) -> Result<(), ApplyEditError> {
-        if let Some(ref document_changes) = workspace_edit.document_changes {
-            match document_changes {
-                lsp::DocumentChanges::Edits(document_edits) => {
-                    for (i, document_edit) in document_edits.iter().enumerate() {
-                        let edits = document_edit
-                            .edits
-                            .iter()
-                            .map(|edit| match edit {
-                                lsp::OneOf::Left(text_edit) => text_edit,
-                                lsp::OneOf::Right(annotated_text_edit) => {
-                                    &annotated_text_edit.text_edit
-                                }
-                            })
-                            .cloned()
-                            .collect();
-                        self.apply_text_edits(
-                            &document_edit.text_document.uri,
-                            document_edit.text_document.version,
-                            edits,
-                            offset_encoding,
-                        )
-                        .map_err(|kind| ApplyEditError {
-                            kind,
-                            failed_change_idx: i,
-                        })?;
-                    }
-                }
-                lsp::DocumentChanges::Operations(operations) => {
-                    log::debug!("document changes - operations: {:?}", operations);
-                    for (i, operation) in operations.iter().enumerate() {
-                        match operation {
-                            lsp::DocumentChangeOperation::Op(op) => {
-                                self.apply_document_resource_op(op).map_err(|err| {
-                                    ApplyEditError {
-                                        kind: err,
-                                        failed_change_idx: i,
-                                    }
-                                })?;
-                            }
-
-                            lsp::DocumentChangeOperation::Edit(document_edit) => {
-                                let edits = document_edit
-                                    .edits
-                                    .iter()
-                                    .map(|edit| match edit {
-                                        lsp::OneOf::Left(text_edit) => text_edit,
-                                        lsp::OneOf::Right(annotated_text_edit) => {
-                                            &annotated_text_edit.text_edit
-                                        }
-                                    })
-                                    .cloned()
-                                    .collect();
-                                self.apply_text_edits(
-                                    &document_edit.text_document.uri,
-                                    document_edit.text_document.version,
-                                    edits,
-                                    offset_encoding,
-                                )
-                                .map_err(|kind| {
-                                    ApplyEditError {
-                                        kind,
-                                        failed_change_idx: i,
-                                    }
-                                })?;
-                            }
-                        }
-                    }
-                }
+        log::debug!("workspace edit: {workspace_edit:?}");
+        let steps = EditStep::all(workspace_edit);
+        let mut opened = Vec::new();
+        if let Err(err) = self.check_edit_steps(&steps, &mut opened) {
+            for id in opened {
+                // Nothing was changed in it.
+                let _ = self.close_document(id, true);
             }
-
-            return Ok(());
+            return Err(err);
         }
 
-        if let Some(ref changes) = workspace_edit.changes {
-            log::debug!("workspace changes: {:?}", changes);
-            for (i, (uri, text_edits)) in changes.iter().enumerate() {
-                let text_edits = text_edits.to_vec();
-                self.apply_text_edits(uri, None, text_edits, offset_encoding)
-                    .map_err(|kind| ApplyEditError {
-                        kind,
-                        failed_change_idx: i,
-                    })?;
-            }
+        for (i, step) in steps.into_iter().enumerate() {
+            let applied = match step {
+                EditStep::Files(op) => self.apply_document_resource_op(op),
+                EditStep::Text {
+                    url,
+                    version,
+                    edits,
+                } => self.apply_text_edits(url, version, edits, offset_encoding),
+            };
+            applied.map_err(|kind| ApplyEditError {
+                kind,
+                failed_change_idx: i,
+            })?;
         }
-
         Ok(())
     }
 
