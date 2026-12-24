@@ -232,7 +232,6 @@ impl ChangeSet {
                             head_b = changes_b.next();
                         }
                         Ordering::Greater => {
-                            // TODO: cover this with a test
                             // figure out the byte index of the truncated string end
                             let (pos, _) = s.char_indices().nth(j).unwrap();
                             s.replace_range(0..pos, "");
@@ -966,6 +965,26 @@ mod test {
         assert_eq!(composed.len, 8);
         assert!(composed.apply(&mut text));
         assert_eq!(text, "世orld! abc");
+    }
+
+    #[test]
+    fn composition_deletes_start_of_insertion() {
+        use Operation::*;
+
+        let doc = Rope::from("ab");
+        let insert = Transaction::insert(&doc, &Selection::point(1), "世界xyz".into());
+        let mut inserted = doc.clone();
+        assert!(insert.apply(&mut inserted));
+        let delete = Transaction::delete(&inserted, [(1, 3)].into_iter());
+
+        let composed = insert.changes.compose(delete.changes);
+        assert_eq!(
+            composed.changes,
+            &[Retain(1), Insert("xyz".into()), Retain(1)]
+        );
+        let mut text = doc;
+        assert!(composed.apply(&mut text));
+        assert_eq!(text, "axyzb");
     }
 
     #[test]
