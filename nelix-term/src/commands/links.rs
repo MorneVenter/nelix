@@ -53,6 +53,16 @@ pub(super) fn resolve_document_link_request(
     language_server.resolve_document_link(link.link.clone())
 }
 
+/// The directory that paths in the document are relative to.
+///
+/// This isn't based on `Document::relative_path`, which is for display: it can start with `~`.
+fn document_dir(doc: &Document) -> PathBuf {
+    doc.path()
+        .and_then(|path| path.parent())
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
+}
+
 /// Goto files/URLs in selection.
 ///
 /// Prefers LSP document links when the cursor/selection overlaps a link range,
@@ -61,10 +71,7 @@ pub(super) fn goto_file_impl(cx: &mut Context, action: Action) {
     let (view, doc) = current_ref!(cx.editor);
     let text = doc.text().clone();
     let selections = doc.selection(view.id).ranges().to_vec();
-    let rel_path = doc
-        .relative_path()
-        .map(|path| path.parent().unwrap().to_path_buf())
-        .unwrap_or_default();
+    let base_dir = document_dir(doc);
     let text = text.slice(..);
 
     let mut lsp_targets = Vec::new();
@@ -104,7 +111,7 @@ pub(super) fn goto_file_impl(cx: &mut Context, action: Action) {
     }
 
     if !resolve_requests.is_empty() {
-        let rel_path = rel_path.clone();
+        let base_dir = base_dir.clone();
         cx.jobs.callback(async move {
             let mut targets = Vec::new();
             let mut seen = HashSet::new();
@@ -127,7 +134,7 @@ pub(super) fn goto_file_impl(cx: &mut Context, action: Action) {
             Ok(Callback::EditorCompositor(Box::new(
                 move |editor, compositor| {
                     for target in targets {
-                        open_url_in_callback(editor, compositor, target, action, &rel_path);
+                        open_url_in_callback(editor, compositor, target, action, &base_dir);
                     }
                 },
             )))
@@ -178,11 +185,11 @@ pub(super) fn goto_file_impl(cx: &mut Context, action: Action) {
         // A `$` or `~` can be part of a file name (`posts.$slug.tsx`), so an existing literal path
         // wins over its expansion.
         let resolve = |sel: &str| {
-            let literal = rel_path.join(sel);
+            let literal = base_dir.join(sel);
             if literal.exists() {
                 literal
             } else {
-                rel_path.join(path::expand(sel))
+                base_dir.join(path::expand(sel))
             }
         };
         let mut path = resolve(&sel);
@@ -208,16 +215,13 @@ pub(super) fn goto_file_impl(cx: &mut Context, action: Action) {
 /// Otherwise, the file is open using external program.
 pub(super) fn open_url(cx: &mut Context, url: Url, action: Action) {
     let doc = doc!(cx.editor);
-    let rel_path = doc
-        .relative_path()
-        .map(|path| path.parent().unwrap().to_path_buf())
-        .unwrap_or_default();
+    let base_dir = document_dir(doc);
 
     if should_open_url_externally(&url) {
         return cx.jobs.callback(crate::open_external_url_callback(url));
     }
 
-    let path = &rel_path.join(url.path());
+    let path = &base_dir.join(url.path());
     if path.is_dir() {
         let picker = ui::file_picker(cx.editor, path.into());
         cx.push_layer(Box::new(overlaid(picker)));
@@ -236,7 +240,7 @@ pub(super) fn open_url_in_callback(
     compositor: &mut Compositor,
     url: Url,
     action: Action,
-    rel_path: &Path,
+    base_dir: &Path,
 ) {
     if should_open_url_externally(&url) {
         tokio::spawn(async move {
@@ -248,7 +252,7 @@ pub(super) fn open_url_in_callback(
         return;
     }
 
-    let path = &rel_path.join(url.path());
+    let path = &base_dir.join(url.path());
     if path.is_dir() {
         let picker = ui::file_picker(editor, path.into());
         compositor.push(Box::new(overlaid(picker)));
