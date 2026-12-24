@@ -1126,15 +1126,9 @@ impl EditorView {
                 let text = doc.text().slice(..);
                 let cursor = doc.selection(view.id).primary().cursor(text);
 
-                let shift_position =
-                    |pos: usize| -> usize { (pos + cursor).saturating_sub(trigger_offset) };
-
                 let tx = Transaction::change(
                     doc.text(),
-                    changes
-                        .iter()
-                        .cloned()
-                        .map(|(start, end, t)| (shift_position(start), shift_position(end), t)),
+                    shift_changes(changes, trigger_offset, cursor, text.len_chars()).into_iter(),
                 );
                 doc.apply(&tx, view.id);
             }
@@ -1276,6 +1270,22 @@ impl EditorView {
 
         EventResult::Ignored(None)
     }
+}
+
+/// Moves the changes of a completion accepted at `trigger_offset` to `cursor` to repeat it there.
+///
+/// The repeated completion can replace more text than there is around the cursor.
+fn shift_changes(
+    changes: Vec<Change>,
+    trigger_offset: usize,
+    cursor: usize,
+    len: usize,
+) -> Vec<Change> {
+    let shift = |pos: usize| (pos + cursor).saturating_sub(trigger_offset).min(len);
+    changes
+        .into_iter()
+        .map(|(start, end, text)| (shift(start), shift(end), text))
+        .collect()
 }
 
 /// Whether the focused doc's workspace is in restricted mode and running `trust` would
@@ -1867,5 +1877,85 @@ fn canonicalize_key(key: &mut KeyEvent) {
     } = key
     {
         key.modifiers.remove(KeyModifiers::SHIFT)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use arc_swap::ArcSwap;
+    use nelix_core::syntax;
+
+    use super::*;
+
+    #[test]
+    fn repeated_completion_stays_in_the_document() {
+        let changes = vec![(4, 9, Some("word".into()))];
+        assert_eq!(
+            shift_changes(changes.clone(), 6, 7, 20),
+            [(5, 10, Some("word".into()))]
+        );
+        // Fewer characters follow the cursor than followed the original completion.
+        assert_eq!(
+            shift_changes(changes.clone(), 6, 7, 8),
+            [(5, 8, Some("word".into()))]
+        );
+        // Fewer characters precede it.
+        assert_eq!(
+            shift_changes(changes, 6, 1, 20),
+            [(0, 4, Some("word".into()))]
+        );
+    }
+
+    /// The fallback for a theme without a `diagnostic` style looks like the cursor.
+    #[test]
+    fn diagnostic_without_severity_looks_like_a_warning() {
+        let mut doc = Document::from(
+            "text".into(),
+            None,
+            Arc::new(ArcSwap::new(
+                Arc::new(nelix_view::editor::Config::default()),
+            )),
+            Arc::new(ArcSwap::from_pointee(syntax::Loader::default())),
+        );
+        let diagnostic = nelix_core::Diagnostic {
+            range: nelix_core::diagnostic::Range { start: 0, end: 4 },
+            ends_at_word: true,
+            starts_at_word: true,
+            zero_width: false,
+            line: 0,
+            message: "message".to_string(),
+            severity: None,
+            code: None,
+            provider: nelix_core::diagnostic::DiagnosticProvider::Lsp {
+                server_id: Default::default(),
+                identifier: None,
+            },
+            tags: Vec::new(),
+            source: None,
+            data: None,
+        };
+        doc.replace_diagnostics([diagnostic], &[], None);
+        let theme: toml::Value = toml::from_str(
+            r#"
+            "ui.cursor" = "blue"
+            "diagnostic.warning" = "yellow"
+            "#,
+        )
+        .unwrap();
+        let theme = Theme::from(theme);
+        let mut highlights = Vec::new();
+        EditorView::doc_diagnostics_highlights_into(&doc, &theme, &mut highlights);
+        let styles: Vec<_> = highlights
+            .iter()
+            .filter_map(|highlights| match highlights {
+                OverlayHighlights::Homogeneous { highlight, ranges } if !ranges.is_empty() => {
+                    Some(theme.highlight(*highlight))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(styles, [theme.get("diagnostic.warning")]);
     }
 }
