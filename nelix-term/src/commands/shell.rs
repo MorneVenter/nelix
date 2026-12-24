@@ -248,7 +248,7 @@ async fn run(
         // Programs like `fzf` use the terminal directly.
         if let Some(group) = group.filter(ProcessGroup::is_stopped) {
             // Take it back before lending it again, to remember the right owner.
-            drop(lent_terminal.take());
+            _ = lent_terminal.take();
             lent_terminal = terminal
                 .lend(group)
                 .inspect_err(|err| log::warn!("Cannot give the terminal to `{cmd}`: {err}"))
