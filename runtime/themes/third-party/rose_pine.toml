@@ -1,7 +1,5 @@
 # Author: Rosé Pine <hi@rosepinetheme.com>
-# Upstream: https://github.com/rose-pine/helix
-# Contributing:
-#   Please submit changes to https://github.com/rose-pine/helix.
+# Based on: https://github.com/rose-pine/helix
 
 "ui.background" = { bg = "base" }
 "ui.background.separator" = { bg = "base" }

@@ -69,6 +69,6 @@ edition = "2021"
 authors = ["Morne Venter"]
 categories = ["editor"]
 repository = "https://github.com/MorneVenter/nelix"
-homepage = "https://github.com/MorneVenter/nelix"
+homepage = "https://morneventer.github.io/nelix/"
 license = "MPL-2.0"
 rust-version = "1.90"

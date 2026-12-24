@@ -35,9 +35,16 @@ jobs:
           OUTDIR=$(basename ${{ github.ref }})
           echo "OUTDIR=$OUTDIR" >> $GITHUB_ENV
 
+      # The site root serves the latest release. Until there is one, serve master.
+      - name: Check for a release
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]] || [ -z "$(git ls-remote --tags origin)" ]; then
+            echo "DEPLOY_ROOT=true" >> $GITHUB_ENV
+          fi
+
       - name: Deploy stable
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        if: startswith(github.ref, 'refs/tags/')
+        if: env.DEPLOY_ROOT == 'true'
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./book/book

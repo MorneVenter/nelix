@@ -120,7 +120,7 @@ let
       installShellCompletion ${./contrib/completion}/nlx.{bash,fish,zsh}
       mkdir -p $out/share/{applications,icons/hicolor/{256x256,scalable}/apps}
       cp ${./contrib/Nelix.desktop} $out/share/applications/Nelix.desktop
-      cp ${./logo.svg} $out/share/icons/hicolor/scalable/apps/nelix.svg
+      cp ${./icon.svg} $out/share/icons/hicolor/scalable/apps/nelix.svg
       cp ${./contrib/nelix.png} $out/share/icons/hicolor/256x256/apps/nelix.png
     '';
 

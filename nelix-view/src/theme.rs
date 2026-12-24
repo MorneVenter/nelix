@@ -85,6 +85,9 @@ impl Config {
     }
 }
 
+/// Subdirectory of a "themes" directory for themes that come from other projects.
+const THIRD_PARTY_DIR: &str = "third-party";
+
 #[derive(Clone, Debug)]
 pub struct Loader {
     /// Theme directories to search from highest to lowest priority
@@ -94,10 +97,15 @@ impl Loader {
     /// Creates a new loader that can load themes from multiple directories.
     ///
     /// The provided directories should be ordered from highest to lowest priority.
-    /// The directories will have their "themes" subdirectory searched.
+    /// The directories will have their "themes" subdirectory searched, followed by
+    /// "themes/third-party" which holds the bundled themes from other projects.
     pub fn new(dirs: &[PathBuf]) -> Self {
         Self {
-            theme_dirs: dirs.iter().map(|p| p.join("themes")).collect(),
+            theme_dirs: dirs
+                .iter()
+                .map(|p| p.join("themes"))
+                .flat_map(|p| [p.clone(), p.join(THIRD_PARTY_DIR)])
+                .collect(),
         }
     }
 
@@ -169,19 +177,18 @@ impl Loader {
         Ok(theme_toml)
     }
 
+    /// Returns the names of the themes in a "themes" directory, including its third-party themes.
     pub fn read_names(path: &Path) -> Vec<String> {
-        std::fs::read_dir(path)
-            .map(|entries| {
-                entries
-                    .filter_map(|entry| {
-                        let entry = entry.ok()?;
-                        let path = entry.path();
-                        (path.extension()? == "toml")
-                            .then(|| path.file_stem().unwrap().to_string_lossy().into_owned())
-                    })
-                    .collect()
+        [path.to_path_buf(), path.join(THIRD_PARTY_DIR)]
+            .iter()
+            .filter_map(|dir| std::fs::read_dir(dir).ok())
+            .flatten()
+            .filter_map(|entry| {
+                let path = entry.ok()?.path();
+                (path.extension()? == "toml")
+                    .then(|| path.file_stem().unwrap().to_string_lossy().into_owned())
             })
-            .unwrap_or_default()
+            .collect()
     }
 
     // merge one theme into the parent theme
@@ -670,6 +677,32 @@ impl TryFrom<Value> for ThemePalette {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn third_party_themes_are_found_after_own_themes() {
+        let dir = tempfile::tempdir().unwrap();
+        let themes = dir.path().join("themes");
+        let third_party = themes.join(THIRD_PARTY_DIR);
+        std::fs::create_dir_all(&third_party).unwrap();
+        std::fs::write(third_party.join("both.toml"), "'ui.text' = '#111111'").unwrap();
+        std::fs::write(third_party.join("vendored.toml"), "'ui.text' = '#222222'").unwrap();
+        std::fs::write(
+            themes.join("both.toml"),
+            "inherits = 'both'\n'ui.text' = '#333333'",
+        )
+        .unwrap();
+
+        let mut names = Loader::read_names(&themes);
+        names.sort();
+        names.dedup();
+        assert_eq!(names, ["both", "vendored"]);
+
+        let loader = Loader::new(&[dir.path().to_path_buf()]);
+        assert!(loader.load("vendored").is_ok());
+        // The own theme wins, and may inherit from the third-party theme it shadows.
+        let theme = loader.load("both").unwrap();
+        assert_eq!(theme.get("ui.text").fg, Some(Color::Rgb(0x33, 0x33, 0x33)));
+    }
 
     #[test]
     fn test_parse_style_string() {

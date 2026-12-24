@@ -1,16 +1,7 @@
-# User submitted themes
+# Themes
 
-If you submit a theme, please include a comment at the top with your name and email address:
+Nelix's own themes go in this directory. Themes that come from other projects
+are kept in [`third-party/`](./third-party/README.md).
 
-```toml
-# Author : Name <email@my.domain>
-```
-
-If you are submitting a theme that is already published somewhere, then please
-add the corresponding license file for it under `licenses/` with the following
-name `theme_name.license` and add a comment at the top of the theme file:
-
-```toml
-# License: <License specification>
-```
-
+The built-in default themes are `theme.toml` and `base16_theme.toml` in the
+repository root.

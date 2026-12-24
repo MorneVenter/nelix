@@ -1,8 +1,6 @@
 <div align="center">
 
-<img alt="Nelix logo" height="128" src="logo.svg">
-
-# Nelix
+<h1><img alt="Nelix" width="640" src="logo.svg"></h1>
 
 **A post-post-modern modal text editor.**
 
@@ -38,8 +36,8 @@ interactive introduction.
 
 # Documentation
 
-The documentation lives in [`book/src`](./book/src/SUMMARY.md). Good places to
-start are the [usage guide](./book/src/usage.md), the
+Read the documentation at <https://morneventer.github.io/nelix/>. Its source is in
+[`book/src`](./book/src/SUMMARY.md). Good places to start are the [usage guide](./book/src/usage.md), the
 [keymap](./book/src/keymap.md) and [configuration](./book/src/configuration.md).
 
 To work on Nelix itself, see [CONTRIBUTING.md](./docs/CONTRIBUTING.md) and the

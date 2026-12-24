@@ -50,8 +50,8 @@ Color values must be either a [CSS hex RGB string](https://developer.mozilla.org
 
 For inspiration, you can find the default `theme.toml`
 [here](https://github.com/MorneVenter/nelix/blob/master/theme.toml) and
-user-submitted themes
-[here](https://github.com/MorneVenter/nelix/blob/master/runtime/themes).
+the bundled third-party themes
+[here](https://github.com/MorneVenter/nelix/tree/master/runtime/themes/third-party).
 
 
 ## The details of theme creation
