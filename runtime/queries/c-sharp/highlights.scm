@@ -184,9 +184,7 @@
   "from"
   "where"
   "select"
-  "record"
   "init"
-  "with"
   "let"
   ;; LINQ query clauses
   "group"
@@ -219,6 +217,10 @@
 ;; Contextual keywords. An identifier with the same name holds the same token, so
 ;; each is matched only inside its own construct.
 
+; These words are also valid names.
+(record_declaration "record" @keyword)
+(with_expression "with" @keyword)
+(with_element "with" @keyword)
 (union_declaration "union" @keyword)
 (extension_declaration "extension" @keyword)
 (unsafe_expression "unsafe" @keyword)

@@ -80,13 +80,9 @@
 (throws) @keyword
 "async" @keyword
 "await" @keyword
-"consume" @keyword
-"copy" @keyword
-"discard" @keyword
-"unsafe" @keyword
-"nonsending" @keyword
-"sending" @keyword
-"isolated" @keyword
+(consume_expression ["consume" "copy"] @keyword)
+(discard_statement "discard" @keyword)
+(unsafe_expression "unsafe" @keyword)
 (array_type "of" @keyword)
 (where_keyword) @keyword
 (parameter external_name: (simple_identifier) @variable.parameter)

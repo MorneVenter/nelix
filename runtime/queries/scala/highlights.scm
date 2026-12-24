@@ -182,7 +182,6 @@
 [
   "class"
   "enum"
-  "extension"
   "given"
   "object"
   "package"
@@ -191,6 +190,9 @@
   "val"
   "var"
 ] @keyword.storage.type
+
+; `extension` is also a valid name.
+(extension_definition "extension" @keyword.storage.type)
 
 [
   "as"
