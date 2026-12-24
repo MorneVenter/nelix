@@ -20,6 +20,7 @@
 
 [
 "in"
+(reserved_keyword)
 ] @keyword
 
 ; Identifiers
@@ -48,6 +49,7 @@
   (single_quoted_string_literal)
   (triple_double_quote_string_literal)
   (triple_single_quoted_string_literal)
+  (bytes_literal)
 ] @string
 
 [

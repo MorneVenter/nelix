@@ -73,6 +73,9 @@
   (#match? @keyword.control.exception "^(try!|unwrap!|unwrap-err!|unwrap-panic|unwrap-err-panic|asserts!)$"))
 [
   "let"
+  "restrict-assets?"
+  "as-contract?"
+  (allowance_identifier)
 ] @function.builtin
 
 [

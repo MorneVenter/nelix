@@ -870,7 +870,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "cel"
-source = { git = "https://github.com/bufbuild/tree-sitter-cel", rev = "9f2b65da14c216df53933748e489db0f11121464" }
+source = { git = "https://github.com/bufbuild/tree-sitter-cel", rev = "fd2e8efaa07e71e46dcc1d5c4c85556a742d8c36" }
 
 [[language]]
 name = "spicedb"
@@ -1397,7 +1397,7 @@ roots = ["composer.json", "index.php"]
 
 [[grammar]]
 name = "blade"
-source = { git = "https://github.com/EmranMR/tree-sitter-blade", rev = "5dbdcb0ccbe91e64b038b41545d3acc26c74907a" }
+source = { git = "https://github.com/EmranMR/tree-sitter-blade", rev = "b5291d1ba207a8ebb8383b2ecb8a8a6535210a50" }
 
 [[language]]
 name = "twig"
@@ -1554,7 +1554,7 @@ language-servers = [ "beancount-language-server" ]
 
 [[grammar]]
 name = "beancount"
-source = { git = "https://github.com/polarmutex/tree-sitter-beancount", rev = "429cff869513cf9e34a2cf604fbfaaedc467e809" }
+source = { git = "https://github.com/polarmutex/tree-sitter-beancount", rev = "97e38a1f9a20ec3d34ea9381bb45f2ba988c0de0" }
 
 [[language]]
 name = "ocaml"
@@ -1888,7 +1888,7 @@ injection-regex = "cmake"
 
 [[grammar]]
 name = "cmake"
-source = { git = "https://github.com/uyha/tree-sitter-cmake", rev = "c7b2a71e7f8ecb167fad4c97227c838439280175" }
+source = { git = "https://github.com/uyha/tree-sitter-cmake", rev = "a3ec2b2144daf7132e7ee824d8cab9610523d10f" }
 
 [[language]]
 name = "make"
@@ -3194,7 +3194,7 @@ language-servers = [ "bass" ]
 
 [[grammar]]
 name = "bass"
-source = { git = "https://github.com/vito/tree-sitter-bass", rev = "501133e260d768ed4e1fd7374912ed5c86d6fd90" }
+source = { git = "https://github.com/vito/tree-sitter-bass", rev = "28dc7059722be090d04cd751aed915b2fee2f89a" }
 
 [[language]]
 name = "wat"
@@ -4185,7 +4185,7 @@ comment-token = "#"
 
 [[grammar]]
 name = "bitbake"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-bitbake", rev = "10bacac929ff36a1e8f4056503fe4f8717b21b94" }
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-bitbake", rev = "9e1af186266318c15899a35cb4f44feb3e1215dc" }
 
 [[language]]
 name = "log"
@@ -5036,7 +5036,7 @@ language-servers = [ "clarinet" ]
 
 [[grammar]]
 name = "clarity"
-source = { git = "https://github.com/xlittlerag/tree-sitter-clarity", rev = "1436da3946359fcd7ac2d81917aaa78ef1e01755" }
+source = { git = "https://github.com/xlittlerag/tree-sitter-clarity", rev = "f3b7520fa336e877fc7bb180902e325d465da052" }
 
 [[language]]
 name = "alloy"
@@ -5176,7 +5176,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "cython"
-source = { git = "https://github.com/b0o/tree-sitter-cython", rev = "62f44f5e7e41dde03c5f0a05f035e293bcf2bcf8" }
+source = { git = "https://github.com/b0o/tree-sitter-cython", rev = "756a20c4d601b715f7b321eaad144f4cb14031bf" }
 
 [[language]]
 name = "shellcheckrc"

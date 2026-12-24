@@ -68,6 +68,7 @@
 
 [
   "inherit"
+  "INHERIT"
   "include"
   "require"
   "export"
@@ -80,3 +81,5 @@
 
 (string) @string
 (comment) @comment
+
+(inherit_configuration_directive (identifier) @string)
