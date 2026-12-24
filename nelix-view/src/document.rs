@@ -62,6 +62,9 @@ const BUF_SIZE: usize = 8192;
 const DEFAULT_INDENT: IndentStyle = IndentStyle::Tabs;
 const DEFAULT_TAB_WIDTH: usize = 4;
 
+/// How long saving waits for the formatter. A hanging formatter must not keep the editor open.
+const AUTO_FORMAT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub const DEFAULT_LANGUAGE_NAME: &str = "text";
 
 pub const SCRATCH_BUFFER_NAME: &str = "[scratch]";
@@ -873,13 +876,21 @@ impl Document {
     }
 
     /// The same as [`format`], but only returns formatting changes if auto-formatting
-    /// is configured.
+    /// is configured. It gives up after [`AUTO_FORMAT_TIMEOUT`], because saving waits for it.
     pub fn auto_format(
         &self,
         editor: &Editor,
     ) -> Option<BoxFuture<'static, Result<Transaction, FormatterError>>> {
         if self.language_config()?.auto_format {
-            self.format_with(editor, false)
+            let format = self.format_with(editor, false)?;
+            Some(
+                async move {
+                    tokio::time::timeout(AUTO_FORMAT_TIMEOUT, format)
+                        .await
+                        .unwrap_or(Err(FormatterError::TimedOut))
+                }
+                .boxed(),
+            )
         } else {
             None
         }
@@ -947,7 +958,8 @@ impl Document {
                 .args(args.iter().map(AsRef::as_ref))
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
-                .stderr(Stdio::piped());
+                .stderr(Stdio::piped())
+                .kill_on_drop(true);
 
             let formatting_future = async move {
                 let mut process = process
@@ -2607,6 +2619,7 @@ pub enum FormatterError {
     WaitForOutputFailed,
     InvalidUtf8Output,
     NonZeroExitStatus(Option<String>),
+    TimedOut,
 }
 
 impl std::error::Error for FormatterError {}
@@ -2624,6 +2637,7 @@ impl Display for FormatterError {
             Self::NonZeroExitStatus(None) => {
                 write!(f, "Formatter exited with non zero exit status")
             }
+            Self::TimedOut => write!(f, "Formatter took too long"),
         }
     }
 }
