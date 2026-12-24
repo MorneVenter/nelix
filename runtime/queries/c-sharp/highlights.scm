@@ -12,6 +12,8 @@
 (enum_declaration name: (identifier) @type)
 (struct_declaration (identifier) @type)
 (record_declaration (identifier) @type)
+(union_declaration name: (identifier) @type)
+(union_case_list (identifier) @type)
 (namespace_declaration name: (identifier) @namespace)
 
 (generic_name (identifier) @type)
@@ -56,6 +58,7 @@
 ;; Comments
 
 (comment) @comment
+(documentation_comment) @comment.line.documentation
 
 ;; Tokens
 
@@ -213,23 +216,30 @@
   "not"
 ] @keyword.operator
 
+;; Contextual keywords. An identifier with the same name holds the same token, so
+;; each is matched only inside its own construct.
+
+(union_declaration "union" @keyword)
+(extension_declaration "extension" @keyword)
+(unsafe_expression "unsafe" @keyword)
+(type_parameter_constraint "allows" @keyword)
+
 ;; Preprocessor directives
 
-[
-  "#define"
-  "#undef"
-  "#if"
-  "#elif"
-  "#else"
-  "#endif"
-  "#region"
-  "#endregion"
-  "#error"
-  "#warning"
-  "#line"
-  "#nullable"
-  "#pragma"
-] @keyword.directive
+"#" @keyword.directive
+; An `#elif` or `#else` line without its `#if`, as in the injected text of a branch.
+(preproc_invalid (preproc_arg) @keyword.directive)
+(preproc_if "if" @keyword.directive)
+(preproc_endif "endif" @keyword.directive)
+(preproc_region "region" @keyword.directive)
+(preproc_endregion "endregion" @keyword.directive)
+(preproc_define "define" @keyword.directive)
+(preproc_undef "undef" @keyword.directive)
+(preproc_error "error" @keyword.directive)
+(preproc_warning "warning" @keyword.directive)
+(preproc_line "line" @keyword.directive)
+(preproc_nullable "nullable" @keyword.directive)
+(preproc_pragma "pragma" @keyword.directive)
 
 ;; Attribute
 
@@ -241,6 +251,8 @@
 
 (parameter
   name: (identifier) @variable.parameter)
+(receiver_parameter
+  name: (identifier) @variable.parameter)
 
 ;; Type constraints
 
@@ -249,9 +261,11 @@
 ;; Member access. Before the method-call rules below so `obj.Method()` reclaims
 ;; @function, while a plain `obj.field` stays a member.
 (member_access_expression name: (identifier) @variable.other.member)
+(member_binding_expression name: (identifier) @variable.other.member)
 
 ;; Method calls
 
 (invocation_expression (member_access_expression name: (identifier) @function))
+(invocation_expression (member_binding_expression name: (identifier) @function))
 ; Bare calls (`Method()` without a receiver)
 (invocation_expression function: (identifier) @function)

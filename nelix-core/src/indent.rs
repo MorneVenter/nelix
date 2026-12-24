@@ -996,27 +996,49 @@ fn opaque_hit(start: u32, end: u32, byte_pos: u32, text: RopeSlice) -> bool {
         && text.byte_to_line(start as usize) < text.byte_to_line(byte_pos as usize)
 }
 
-/// Returns the indent query and syntax tree for `byte_pos`, and whether they
-/// belong to an injected language. A same-language injection, like a Rust macro's
-/// token trees, uses the document's, since the root walk already indents it.
+/// How the tree that indents a position relates to the document's own tree.
+enum IndentLayer {
+    /// The document's tree.
+    Root,
+    /// An injected language.
+    Injected,
+    /// An injection of the document's language into a token that the document's
+    /// tree leaves unparsed, like a C# `#else` branch.
+    Unparsed,
+}
+
+/// Returns the indent query and syntax tree for `byte_pos`, and where they come
+/// from. Most same-language injections, like a Rust macro's token trees, use the
+/// document's, since the root walk already indents them.
 fn layer_at<'q, 't>(
     query: &'q IndentQuery,
     syntax: &'t Syntax,
     loader: &'q syntax::Loader,
+    text: RopeSlice,
     byte_pos: u32,
-) -> (&'q IndentQuery, Node<'t>, bool) {
+) -> (&'q IndentQuery, Node<'t>, IndentLayer) {
+    let root = syntax.tree().root_node();
     let layer = syntax.layer_for_byte_range(byte_pos, byte_pos);
-    let injected = (layer != syntax.root_layer()
-        && syntax.layer(layer).language != syntax.root_language())
-    .then(|| loader.indent_query(syntax.layer(layer).language))
-    .flatten();
-    match injected {
-        Some(query) => (
-            query,
-            syntax.tree_for_byte_range(byte_pos, byte_pos).root_node(),
-            true,
-        ),
-        None => (query, syntax.tree().root_node(), false),
+    if layer == syntax.root_layer() {
+        return (query, root, IndentLayer::Root);
+    }
+    let layer_root = || syntax.tree_for_byte_range(byte_pos, byte_pos).root_node();
+    if syntax.layer(layer).language != syntax.root_language() {
+        return match loader.indent_query(syntax.layer(layer).language) {
+            Some(query) => (query, layer_root(), IndentLayer::Injected),
+            None => (query, root, IndentLayer::Root),
+        };
+    }
+    let unparsed = root
+        .descendant_for_byte_range(byte_pos, byte_pos)
+        .is_some_and(|node| {
+            node.child_count() == 0
+                && opaque_hit(node.start_byte(), node.end_byte(), byte_pos, text)
+        });
+    if unparsed {
+        (query, layer_root(), IndentLayer::Unparsed)
+    } else {
+        (query, root, IndentLayer::Root)
     }
 }
 
@@ -1035,7 +1057,7 @@ pub fn is_opaque_interior(
     text: RopeSlice,
     byte_pos: u32,
 ) -> bool {
-    let (query, root, _) = layer_at(query, syntax, loader, byte_pos);
+    let (query, root, _) = layer_at(query, syntax, loader, text, byte_pos);
     query_indents(query, &root, text, byte_pos..byte_pos + 1, None)
         .opaque_ranges
         .iter()
@@ -1068,12 +1090,12 @@ pub fn treesitter_indent_for_pos<'a>(
     }
     // Inside an injection layer indent with that language's query and tree,
     // then shift the whole result by the injection's base indent.
-    let (query, root, injected) = layer_at(query, syntax, loader, byte_pos);
+    let (layer_query, root, layer) = layer_at(query, syntax, loader, text, byte_pos);
 
     // Compute the indent by *scope containment*: the level of a line is the
     // number of `@indent` scopes that contain it (see `containment_accounting`).
     let (mut result, opaque) = containment_accounting(
-        query,
+        layer_query,
         &root,
         text,
         tab_width,
@@ -1097,8 +1119,26 @@ pub fn treesitter_indent_for_pos<'a>(
     // The injected walk above is relative to the injection's own tree root (the
     // embedded code starts at level 0). Shift it by the indent of the injection's
     // first content line so it sits where the host language placed the block.
-    if injected {
-        result.indent += injection_base_level(syntax, text, byte_pos, tab_width, indent_width);
+    match layer {
+        IndentLayer::Root => (),
+        IndentLayer::Injected => {
+            result.indent += injection_base_level(syntax, text, byte_pos, tab_width, indent_width);
+        }
+        // The document's tree has the scopes around the token.
+        IndentLayer::Unparsed => {
+            let (outer, _) = containment_accounting(
+                query,
+                &syntax.tree().root_node(),
+                text,
+                tab_width,
+                indent_width,
+                line,
+                byte_pos,
+                new_line,
+            )?;
+            result.indent += outer.indent;
+            result.indent_always += outer.indent_always;
+        }
     }
     Some(result)
 }
@@ -1362,7 +1402,7 @@ pub fn is_outdent_token_at(
     text: RopeSlice,
     byte_pos: u32,
 ) -> bool {
-    let (query, root, _) = layer_at(query, syntax, loader, byte_pos);
+    let (query, root, _) = layer_at(query, syntax, loader, text, byte_pos);
     let Some(mut node) = root.descendant_for_byte_range(byte_pos, byte_pos) else {
         return false;
     };
