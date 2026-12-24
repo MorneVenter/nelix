@@ -32,7 +32,7 @@
 (class_phaser_statement phase: _ @keyword.directive)
 
 [
-  "or" "xor" "and"
+  "or" "xor" "and" "not"
   "eq" "ne" "cmp" "lt" "le" "ge" "gt"
   "isa"
 ] @keyword.operator
@@ -46,6 +46,7 @@
 
 (number) @constant.numeric
 (version) @constant
+(unterminated_quote) @string
 
 (string_literal) @string
 (interpolated_string_literal) @string
@@ -54,6 +55,8 @@
 [(heredoc_token) (command_heredoc_token)] @string.special
 (heredoc_content) @string
 (heredoc_end) @string.special
+(fileglob_expression) @string.special
+(format_content) @string
 [(escape_sequence) (escaped_delimiter)] @constant.character.escape
 
 [(quoted_regexp) (match_regexp)] @string.regexp
@@ -63,6 +66,7 @@
 [(scalar) (arraylen)] @variable
 (scalar_deref_expression ["->" "$" "*"] @variable)
 (array) @variable
+(arraylen_deref_expression ["->" "$#" "*"] @variable)
 (array_deref_expression ["->" "@" "*"] @variable)
 (hash) @variable
 (hash_deref_expression ["->" "%" "*"] @variable)

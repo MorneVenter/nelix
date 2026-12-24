@@ -1955,7 +1955,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "perl"
-source = { git = "https://github.com/tree-sitter-perl/tree-sitter-perl", rev = "72a08a496a23212f23802490ef6f4700d68cfd0e" }
+source = { git = "https://github.com/tree-sitter-perl/tree-sitter-perl", rev = "20ba11842e73d4187f606aa832372a3bc125fbab" }
 
 [[language]]
 name = "embedded-perl"
@@ -1977,7 +1977,7 @@ file-types = ["pod"]
 
 [[grammar]]
 name = "pod"
-source = { git = "https://github.com/tree-sitter-perl/tree-sitter-pod", rev = "cd1931314beafeebc957964c65802961e283411e" }
+source = { git = "https://github.com/tree-sitter-perl/tree-sitter-pod", rev = "cc3a19e85697a2b1781a2b7ab2667b5aa343b8b8" }
 
 [[language]]
 name = "racket"
@@ -2568,7 +2568,7 @@ language-servers = [ "sourcekit-lsp" ]
 
 [[grammar]]
 name = "swift"
-source = { git = "https://github.com/alex-pinkus/tree-sitter-swift", rev = "7b7909f2f6b9414be0958275f4c8e5d69c3bca43" }
+source = { git = "https://github.com/alex-pinkus/tree-sitter-swift", rev = "82bb3a533e0801fd2bbaa11dc49676e10bf41948" }
 
 [[language]]
 name = "erb"
@@ -2631,7 +2631,7 @@ injection-regex = "sql"
 [[grammar]]
 name = "sql"
 # from gh-pages branch, as the main branch does not provide the `src` directory
-source = { git = "https://github.com/DerekStride/tree-sitter-sql", rev = "851e9cb257ba7c66cc8c14214a31c44d2f1e954e" }
+source = { git = "https://github.com/DerekStride/tree-sitter-sql", rev = "df94628d6880d4850573bd8e632959b118c457de" }
 
 [[language]]
 name = "gdscript"
@@ -4705,7 +4705,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "quint"
-source = { git = "https://github.com/gruhn/tree-sitter-quint", rev = "eebbd01edfeff6404778c92efe5554e42e506a18" }
+source = { git = "https://github.com/gruhn/tree-sitter-quint", rev = "e413b1b57849a0097478548b25fcae2f3d0171d1" }
 
 [[language]]
 name = "spade"

@@ -80,6 +80,14 @@
 (throws) @keyword
 "async" @keyword
 "await" @keyword
+"consume" @keyword
+"copy" @keyword
+"discard" @keyword
+"unsafe" @keyword
+"nonsending" @keyword
+"sending" @keyword
+"isolated" @keyword
+(array_type "of" @keyword)
 (where_keyword) @keyword
 (parameter external_name: (simple_identifier) @variable.parameter)
 (parameter name: (simple_identifier) @variable.parameter)
@@ -211,7 +219,7 @@
 (integer_literal) @constant.numeric.integer
 (real_literal) @constant.numeric.float
 (boolean_literal) @constant.builtin.boolean
-"nil" @constant.builtin
+(nil_literal) @constant.builtin
 
 ; Magic compile-time literals: `#file`, `#fileID`, `#filePath`, `#line`,
 ; `#column`, `#function`, `#dsohandle`. Colour the whole node (incl. the `#`).
