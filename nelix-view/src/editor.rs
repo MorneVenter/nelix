@@ -935,6 +935,13 @@ impl Editor {
         };
     }
 
+    /// Reserves columns on the left of the splits for a sidebar, or none if `width` is 0.
+    pub fn set_sidebar_width(&mut self, width: u16) {
+        if self.tree.set_sidebar_width(width) {
+            self._refresh();
+        }
+    }
+
     pub fn focus(&mut self, view_id: ViewId) {
         if self.tree.focus == view_id {
             return;

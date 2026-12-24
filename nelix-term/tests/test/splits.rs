@@ -284,3 +284,49 @@ async fn test_reload_all_keeps_unsaved_changes() -> anyhow::Result<()> {
     )
     .await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn clicks_and_the_cursor_allow_for_a_sidebar() -> anyhow::Result<()> {
+    let mut config = helpers::test_config();
+    config.editor.bufferline = nelix_view::editor::BufferLine::Always;
+    let mut app = AppBuilder::new()
+        .with_config(config)
+        .with_input_text("#[o|]#ne\ntwo\nthree\n")
+        .build()?;
+    app.editor.set_sidebar_width(30);
+    for key in nelix_view::input::parse_macro("<C-w>v")? {
+        app.handle_terminal_events(Ok(helpers::key(key))).await;
+    }
+
+    let sidebar = app.editor.tree.sidebar_area().unwrap();
+    assert_eq!((sidebar.x, sidebar.y, sidebar.width), (0, 1, 30));
+    let views: Vec<_> = app.editor.tree.traverse().map(|(id, _)| id).collect();
+    assert_eq!(app.editor.tree.get(views[0]).area.x, 30);
+
+    // Click on the "r" of "three" in each split.
+    for &id in &views {
+        let (column, row) = {
+            let view = app.editor.tree.get(id);
+            let inner = view.inner_area(app.editor.document(view.doc).unwrap());
+            (inner.x + 2, inner.y + 2)
+        };
+        app.handle_terminal_events(Ok(helpers::click(column, row)))
+            .await;
+
+        assert_eq!(app.editor.tree.focus, id);
+        let doc = nelix_view::doc!(app.editor);
+        assert_eq!(doc.selection(id), &Selection::single(10, 11));
+        let cursor = app.editor.cursor().0.unwrap();
+        assert_eq!((cursor.col, cursor.row), (column.into(), row.into()));
+    }
+
+    // Clicks on the sidebar don't reach the splits.
+    app.handle_terminal_events(Ok(helpers::click(29, 1))).await;
+    assert_eq!(app.editor.tree.focus, views[1]);
+    assert_eq!(
+        nelix_view::doc!(app.editor).selection(views[1]),
+        &Selection::single(10, 11)
+    );
+
+    test_key_sequence(&mut app, None, None, false).await
+}

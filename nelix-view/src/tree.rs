@@ -1,6 +1,12 @@
 use crate::{View, ViewId, graphics::Rect};
 use slotmap::SlotMap;
 
+/// The splits keep at least this many columns when a sidebar is open.
+const MIN_SPLITS_WIDTH: u16 = 40;
+
+/// A sidebar that would be narrower than this is hidden.
+const MIN_SIDEBAR_WIDTH: u16 = 10;
+
 // the dimensions are recomputed on window resize/tree change.
 //
 #[derive(Debug)]
@@ -10,6 +16,8 @@ pub struct Tree {
     pub focus: ViewId,
     // fullscreen: bool,
     area: Rect,
+    /// The columns wanted for a sidebar on the left of the splits, or 0 for none.
+    sidebar_width: u16,
 
     nodes: SlotMap<ViewId, Node>,
 
@@ -98,6 +106,7 @@ impl Tree {
             focus: root,
             // fullscreen: false,
             area,
+            sidebar_width: 0,
             nodes,
             stack: Vec::new(),
         }
@@ -352,6 +361,31 @@ impl Tree {
         false
     }
 
+    /// Reserves columns on the left of the splits for a sidebar, or none if `width` is 0.
+    /// Returns whether the width changed.
+    pub fn set_sidebar_width(&mut self, width: u16) -> bool {
+        if self.sidebar_width != width {
+            self.sidebar_width = width;
+            self.recalculate();
+            return true;
+        }
+        false
+    }
+
+    /// Where to draw the sidebar, including any border between it and the splits. It gets
+    /// narrower and then disappears if the terminal is too narrow, and comes back once there
+    /// is room again.
+    pub fn sidebar_area(&self) -> Option<Rect> {
+        let room = self.area.width.saturating_sub(MIN_SPLITS_WIDTH);
+        let width = self.sidebar_width.min(room);
+        (width >= MIN_SIDEBAR_WIDTH).then(|| self.area.with_width(width))
+    }
+
+    fn splits_area(&self) -> Rect {
+        let sidebar_width = self.sidebar_area().map_or(0, |area| area.width);
+        self.area.clip_left(sidebar_width)
+    }
+
     pub fn recalculate(&mut self) {
         if self.is_empty() {
             // There are no more views, so the tree should focus itself again.
@@ -360,7 +394,7 @@ impl Tree {
             return;
         }
 
-        self.stack.push((self.root, self.area));
+        self.stack.push((self.root, self.splits_area()));
 
         // take the area
         // fetch the node
@@ -667,6 +701,7 @@ impl Tree {
         }
     }
 
+    /// The area of the splits and the sidebar together.
     pub fn area(&self) -> Rect {
         self.area
     }
@@ -966,7 +1001,6 @@ mod test {
                 .collect::<Vec<_>>()
         );
     }
-
     #[test]
     fn splits_stay_inside_an_area_with_fewer_columns() {
         for width in 0..10 {
@@ -980,5 +1014,54 @@ mod test {
                 assert!(view.area.right() <= width, "{:?} in {area:?}", view.area);
             }
         }
+    }
+
+    /// A tree with two vertical splits, below a buffer line.
+    fn two_splits(width: u16) -> Tree {
+        let mut tree = Tree::new(Rect::new(0, 1, width, 24));
+        for _ in 0..2 {
+            let view = View::new(DocumentId::default(), GutterConfig::default());
+            tree.split(view, Layout::Vertical);
+        }
+        tree
+    }
+
+    fn view_areas(tree: &Tree) -> Vec<Rect> {
+        tree.traverse().map(|(_, view)| view.area).collect()
+    }
+
+    #[test]
+    fn sidebar_takes_its_columns_from_the_splits() {
+        let mut tree = two_splits(120);
+        let without = view_areas(&tree);
+        assert_eq!(tree.sidebar_area(), None);
+
+        assert!(tree.set_sidebar_width(30));
+        assert!(!tree.set_sidebar_width(30), "nothing changed");
+        assert_eq!(tree.sidebar_area(), Some(Rect::new(0, 1, 30, 24)));
+        assert_eq!(
+            view_areas(&tree),
+            [Rect::new(30, 1, 45, 24), Rect::new(76, 1, 44, 24)]
+        );
+
+        tree.set_sidebar_width(0);
+        assert_eq!(tree.sidebar_area(), None);
+        assert_eq!(view_areas(&tree), without);
+    }
+
+    #[test]
+    fn sidebar_gives_way_in_a_narrow_terminal() {
+        let mut tree = two_splits(120);
+        tree.set_sidebar_width(30);
+
+        for (width, sidebar) in [(70, 30), (69, 29), (50, 10), (49, 0), (10, 0), (0, 0)] {
+            tree.resize(Rect::new(0, 1, width, 24));
+            let sidebar_area = tree.sidebar_area();
+            assert_eq!(sidebar_area.map_or(0, |area| area.width), sidebar);
+            assert_eq!(view_areas(&tree)[0].x, sidebar);
+        }
+
+        tree.resize(Rect::new(0, 1, 120, 24));
+        assert_eq!(tree.sidebar_area(), Some(Rect::new(0, 1, 30, 24)));
     }
 }

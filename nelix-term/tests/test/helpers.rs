@@ -18,9 +18,11 @@ use tempfile::NamedTempFile;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 #[cfg(windows)]
-use crossterm::event::{Event, KeyEvent};
+use crossterm::event::{
+    Event, KeyEvent, KeyModifiers as Modifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 #[cfg(not(windows))]
-use termina::event::{Event, KeyEvent};
+use termina::event::{Event, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseEventKind};
 
 /// Specify how to set up the input text with line feeds
 #[derive(Clone, Debug)]
@@ -104,6 +106,16 @@ where
 
 pub fn key(key: nelix_view::input::KeyEvent) -> Event {
     Event::Key(KeyEvent::from(key))
+}
+
+/// A click with the left button at a column and row of the terminal.
+pub fn click(column: u16, row: u16) -> Event {
+    Event::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+        modifiers: Modifiers::empty(),
+    })
 }
 
 #[inline]
