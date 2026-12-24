@@ -1606,11 +1606,16 @@ fn reload_all(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> 
 
     let scrolloff = cx.editor.config().scrolloff;
     let view_id = view!(cx.editor).id;
+    let mut modified = Vec::new();
 
     let docs_view_ids: Vec<(DocumentId, Vec<ViewId>)> = cx
         .editor
         .documents_mut()
-        .map(|doc| {
+        .filter_map(|doc| {
+            if doc.is_modified() && doc.path().is_some() {
+                modified.push(doc.display_name().into_owned());
+                return None;
+            }
             let mut view_ids: Vec<_> = doc.selections().keys().cloned().collect();
 
             if view_ids.is_empty() {
@@ -1618,7 +1623,7 @@ fn reload_all(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> 
                 view_ids.push(view_id);
             };
 
-            (doc.id(), view_ids)
+            Some((doc.id(), view_ids))
         })
         .collect();
 
@@ -1657,6 +1662,13 @@ fn reload_all(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> 
         }
     }
 
+    if !modified.is_empty() {
+        modified.sort();
+        bail!(
+            "not reloaded because of unsaved changes: {} (use :reload to discard them)",
+            modified.join(", ")
+        );
+    }
     Ok(())
 }
 
@@ -3618,7 +3630,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "reload-all",
         aliases: &["rla"],
-        doc: "Discard changes and reload all documents from the source files.",
+        doc: "Reload all documents without unsaved changes from the source files.",
         fun: reload_all,
         completer: CommandCompleter::none(),
         signature: Signature {

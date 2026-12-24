@@ -236,3 +236,52 @@ async fn test_reload_all_with_split_jumplist() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn test_reload_all_keeps_unsaved_changes() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let (clean, modified) = (
+        dir.path().join("clean.txt"),
+        dir.path().join("modified.txt"),
+    );
+    std::fs::write(&clean, "old\n")?;
+    std::fs::write(&modified, "old\n")?;
+    let mut app = helpers::AppBuilder::new()
+        .with_file(&clean, None)
+        .with_file(&modified, None)
+        .build()?;
+
+    let text = |app: &nelix_term::application::Application, path: &std::path::Path| {
+        let doc = app.editor.document_by_path(path).unwrap();
+        doc.text().to_string()
+    };
+    let edit = format!(":o {}<ret>iunsaved <esc>", modified.display());
+    test_key_sequences(
+        &mut app,
+        vec![
+            (
+                Some(edit.as_str()),
+                Some(&|_| {
+                    std::fs::write(&clean, "new\n").unwrap();
+                    std::fs::write(&modified, "new\n").unwrap();
+                }),
+            ),
+            (
+                Some(":reload-all<ret>"),
+                Some(&|app| {
+                    assert_eq!(text(app, &clean), "new\n");
+                    assert_eq!(text(app, &modified), "unsaved old\n");
+                    let (message, severity) = app.editor.get_status().unwrap();
+                    assert_eq!(*severity, nelix_core::diagnostic::Severity::Error);
+                    assert!(message.contains("modified.txt"), "{message}");
+                }),
+            ),
+            (
+                Some(":reload<ret>"),
+                Some(&|app| assert_eq!(text(app, &modified), "new\n")),
+            ),
+        ],
+        false,
+    )
+    .await
+}
