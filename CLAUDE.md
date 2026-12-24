@@ -61,6 +61,14 @@ Editor settings are the `Config` struct in `nelix-view/src/editor.rs`, documente
 
 Integration tests use a compact notation: `#[a|]#` is the primary selection, `#(a|)#` is another selection, and `|` is the cursor.
 
+## Rules and skills
+
+`.claude/rules` holds the coding rules: workflow, modular design, Rust, editor state and async work, testing, runtime files and documentation. Most load when you open a matching file. Read `architecture.md` and `rust.md` there before planning a change to Rust code.
+
+`.claude/skills` has step-by-step guides for common tasks: `add-command`, `add-editor-feature`, `add-setting`, `add-language`, `port-from-helix`, `refactor-module`, `run-nelix` and `prepare-pr`.
+
+When a change makes one of these wrong, correct it in the same pull request.
+
 ## Conventions
 
 - Bundled themes from other projects stay in `runtime/themes/third-party` with their author and license comments. Nelix's own go in `runtime/themes`.
