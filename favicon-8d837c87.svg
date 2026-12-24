@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Nelix">
+<clipPath id="tile"><rect width="256" height="256" rx="56"/></clipPath>
+<g clip-path="url(#tile)">
+<path fill="#282828" d="M0 0H256V256H0Z"/>
+<path fill="#ebdbb2" d="M32 144V32H67.84L112 102.56V32H144V144H108.16L64 73.44V144Z"/>
+<path fill="#fb4934" d="M0 160H160L320 0H366.1L173.5 192.6H0Z"/>
+<path fill="#fe8019" d="M0 192H173.25L365.25 0H411.36L186.76 224.6H0Z"/>
+<path fill="#fabd2f" d="M0 224H186.51L410.51 0H455.76L199.76 256H0Z"/>
+</g>
+</svg>
