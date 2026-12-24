@@ -1,6 +1,6 @@
 {
   // a line comment
-  "name": "helix",
+  "name": "nelix",
   "build": {
     "target": "release",
     /* an inline block comment */

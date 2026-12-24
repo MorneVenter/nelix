@@ -1,4 +1,4 @@
-; See: https://docs.helix-editor.com/guides/indent.html
+; See: https://github.com/MorneVenter/nelix/blob/master/book/src/guides/indent.md
 
 ; indent
 ; ------

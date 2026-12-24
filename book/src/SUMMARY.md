@@ -1,9 +1,9 @@
 # Summary
 
-[Helix](./title-page.md)
+[Nelix](./title-page.md)
 
 - [Installation](./install.md)
-  - [Package Managers](./package-managers.md)
+  - [Packages](./package-managers.md)
   - [Building from source](./building-from-source.md)
 - [Usage](./usage.md)
   - [Registers](./registers.md)
@@ -18,9 +18,7 @@
   - [Language servers](./lsp.md)
   - [Language support](./lang-support.md)
   - [Workspace trust](./workspace-trust.md)
-- [Ecosystem](./ecosystem.md)
-  - [Migrating from Vim](./from-vim.md)
-  - [Helix mode in other software](./other-software.md)
+- [Migrating from Vim](./from-vim.md)
 - [Configuration](./configuration.md)
   - [Editor](./editor.md)
   - [Themes](./themes.md)

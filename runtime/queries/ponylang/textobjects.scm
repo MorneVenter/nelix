@@ -1,4 +1,4 @@
-;; Queries for helix to select textobjects: https://docs.helix-editor.com/usage.html#textobjects
+;; Queries for nelix to select textobjects: https://github.com/MorneVenter/nelix/blob/master/book/src/usage.md#textobjects
 ;;  function.inside
 ;; function.around
 ;; class.inside

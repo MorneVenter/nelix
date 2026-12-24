@@ -3,7 +3,7 @@
 # Author: Wolf <wolf@zv.cx>
 # Project: https://github.com/wolf/alabaster-for-helix
 #
-# This is the "BG" (background) variant of Alabaster for Helix.
+# This is the "BG" (background) variant of Alabaster for Nelix.
 # Unlike the standard version that uses text colors, this variant uses background colors
 # for syntax highlighting while keeping text mostly black.
 #

@@ -1,4 +1,4 @@
-; See: https://docs.helix-editor.com/guides/textobject.html
+; See: https://github.com/MorneVenter/nelix/blob/master/book/src/guides/textobject.md
 
 ; function.inside & around
 ; ------------------------

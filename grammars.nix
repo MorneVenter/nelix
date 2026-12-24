@@ -86,7 +86,7 @@ let
     "ln -s ${artifact}/${artifact.passthru.SHARED_LIB or "parser"} $out/${name}${sharedLibExtension}"
   ) linkedGrammars;
 in
-runCommand "consolidated-helix-grammars"
+runCommand "consolidated-nelix-grammars"
   {
     passthru.names = builtins.attrNames linkedGrammars;
   }

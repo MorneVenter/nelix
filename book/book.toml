@@ -1,14 +1,14 @@
 [book]
-authors = ["Blaž Hrastnik"]
+authors = ["Morne Venter"]
 language = "en"
 src = "src"
 
 [output.html]
-cname = "docs.helix-editor.com"
+site-url = "/nelix/"
 default-theme = "colibri"
 preferred-dark-theme = "colibri"
-git-repository-url = "https://github.com/helix-editor/helix"
-edit-url-template = "https://github.com/helix-editor/helix/edit/master/book/{path}"
+git-repository-url = "https://github.com/MorneVenter/nelix"
+edit-url-template = "https://github.com/MorneVenter/nelix/edit/master/book/{path}"
 additional-css = ["custom.css"]
 additional-js = ["ts-query.js", "version.js"]
 

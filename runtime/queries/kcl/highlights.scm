@@ -1,8 +1,8 @@
 ;; Maps AST nodes (left) to highlighting classes (right)
-;; See https://docs.helix-editor.com/themes.html#scopes
+;; See https://github.com/MorneVenter/nelix/blob/master/book/src/themes.md#scopes
 ;; for the supported scopes.
-;; Don't forget to run the command `hx --grammar fetch` to fetch the grammars,
-;; and `hx --grammar build` to build any out-of-date grammars.
+;; Don't forget to run the command `nlx --grammar fetch` to fetch the grammars,
+;; and `nlx --grammar build` to build any out-of-date grammars.
 
 "fn" @keyword.function
 "return" @keyword.control.return

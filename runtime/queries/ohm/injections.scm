@@ -1,4 +1,4 @@
-; See: https://docs.helix-editor.com/guides/injection.html
+; See: https://github.com/MorneVenter/nelix/blob/master/book/src/guides/injection.md
 
 ((singleline_comment) @injection.content
  (#set! injection.language "comment"))

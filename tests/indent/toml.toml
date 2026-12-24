@@ -2,7 +2,7 @@ title = "example"
 version = 2
 
 [package]
-name = "helix"
+name = "nelix"
 edition = "2021"
 
 [dependencies]

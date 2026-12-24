@@ -1,10 +1,10 @@
-; Concerto Language - Indent Queries (Helix)
+; Concerto Language - Indent Queries (Nelix)
 ; ============================================
-; Helix-specific indentation rules. For use in helix-editor/helix at
+; Nelix-specific indentation rules. For use in MorneVenter/nelix at
 ; runtime/queries/concerto/indents.scm
 ;
-; Helix uses @indent and @outdent captures, same as tree-sitter convention.
-; See: https://docs.helix-editor.com/guides/indent.html
+; Nelix uses @indent and @outdent captures, same as tree-sitter convention.
+; See: https://github.com/MorneVenter/nelix/blob/master/book/src/guides/indent.md
 
 ; Indent inside declaration bodies and decorator argument lists
 [

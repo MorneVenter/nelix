@@ -1,16 +1,22 @@
 // Version banner + landing-page tile highlighting.
 //
-// The site hosts several channels under one domain:
-//   /            latest stable release (a copy of the newest /<version>/)
-//   /master/     development docs, rebuilt on every push to master
-//   /<version>/  archived release snapshots
+// The site hosts several channels under one base path:
+//   /nelix/            latest stable release (a copy of the newest <version>/)
+//   /nelix/master/     development docs, rebuilt on every push to master
+//   /nelix/<version>/  archived release snapshots
 //
 // CI deploys the same built HTML to each folder, so the channel can only
 // be told apart at runtime from the URL path.
 (function () {
   "use strict";
 
+  // GitHub Pages serves the site from /nelix/, `mdbook serve` from /.
   var segments = window.location.pathname.split("/").filter(Boolean);
+  var base = "/";
+  if (segments[0] === "nelix") {
+    base = "/nelix/";
+    segments.shift();
+  }
   var first = segments[0];
 
   var channel;
@@ -23,10 +29,10 @@
   }
 
   if (channel.kind === "nightly" || channel.kind === "version") {
-    var releasePath = "/" + segments.slice(1).join("/");
+    var releasePath = base + segments.slice(1).join("/");
 
     var banner = document.createElement("div");
-    banner.id = "helix-version-banner";
+    banner.id = "nelix-version-banner";
     banner.setAttribute("role", "status");
 
     var link =
@@ -48,7 +54,7 @@
   }
 
   // Landing-page chooser
-  var currentHref = channel.kind === "nightly" ? "/master/" : "/";
+  var currentHref = channel.kind === "nightly" ? "/nelix/master/" : "/nelix/";
   var tiles = document.querySelectorAll(".version-tiles .version-tile");
   for (var i = 0; i < tiles.length; i++) {
     if (tiles[i].getAttribute("href") === currentHref) {

@@ -1,0 +1,106 @@
+[package]
+name = "nelix-term"
+description = "A post-post-modern text editor."
+include = ["src/**/*", "README.md"]
+default-run = "nlx"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[package.metadata.deb]
+# generate a .deb in target/debian/ with the command: cargo deb --no-build
+name = "nelix"
+assets = [
+  { source = "target/release/nlx", dest = "/usr/lib/nelix/", mode = "755" },
+  { source = "../contrib/nlx_launcher.sh", dest = "/usr/bin/nlx", mode = "755" },
+  { source = "../runtime/*", dest = "/usr/lib/nelix/runtime/", mode = "644" },
+  { source = "../runtime/grammars/*", dest = "/usr/lib/nelix/runtime/grammars/", mode = "644" }, # to avoid sources/
+  { source = "../runtime/queries/**/*", dest = "/usr/lib/nelix/runtime/queries/", mode = "644" },
+  { source = "../runtime/themes/**/*", dest = "/usr/lib/nelix/runtime/themes/", mode = "644" },
+  { source = "../README.md", dest = "/usr/share/doc/nelix/", mode = "644" },
+  { source = "../contrib/completion/nlx.bash", dest = "/usr/share/bash-completion/completions/nlx", mode = "644" },
+  { source = "../contrib/completion/nlx.fish", dest = "/usr/share/fish/vendor_completions.d/nlx.fish", mode = "644" },
+  { source = "../contrib/completion/nlx.zsh", dest = "/usr/share/zsh/vendor-completions/_nlx", mode = "644" },
+  { source = "../contrib/Nelix.desktop", dest = "/usr/share/applications/Nelix.desktop", mode = "644" },
+  { source = "../contrib/nelix.png", dest = "/usr/share/icons/hicolor/256x256/apps/nelix.png", mode = "644" },
+]
+
+[features]
+default = ["git"]
+unicode-lines = ["nelix-core/unicode-lines", "nelix-view/unicode-lines"]
+integration = ["nelix-event/integration_test"]
+git = ["nelix-vcs/git"]
+
+[[bin]]
+name = "nlx"
+path = "src/main.rs"
+
+[dependencies]
+nelix-stdx = { path = "../nelix-stdx" }
+nelix-core = { path = "../nelix-core" }
+nelix-event = { path = "../nelix-event" }
+nelix-view = { path = "../nelix-view" }
+nelix-lsp = { path = "../nelix-lsp" }
+nelix-dap = { path = "../nelix-dap" }
+nelix-vcs = { path = "../nelix-vcs" }
+nelix-loader = { path = "../nelix-loader" }
+
+anyhow = "1"
+
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "io-util", "io-std", "time", "process", "macros", "fs", "parking_lot"] }
+tui = { path = "../nelix-tui", package = "nelix-tui", default-features = false, features = ["termina", "crossterm"] }
+termina = { workspace = true, features = ["event-stream"] }
+signal-hook = "0.4"
+tokio-stream = "0.1"
+futures-util = { version = "0.3", features = ["std", "async-await"], default-features = false }
+arc-swap.workspace = true
+termini = "1"
+indexmap = { version = "2.14", features = ["serde"] }
+
+# Logging
+log = { version = "0.4", features = ["std"] }
+
+# File picker
+nucleo.workspace = true
+ignore = "0.4"
+grep-regex = "0.1"
+grep-searcher = "0.1"
+grep-matcher = "0.1"
+# markdown doc rendering
+pulldown-cmark = { version = "0.13", default-features = false }
+thiserror.workspace = true
+
+# opening URLs
+open = "5.3.5"
+
+same-file = "1.0.1"
+
+# config
+toml.workspace = true
+
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+
+dashmap = "6.2"
+
+parking_lot.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+crossterm = { version = "0.28", features = ["event-stream"] }
+
+[target.'cfg(not(windows))'.dependencies]  # https://github.com/vorner/signal-hook/issues/100
+signal-hook-tokio = { version = "0.4", features = ["futures-v0_3"] }
+libc = "0.2.186"
+
+[build-dependencies]
+nelix-loader = { path = "../nelix-loader" }
+
+[dev-dependencies]
+smallvec = "1.15"
+indoc = "2.0.6"
+tempfile.workspace = true

@@ -3,7 +3,7 @@
 # Author: Wolf <wolf@zv.cx>
 # Project: https://github.com/wolf/alabaster-for-helix
 #
-# This is the "Mono" (monochromatic) variant of Alabaster for Helix.
+# This is the "Mono" (monochromatic) variant of Alabaster for Nelix.
 # Uses minimal color - mostly grayscale with light backgrounds for strings/constants.
 # Only errors and search results use color.
 #

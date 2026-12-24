@@ -1,10 +1,10 @@
-; Concerto Language - Text Object Queries (Helix)
+; Concerto Language - Text Object Queries (Nelix)
 ; =================================================
-; Helix-specific text objects. For use in helix-editor/helix at
+; Nelix-specific text objects. For use in MorneVenter/nelix at
 ; runtime/queries/concerto/textobjects.scm
 ;
-; Helix uses @<object>.around / @<object>.inside suffixes.
-; See: https://docs.helix-editor.com/guides/textobject.html
+; Nelix uses @<object>.around / @<object>.inside suffixes.
+; See: https://github.com/MorneVenter/nelix/blob/master/book/src/guides/textobject.md
 
 ; ---------------------------------------------------------------------------
 ; Classes / declarations

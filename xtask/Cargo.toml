@@ -12,10 +12,10 @@ homepage.workspace = true
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-helix-term = { path = "../helix-term" }
-helix-core = { path = "../helix-core" }
-helix-view = { path = "../helix-view" }
-helix-loader = { path = "../helix-loader" }
-helix-stdx = { path = "../helix-stdx" }
+nelix-term = { path = "../nelix-term" }
+nelix-core = { path = "../nelix-core" }
+nelix-view = { path = "../nelix-view" }
+nelix-loader = { path = "../nelix-loader" }
+nelix-stdx = { path = "../nelix-stdx" }
 ropey.workspace = true
 toml.workspace = true

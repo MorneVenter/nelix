@@ -1,9 +1,9 @@
-; Concerto Language - Locals Queries (Helix)
+; Concerto Language - Locals Queries (Nelix)
 ; ============================================
-; Helix-specific local scope/definition/reference tracking. For use in
-; helix-editor/helix at runtime/queries/concerto/locals.scm
+; Nelix-specific local scope/definition/reference tracking. For use in
+; MorneVenter/nelix at runtime/queries/concerto/locals.scm
 ;
-; Helix uses the same @local.scope, @local.definition, and @local.reference
+; Nelix uses the same @local.scope, @local.definition, and @local.reference
 ; capture names as tree-sitter convention.
 
 ; Scopes

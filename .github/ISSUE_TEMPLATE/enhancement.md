@@ -6,8 +6,4 @@ labels: C-enhancement
 assignees: ''
 ---
 
-<!--
-Your enhancement may already be reported!
-Please search on the issue tracker before creating a new issue.
-If this is an idea for a feature, please open an "Idea" Discussion instead.
--->
+<!-- Please search the issue tracker before creating a new issue. -->

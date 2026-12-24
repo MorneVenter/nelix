@@ -1,64 +1,54 @@
 <div align="center">
 
-<h1>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="logo_dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="logo_light.svg">
-  <img alt="Helix" height="128" src="logo_light.svg">
-</picture>
-</h1>
+<img alt="Nelix logo" height="128" src="logo.svg">
 
-[![Build status](https://github.com/helix-editor/helix/actions/workflows/build.yml/badge.svg)](https://github.com/helix-editor/helix/actions)
-[![GitHub Release](https://img.shields.io/github/v/release/helix-editor/helix)](https://github.com/helix-editor/helix/releases/latest)
-[![Documentation](https://shields.io/badge/-documentation-452859)](https://docs.helix-editor.com/)
-[![GitHub contributors](https://img.shields.io/github/contributors/helix-editor/helix)](https://github.com/helix-editor/helix/graphs/contributors)
-[![Matrix Space](https://img.shields.io/matrix/helix-community:matrix.org)](https://matrix.to/#/#helix-community:matrix.org)
+# Nelix
+
+**A post-post-modern modal text editor.**
+
+[![Build status](https://github.com/MorneVenter/nelix/actions/workflows/build.yml/badge.svg)](https://github.com/MorneVenter/nelix/actions)
 
 </div>
 
-![Screenshot](./screenshot.png)
-
-A [Kakoune](https://github.com/mawww/kakoune) / [Neovim](https://github.com/neovim/neovim) inspired editor, written in Rust.
-
-The editing model is very heavily based on Kakoune; during development I found
-myself agreeing with most of Kakoune's design decisions.
-
-For more information, see the [website](https://helix-editor.com) or
-[documentation](https://docs.helix-editor.com/).
-
-All shortcuts/keymaps can be found [in the documentation on the website](https://docs.helix-editor.com/keymap.html).
-
-[Troubleshooting](https://github.com/helix-editor/helix/wiki/Troubleshooting)
+Nelix, short for *neo helix*, is a modal, terminal-based text editor written in
+Rust. You select first, then act: every command works on a selection you can
+already see.
 
 # Features
 
-- Vim-like modal editing
+- Vim-like modal editing with a selection-first model
 - Multiple selections
 - Built-in language server support
+- Debug adapter support
 - Smart, incremental syntax highlighting and code editing via tree-sitter
 
-Although it's primarily a terminal-based editor, I am interested in exploring
-a custom renderer (similar to Emacs) using wgpu.
+# Getting started
 
-Note: Only certain languages have indentation definitions at the moment. Check
-`runtime/queries/<lang>/` for `indents.scm`.
+Nelix is currently installed [from source](./book/src/building-from-source.md):
 
-# Installation
+```sh
+git clone https://github.com/MorneVenter/nelix
+cd nelix
+cargo install --path nelix-term --locked
+```
 
-[Installation documentation](https://docs.helix-editor.com/install.html).
+This builds the `nlx` command. Follow the guide above to set up the runtime
+files, then run `nlx --health` to check your setup and `nlx --tutor` for an
+interactive introduction.
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/helix-editor.svg?exclude_unsupported=1)](https://repology.org/project/helix-editor/versions)
+# Documentation
 
-# Contributing
+The documentation lives in [`book/src`](./book/src/SUMMARY.md). Good places to
+start are the [usage guide](./book/src/usage.md), the
+[keymap](./book/src/keymap.md) and [configuration](./book/src/configuration.md).
 
-Contributing guidelines can be found [here](./docs/CONTRIBUTING.md).
+To work on Nelix itself, see [CONTRIBUTING.md](./docs/CONTRIBUTING.md) and the
+[architecture overview](./docs/architecture.md).
 
-# Getting help
+# License
 
-Your question might already be answered on the [FAQ](https://github.com/helix-editor/helix/wiki/FAQ).
+Nelix is licensed under the [Mozilla Public License 2.0](./LICENSE).
 
-Discuss the project on the community [Matrix Space](https://matrix.to/#/#helix-community:matrix.org) (make sure to join `#helix-editor:matrix.org` if you're on a client that doesn't support Matrix Spaces yet).
-
-# Credits
-
-Thanks to [@jakenvac](https://github.com/jakenvac) for designing the logo!
+Nelix is an independent project derived from
+[Helix](https://github.com/helix-editor/helix) (MPL-2.0). It is not affiliated
+with or endorsed by the Helix project.

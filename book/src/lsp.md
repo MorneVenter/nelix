@@ -1,13 +1,13 @@
 # Language servers
 
-Helix has built-in support for the [Language Server Protocol][lsp], providing
+Nelix has built-in support for the [Language Server Protocol][lsp], providing
 IDE-like features — diagnostics, completion, goto-definition, rename and more,
 for any language that has a server configured. Language servers are separate
 programs you install yourself: the [language support](./lang-support.md) page
-lists which languages ship with a server configured, and the
-[language server configuration wiki][wiki] has per-server installation notes.
+lists which languages ship with a server configured. See each server's own
+documentation for how to install it.
 
-Run `hx --health <language>` to check whether Helix found the configured server
+Run `nlx --health <language>` to check whether Nelix found the configured server
 for a language. After changing a server's configuration, `:lsp-restart` reloads
 it and `:lsp-stop` stops it; `:lsp-workspace-command` runs a command the server
 exposes for the workspace.
@@ -46,4 +46,3 @@ for each request the first server in the list that supports it is used, and a
 server's features can be limited with `only-features` / `except-features`.
 
 [lsp]: https://microsoft.github.io/language-server-protocol/
-[wiki]: https://github.com/helix-editor/helix/wiki/Language-Server-Configurations

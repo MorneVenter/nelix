@@ -1,6 +1,6 @@
-; Concerto Language - Syntax Highlighting Queries (Helix)
+; Concerto Language - Syntax Highlighting Queries (Nelix)
 ; =======================================================
-; Helix-specific capture names. For use in helix-editor/helix at
+; Nelix-specific capture names. For use in MorneVenter/nelix at
 ; runtime/queries/concerto/highlights.scm
 ;
 ; Precedence: later patterns override earlier ones (last match wins).

@@ -1,4 +1,4 @@
-; See: https://docs.helix-editor.com/master/themes.html#syntax-highlighting
+; See: https://github.com/MorneVenter/nelix/blob/master/book/src/themes.md#syntax-highlighting
 ; -------------------------------------------------------------------------
 
 ; attribute

@@ -26,7 +26,7 @@ while ($n > 0) {
 }
 
 my $config = {
-  name => "helix",
+  name => "nelix",
   list => [
     1,
     2,

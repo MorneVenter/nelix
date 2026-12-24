@@ -1,11 +1,11 @@
-# atlas-ragnarok — Helix theme
+# atlas-ragnarok — Nelix theme
 # Tech-blue thunder above. Crimson fire below. Pure black through the middle.
 # https://github.com/AyoubTadlaoui/atlas-ragnarok
 #
 # Install:
-#   mkdir -p ~/.config/helix/themes
-#   cp atlas-ragnarok.toml ~/.config/helix/themes/
-#   # add `theme = "atlas-ragnarok"` to ~/.config/helix/config.toml
+#   mkdir -p ~/.config/nelix/themes
+#   cp atlas-ragnarok.toml ~/.config/nelix/themes/
+#   # add `theme = "atlas-ragnarok"` to ~/.config/nelix/config.toml
 
 # ─── Syntax ──────────────────────────────────────────────────────────────────
 "attribute"                     = "thunder_bright"

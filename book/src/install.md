@@ -1,24 +1,24 @@
-# Installing Helix
+# Installing Nelix
 
-The typical way to install Helix is via [your operating system's package manager](./package-managers.md).
+Nelix is not in any package manager yet. You can:
 
-Note that:
+- [build it from source](./building-from-source.md), which also gives you the
+  latest development version, or
+- use one of the [packages this repository can produce](./package-managers.md):
+  a Nix flake, a Debian package or an AppImage.
 
-- To get the latest nightly version of Helix, you need to
-  [build from source](./building-from-source.md).
-
-- To take full advantage of Helix, install the language servers for your
-  preferred programming languages. See the
-  [wiki](https://github.com/helix-editor/helix/wiki/Language-Server-Configurations)
-  for instructions.
+To take full advantage of Nelix, also install the language servers for your
+preferred programming languages. See [language support](./lang-support.md) for
+the servers that are configured by default.
 
 ## Pre-built binaries
 
-Download pre-built binaries from the [GitHub Releases page](https://github.com/helix-editor/helix/releases).
-The tarball contents include an `hx` binary and a `runtime` directory.
-To set up Helix:
+When a release is available, its binaries are on the
+[GitHub Releases page](https://github.com/MorneVenter/nelix/releases).
+The tarball contents include an `nlx` binary and a `runtime` directory.
+To set up Nelix:
 
-1. Add the `hx` binary to your system's `$PATH` to allow it to be used from the command line.
-2. Copy the `runtime` directory to a location that `hx` searches for runtime files. A typical location on Linux/macOS is `~/.config/helix/runtime`.
+1. Add the `nlx` binary to your system's `$PATH` to allow it to be used from the command line.
+2. Copy the `runtime` directory to a location that `nlx` searches for runtime files. A typical location on Linux/macOS is `~/.config/nelix/runtime`.
 
-To see the runtime directories that `hx` searches, run `hx --health`. If necessary, you can override the default runtime location by setting the `HELIX_RUNTIME` environment variable.
+To see the runtime directories that `nlx` searches, run `nlx --health`. If necessary, you can override the default runtime location by setting the `NELIX_RUNTIME` environment variable.

@@ -1,6 +1,6 @@
-# Helix flake package
+# Nelix flake package
 #
-# `grammarOverlays` can be used to override the normal helix `languages.toml`
+# `grammarOverlays` can be used to override the normal nelix `languages.toml`
 # grammars with those from nixpkgs if that behavior is desired using the
 # following snippet as an argument to the `.override` of this package. There is
 # one extra setting, and that is the `passthru.SHARED_LIB` for the tree-sitter
@@ -10,7 +10,7 @@
 # overridden package should that path change.
 #
 # Note: This may cause incompatibility overriding all of the grammars like this.
-#       Be sure that the nixpkgs grammar works with the version of helix being
+#       Be sure that the nixpkgs grammar works with the version of nelix being
 #       built here!
 #
 # ```nix
@@ -36,7 +36,7 @@
 let
   fs = lib.fileset;
   readTOML = f: with builtins; fromTOML (readFile f);
-  cargoTOML = readTOML ./helix-term/Cargo.toml;
+  cargoTOML = readTOML ./nelix-term/Cargo.toml;
   wsTOML = readTOML ./Cargo.toml;
 
   src = fs.difference (fs.gitTracked ./.) (
@@ -57,9 +57,9 @@ let
   );
 
   # Remove the grammars built in `grammars.nix` from the languages.toml during
-  # the build. Anything else is kept in for the user to build with `hx -g`
+  # the build. Anything else is kept in for the user to build with `nlx -g`
   languages_all = readTOML ./languages.toml;
-  languages_min = (formats.toml { }).generate "helix-languages.toml" (
+  languages_min = (formats.toml { }).generate "nelix-languages.toml" (
     (builtins.removeAttrs languages_all [ "grammar" ])
     // {
       grammar = builtins.filter (g: !builtins.elem g.name grammars.names) languages_all.grammar;
@@ -71,16 +71,16 @@ let
   # grammars.nix file, then taking the runtime directory in the git repo
   # and hooking symlinks up to it.
   grammars = callPackage ./grammars.nix { inherit grammarOverlays includeGrammarIf; };
-  runtimeDir = runCommand "helix-runtime" { } ''
+  runtimeDir = runCommand "nelix-runtime" { } ''
     mkdir -vp $out
     ln -vs -t $out ${./runtime}/*
     rm -vf $out/grammars
     ln -vs ${grammars} $out/grammars
   '';
 
-  # Creates an 'unwrapped' helix without references to the grammars
-  helix-unwrapped = rustPlatform.buildRustPackage (self: {
-    pname = "helix-unwrapped";
+  # Creates an 'unwrapped' nelix without references to the grammars
+  nelix-unwrapped = rustPlatform.buildRustPackage (self: {
+    pname = "nelix-unwrapped";
     version = wsTOML.workspace.package.version;
     src = fs.toSource {
       root = ./.;
@@ -106,10 +106,10 @@ let
 
     buildType = "release";
 
-    # Helix attempts to reach out to the network and get the grammars. Nix doesn't allow this.
-    HELIX_DISABLE_AUTO_GRAMMAR_BUILD = "1";
-    # So Helix knows what rev it is.
-    HELIX_NIX_BUILD_REV = gitRev;
+    # Nelix attempts to reach out to the network and get the grammars. Nix doesn't allow this.
+    NELIX_DISABLE_AUTO_GRAMMAR_BUILD = "1";
+    # So Nelix knows what rev it is.
+    NELIX_NIX_BUILD_REV = gitRev;
 
     doCheck = false;
     strictDeps = true;
@@ -117,11 +117,11 @@ let
     # Get all the application stuff in the output directory.
     postInstall = ''
       mkdir -p $out/lib
-      installShellCompletion ${./contrib/completion}/hx.{bash,fish,zsh}
+      installShellCompletion ${./contrib/completion}/nlx.{bash,fish,zsh}
       mkdir -p $out/share/{applications,icons/hicolor/{256x256,scalable}/apps}
-      cp ${./contrib/Helix.desktop} $out/share/applications/Helix.desktop
-      cp ${./logo.svg} $out/share/icons/hicolor/scalable/apps/helix.svg
-      cp ${./contrib/helix.png} $out/share/icons/hicolor/256x256/apps/helix.png
+      cp ${./contrib/Nelix.desktop} $out/share/applications/Nelix.desktop
+      cp ${./logo.svg} $out/share/icons/hicolor/scalable/apps/nelix.svg
+      cp ${./contrib/nelix.png} $out/share/icons/hicolor/256x256/apps/nelix.png
     '';
 
     meta = {
@@ -132,25 +132,25 @@ let
     };
   });
 in
-# Helix falls back to the `runtime` directory next to its executable, so put the
-# runtime there instead of setting `HELIX_RUNTIME`, which would override the
+# Nelix falls back to the `runtime` directory next to its executable, so put the
+# runtime there instead of setting `NELIX_RUNTIME`, which would override the
 # user's own and leak into child processes.
-runCommand "helix-${helix-unwrapped.version}"
+runCommand "nelix-${nelix-unwrapped.version}"
   {
-    inherit (helix-unwrapped) version meta;
+    inherit (nelix-unwrapped) version meta;
 
     passthru = {
-      unwrapped = helix-unwrapped;
+      unwrapped = nelix-unwrapped;
       inherit runtimeDir grammars;
     };
   }
   ''
-    cp -r ${helix-unwrapped} $out
+    cp -r ${nelix-unwrapped} $out
     chmod -R u+w $out
-    mkdir -p $out/libexec/helix
-    ln -s ${runtimeDir} $out/libexec/helix/runtime
+    mkdir -p $out/libexec/nelix
+    ln -s ${runtimeDir} $out/libexec/nelix/runtime
     for f in $out/bin/*; do
-      mv "$f" $out/libexec/helix/
-      ln -s "../libexec/helix/$(basename "$f")" "$f"
+      mv "$f" $out/libexec/nelix/
+      ln -s "../libexec/nelix/$(basename "$f")" "$f"
     done
   ''

@@ -1,24 +1,24 @@
 [workspace]
 resolver = "2"
 members = [
-  "helix-core",
-  "helix-view",
-  "helix-term",
-  "helix-tui",
-  "helix-lsp-types",
-  "helix-lsp",
-  "helix-event",
-  "helix-dap-types",
-  "helix-dap",
-  "helix-loader",
-  "helix-vcs",
-  "helix-parsec",
-  "helix-stdx",
+  "nelix-core",
+  "nelix-view",
+  "nelix-term",
+  "nelix-tui",
+  "nelix-lsp-types",
+  "nelix-lsp",
+  "nelix-event",
+  "nelix-dap-types",
+  "nelix-dap",
+  "nelix-loader",
+  "nelix-vcs",
+  "nelix-parsec",
+  "nelix-stdx",
   "xtask",
 ]
 
 default-members = [
-  "helix-term"
+  "nelix-term"
 ]
 
 [profile.release]
@@ -33,9 +33,9 @@ opt-level = 3
 
 [profile.integration]
 inherits = "test"
-package.helix-core.opt-level = 2
-package.helix-tui.opt-level = 2
-package.helix-term.opt-level = 2
+package.nelix-core.opt-level = 2
+package.nelix-tui.opt-level = 2
+package.nelix-term.opt-level = 2
 
 [workspace.dependencies]
 tree-house = { version = "0.4", default-features = false }
@@ -64,11 +64,11 @@ criterion = { version = "0.8", default-features = false, features = ["cargo_benc
 quickcheck = { version = "1", default-features = false }
 
 [workspace.package]
-version = "25.7.1"
+version = "26.12.0"
 edition = "2021"
-authors = ["Blaž Hrastnik <blaz@mxxn.io>"]
+authors = ["Morne Venter"]
 categories = ["editor"]
-repository = "https://github.com/helix-editor/helix"
-homepage = "https://helix-editor.com"
+repository = "https://github.com/MorneVenter/nelix"
+homepage = "https://github.com/MorneVenter/nelix"
 license = "MPL-2.0"
 rust-version = "1.90"

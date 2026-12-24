@@ -1,6 +1,6 @@
-## Adding new languages to Helix
+## Adding new languages to Nelix
 
-In order to add a new language to Helix, you will need to follow the steps
+In order to add a new language to Nelix, you will need to follow the steps
 below.
 
 ## Language configuration
@@ -13,11 +13,6 @@ below.
 2. If you are adding a new language or updating an existing language server
    configuration, run the command `cargo xtask docgen` to update the
    [Language Support](../lang-support.md) documentation.
-
-> 💡 If you are adding a new Language Server configuration, make sure to update
-> the
-> [Language Server Wiki](https://github.com/helix-editor/helix/wiki/Language-Server-Configurations)
-> with the installation instructions.
 
 ## Grammar configuration
 
@@ -37,10 +32,10 @@ below.
    [tree-sitter website](https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html#highlights)
    for more information on writing queries.
 4. The highlight captures (`@function`, `@type`, ...) and how they resolve are
-   documented [on the themes page](./themes.md):
+   documented [on the themes page](../themes.md):
    match the most specific scope that fits, capture the leaf node you mean, and
    remember that the last matching pattern (and the innermost node) wins.
-5. Helix loads several query files from that directory; only `highlights.scm` is
+5. Nelix loads several query files from that directory; only `highlights.scm` is
    required:
 
    | File | Purpose | Guide |
@@ -59,13 +54,13 @@ below.
 
 ## Common issues
 
-- If you encounter errors when running Helix after switching branches, you may
-  need to update the tree-sitter grammars. Run the command `hx --grammar fetch`
-  to fetch the grammars and `hx --grammar build` to build any out-of-date
+- If you encounter errors when running Nelix after switching branches, you may
+  need to update the tree-sitter grammars. Run the command `nlx --grammar fetch`
+  to fetch the grammars and `nlx --grammar build` to build any out-of-date
   grammars.
 - If a parser is causing a segfault, or you want to remove it, make sure to
   remove the compiled parser located at `runtime/grammars/<name>.so`.
-- If you are attempting to add queries and Helix is unable to locate them, ensure that the environment variable `HELIX_RUNTIME` is set to the location of the `runtime` folder you're developing in.
+- If you are attempting to add queries and Nelix is unable to locate them, ensure that the environment variable `NELIX_RUNTIME` is set to the location of the `runtime` folder you're developing in.
 - Validate queries with `cargo xtask query-check [language]` (every query file
   must compile against the grammar). `highlight-check` and `indent-check`
   additionally run the real highlighter and indenter over the test fixtures catch mistakes.

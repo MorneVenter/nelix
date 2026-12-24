@@ -1,5 +1,5 @@
 {
-  description = "A post-modern text editor.";
+  description = "A post-post-modern text editor.";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -25,7 +25,7 @@
           localSystem.system = system;
           overlays = [
             (import rust-overlay)
-            self.overlays.helix
+            self.overlays.nelix
           ];
         }
       );
@@ -33,9 +33,9 @@
     in
     {
       packages = eachSystem (system: {
-        inherit (pkgsFor.${system}) helix;
+        inherit (pkgsFor.${system}) nelix;
         /*
-          The default Helix build. Uses the latest stable Rust toolchain, and unstable
+          The default Nelix build. Uses the latest stable Rust toolchain, and unstable
           nixpkgs.
 
           The build inputs can be overridden with the following:
@@ -46,12 +46,12 @@
 
           packages.${system}.default.overrideAttrs { buildType = "debug"; };
         */
-        default = self.packages.${system}.helix;
+        default = self.packages.${system}.nelix;
       });
       checks = lib.mapAttrs (
         system: pkgs:
         let
-          # Get Helix's MSRV toolchain to build with by default.
+          # Get Nelix's MSRV toolchain to build with by default.
           msrvToolchain = pkgs.pkgsBuildHost.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
           msrvPlatform = pkgs.makeRustPlatform {
             cargo = msrvToolchain;
@@ -59,7 +59,7 @@
           };
         in
         {
-          helix = self.packages.${system}.helix.override {
+          nelix = self.packages.${system}.nelix.override {
             rustPlatform = msrvPlatform;
           };
         }
@@ -74,7 +74,7 @@
           in
           pkgs.mkShell {
             inputsFrom = [
-              (self.checks.${system}.helix.override {
+              (self.checks.${system}.nelix.override {
                 includeGrammarIf = _: false;
               }).unwrapped
             ];
@@ -96,15 +96,11 @@
       }) pkgsFor;
 
       overlays = {
-        helix = final: prev: {
-          helix = final.callPackage ./default.nix { inherit gitRev; };
+        nelix = final: prev: {
+          nelix = final.callPackage ./default.nix { inherit gitRev; };
         };
 
-        default = self.overlays.helix;
+        default = self.overlays.nelix;
       };
     };
-  nixConfig = {
-    extra-substituters = [ "https://helix.cachix.org" ];
-    extra-trusted-public-keys = [ "helix.cachix.org-1:ejp9KQpR1FBI2onstMQ34yogDm4OgU2ru6lIwPvuCVs=" ];
-  };
 }

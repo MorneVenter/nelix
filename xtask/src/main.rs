@@ -19,10 +19,10 @@ pub mod tasks {
     }
 
     pub fn querycheck(languages: impl Iterator<Item = String>) -> Result<(), DynError> {
-        use helix_core::syntax::LanguageData;
+        use nelix_core::syntax::LanguageData;
 
         let languages_to_check: HashSet<_> = languages.collect();
-        let loader = helix_core::config::default_lang_loader();
+        let loader = nelix_core::config::default_lang_loader();
         for (_language, lang_data) in loader.languages() {
             if !languages_to_check.is_empty()
                 && !languages_to_check.contains(&lang_data.config().language_id)
@@ -96,7 +96,7 @@ pub mod tasks {
     }
 
     pub fn indentcheck(languages: impl Iterator<Item = String>) -> Result<(), DynError> {
-        use helix_core::{
+        use nelix_core::{
             indent::{
                 indent_for_newline, is_opaque_interior, is_outdent_token_at,
                 treesitter_indent_for_pos, IndentStyle,
@@ -104,11 +104,11 @@ pub mod tasks {
             syntax::config::IndentationHeuristic,
             Syntax,
         };
-        use helix_stdx::rope::RopeSliceExt;
+        use nelix_stdx::rope::RopeSliceExt;
         use ropey::Rope;
 
         let filter: HashSet<String> = languages.collect();
-        let loader = helix_core::config::default_lang_loader();
+        let loader = nelix_core::config::default_lang_loader();
         let corpus = crate::path::tests_indent();
         let tab_width = 4;
         let mut errors = 0usize;
@@ -346,7 +346,7 @@ pub mod tasks {
     }
 
     pub fn themecheck(themes: impl Iterator<Item = String>) -> Result<(), DynError> {
-        use helix_view::theme::Loader;
+        use nelix_view::theme::Loader;
 
         let themes_to_check: HashSet<_> = themes.collect();
 
@@ -384,8 +384,8 @@ pub mod tasks {
     }
 
     pub fn highlightcheck(args: impl Iterator<Item = String>) -> Result<(), DynError> {
-        use helix_core::syntax::{HighlightEvent, Loader, Syntax};
-        use helix_core::Language;
+        use nelix_core::syntax::{HighlightEvent, Loader, Syntax};
+        use nelix_core::Language;
         use ropey::Rope;
 
         // The highlighter yields a `Highlight` index into the loader's scope
@@ -476,7 +476,7 @@ pub mod tasks {
         }
 
         let scopes = capture_scopes();
-        let loader = helix_core::config::default_lang_loader();
+        let loader = nelix_core::config::default_lang_loader();
         loader.set_scopes(scopes.clone());
 
         let args: Vec<String> = args.collect();
