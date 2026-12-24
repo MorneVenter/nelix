@@ -155,3 +155,157 @@ impl SlowServer {
         test_key_sequence(&mut self.app, Some("<esc>"), None, false).await
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn keys_after_a_completion_do_not_wait_for_its_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<left>").await?;
+    assert_eq!(server.text(), "complete()\n");
+
+    server.release()?;
+    server.wait_for_text("import\ncomplete()\n").await;
+    server.press("x<esc>").await?;
+    assert_eq!(server.text(), "import\ncomplete(x)\n");
+
+    // Typing in insert mode is one undo step, with the text before the completion as its own.
+    server.press("u").await?;
+    assert_eq!(server.text(), "com\n");
+    server.press("U").await?;
+    assert_eq!(server.text(), "import\ncomplete(x)\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_that_accepts_a_completion_is_typed_after_it() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab>.a").await?;
+    assert_eq!(server.text(), "complete.a\n");
+    server.release()?;
+    server.wait_for_text("import\ncomplete.a\n").await;
+    assert_eq!(server.cursor(), "import\ncomplete.a".len());
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_import_after_insert_mode_is_its_own_undo_step() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<esc>").await?;
+    server.release()?;
+    server.wait_for_text("import\ncomplete()\n").await;
+    server.press("u").await?;
+    assert_eq!(server.text(), "complete()\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_undone_completion_gets_no_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<esc>u").await?;
+    assert_eq!(server.text(), "com\n");
+    server.release()?;
+    server.run_for_a_while().await;
+    assert_eq!(server.text(), "com\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_repeats_without_waiting_for_its_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()<esc>j.").await?;
+    assert_eq!(server.text(), "complete()\ncomplete()\n");
+    server.release()?;
+    server
+        .wait_for_text("import\ncomplete()\ncomplete()\n")
+        .await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_import_waits_for_the_completion_menu() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "result").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret> ").await?;
+    server.press("com<C-x>").await?;
+    server
+        .wait_until(|app| app.editor.last_completion.is_some())
+        .await;
+    server.press("<tab>").await?;
+    assert_eq!(server.text(), "complete complete\n");
+
+    server.release()?;
+    let doc_id = server.doc_id();
+    let version = server.app.editor.document(doc_id).unwrap().version();
+    server.run_for_a_while().await;
+    let doc = server.app.editor.document(doc_id).unwrap();
+    assert_eq!(doc.version(), version, "edited under the open menu");
+
+    server.press("<ret>").await?;
+    server
+        .wait_for_text("import\nimport\ncomplete complete\n")
+        .await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_requested_completion_survives_an_import() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "then-completions").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret> com<C-x>").await?;
+    server.release()?;
+    server.wait_for_text("import\ncomplete com\n").await;
+    server
+        .wait_until(|app| app.editor.last_completion.is_some())
+        .await;
+    server.press("<tab><ret>").await?;
+    server
+        .wait_for_text("import\nimport\ncomplete complete\n")
+        .await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_import_is_requested_again_after_a_change() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "outdated-once").await?;
+    server.release()?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    server.wait_for_text("import\ncomplete()\n").await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_survives_a_server_error() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "error").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    server.release()?;
+    server.wait_for_error(&["no idea"]).await;
+    assert_eq!(server.text(), "complete()\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_survives_a_server_that_never_replies() -> anyhow::Result<()> {
+    let mut server = SlowServer::with_timeout("\n", "result", 2).await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    assert_eq!(server.text(), "complete()\n");
+    server.wait_for_error(&["timed out"]).await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_survives_a_server_that_exits() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "exit").await?;
+    server.complete("com").await?;
+    server.press("<tab><ret>()").await?;
+    server.release()?;
+    server.wait_for_error(EXITED).await;
+    assert_eq!(server.text(), "complete()\n");
+    server.close().await
+}

@@ -21,6 +21,8 @@ Key handling, commands, hooks and rendering all run on it.
 
 - Capture `DocumentId` and `ViewId`, never references. When the result arrives, look both up again and return quietly if either is gone. `doc!(editor, &id)` and `doc_mut!(editor, &id)` panic on a missing document; use `editor.document(id)` and `editor.document_mut(id)`.
 - If the result holds positions or edits, compare `doc.version()` with the version it was made for, and drop it if they differ.
+- Apply a workspace edit that was waited for with `Editor::apply_edit_for`, which checks every document it changes.
+- While the completion menu is open, the text may hold a preview that is undone later. Make edits from a callback inside `once_menu_closed` and `edit_outside_completion` in `handlers/completion.rs`.
 - When a newer request replaces an older one, cancel the older with a `TaskController` and `cancelable_future`. `handlers/document_highlight.rs` shows the whole pattern.
 
 ## Edits and history

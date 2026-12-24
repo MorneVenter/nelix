@@ -3,7 +3,7 @@ use crate::{
     compositor::{Component, Context, Event, EventResult},
     events::{OnModeSwitch, PostCommand},
     handlers::completion::CompletionItem,
-    key,
+    job, key,
     keymap::{KeymapResult, Keymaps},
     ui::{
         Completion, ProgressSpinners,
@@ -42,6 +42,8 @@ pub struct EditorView {
     pseudo_pending: Vec<KeyEvent>,
     pub(crate) last_insert: (commands::MappableCommand, Vec<InsertEvent>),
     pub(crate) completion: Option<Completion>,
+    /// Run once the completion menu is closed.
+    pub(crate) after_completion: Vec<job::Callback>,
     spinners: ProgressSpinners,
     /// Tracks if the terminal window is focused by reaction to terminal focus events
     terminal_focused: bool,
@@ -66,6 +68,7 @@ impl EditorView {
             pseudo_pending: Vec::new(),
             last_insert: (commands::MappableCommand::normal_mode, Vec::new()),
             completion: None,
+            after_completion: Vec::new(),
             spinners: ProgressSpinners::default(),
             terminal_focused: true,
         }
@@ -1113,6 +1116,9 @@ impl EditorView {
 
     pub fn clear_completion(&mut self, editor: &mut Editor) -> Option<OnKeyCallback> {
         self.completion = None;
+        for callback in take(&mut self.after_completion) {
+            tokio::spawn(job::dispatch_callback(callback));
+        }
         let mut on_next_key: Option<OnKeyCallback> = None;
         editor.handlers.completions.request_controller.restart();
         editor.handlers.completions.active_completions.clear();

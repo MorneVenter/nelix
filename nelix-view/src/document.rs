@@ -1814,6 +1814,12 @@ impl Document {
         savepoint
     }
 
+    /// The changes from the text of `savepoint` to the current text. The savepoint must belong to
+    /// this document.
+    pub fn changes_since(&self, savepoint: &SavePoint) -> ChangeSet {
+        savepoint.revert.lock().changes().invert(self.text())
+    }
+
     pub fn restore(&mut self, view: &mut View, savepoint: &SavePoint, emit_lsp_notification: bool) {
         assert_eq!(
             savepoint.view, view.id,
