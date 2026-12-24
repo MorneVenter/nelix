@@ -1,10 +1,10 @@
 //! Vertical movement and visual coordinates around inline annotations.
 
 use nelix_core::{
-    doc_formatter::TextFormat,
-    movement::{move_vertically_visual, Direction, Movement},
-    text_annotations::{InlineAnnotation, TextAnnotations},
     Range, Rope,
+    doc_formatter::TextFormat,
+    movement::{Direction, Movement, move_vertically_visual},
+    text_annotations::{InlineAnnotation, TextAnnotations},
 };
 
 fn wrapped(width: u16) -> TextFormat {

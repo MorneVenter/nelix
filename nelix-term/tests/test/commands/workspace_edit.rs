@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use nelix_lsp::{lsp, OffsetEncoding};
+use nelix_lsp::{OffsetEncoding, lsp};
 use nelix_term::application::Application;
 use serde_json::json;
 

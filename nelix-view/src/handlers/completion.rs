@@ -1,9 +1,9 @@
 use std::{collections::HashMap, sync::Arc};
 
 use nelix_core::completion::CompletionProvider;
-use nelix_event::{send_blocking, TaskController};
+use nelix_event::{TaskController, send_blocking};
 
-use crate::{document::SavePoint, DocumentId, ViewId};
+use crate::{DocumentId, ViewId, document::SavePoint};
 
 use tokio::sync::mpsc::Sender;
 

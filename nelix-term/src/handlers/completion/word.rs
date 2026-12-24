@@ -4,12 +4,12 @@ use nelix_core::{self as core, chars::char_is_word, completion::CompletionProvid
 use nelix_event::TaskHandle;
 use nelix_stdx::rope::RopeSliceExt as _;
 use nelix_view::{
-    document::SavePoint, handlers::completion::ResponseContext, Document, Editor, ViewId,
+    Document, Editor, ViewId, document::SavePoint, handlers::completion::ResponseContext,
 };
 
 use super::{
-    local_completion_transaction, request::TriggerKind, CompletionItem, CompletionItems,
-    CompletionResponse, Trigger,
+    CompletionItem, CompletionItems, CompletionResponse, Trigger, local_completion_transaction,
+    request::TriggerKind,
 };
 
 const COMPLETION_KIND: &str = "word";
@@ -19,7 +19,7 @@ pub(super) fn completion(
     trigger: Trigger,
     handle: TaskHandle,
     savepoint: Arc<SavePoint>,
-) -> Option<impl FnOnce() -> CompletionResponse> {
+) -> Option<impl FnOnce() -> CompletionResponse + use<>> {
     if !doc!(editor).word_completion_enabled() {
         return None;
     }

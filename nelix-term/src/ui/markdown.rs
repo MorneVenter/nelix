@@ -10,13 +10,13 @@ use std::sync::Arc;
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
 use nelix_core::{
-    syntax::{self, HighlightEvent, OverlayHighlights},
     RopeSlice, Syntax,
+    syntax::{self, HighlightEvent, OverlayHighlights},
 };
 use nelix_view::{
+    Theme,
     graphics::{Margin, Rect, Style},
     theme::Modifier,
-    Theme,
 };
 
 fn styled_multiline_text<'a>(text: &str, style: Style) -> Text<'a> {
@@ -355,10 +355,10 @@ impl Markdown {
         }
 
         // if last line is empty, remove it
-        if let Some(line) = lines.last() {
-            if line.0.is_empty() {
-                lines.pop();
-            }
+        if let Some(line) = lines.last()
+            && line.0.is_empty()
+        {
+            lines.pop();
         }
 
         Text::from(lines)

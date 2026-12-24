@@ -4,13 +4,13 @@ use std::{
     str,
 };
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use log::warn;
 use nelix_core::{hashmap, syntax::Highlight};
 use nelix_loader::merge_toml_values;
 use serde::{Deserialize, Deserializer};
 use std::sync::LazyLock;
-use toml::{map::Map, Value};
+use toml::{Value, map::Map};
 
 use crate::graphics::UnderlineStyle;
 pub use crate::graphics::{Color, Modifier, Style};

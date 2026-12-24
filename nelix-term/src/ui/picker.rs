@@ -6,11 +6,10 @@ use crate::{
     compositor::{self, Component, Compositor, Context, Event, EventResult},
     ctrl, key, shift,
     ui::{
-        self,
-        document::{render_document, LinePos, TextRenderer},
+        self, EditorView,
+        document::{LinePos, TextRenderer, render_document},
         picker::query::PickerQuery,
         text_decorations::DecorationManager,
-        EditorView,
     },
 };
 use futures_util::future::BoxFuture;
@@ -34,22 +33,22 @@ use std::{
     io::Read,
     path::Path,
     sync::{
-        atomic::{self, AtomicUsize},
         Arc,
+        atomic::{self, AtomicUsize},
     },
 };
 
 use crate::ui::{Prompt, PromptEvent};
 use nelix_core::{
-    char_idx_at_visual_offset, fuzzy::MATCHER, movement::Direction,
-    text_annotations::TextAnnotations, unicode::segmentation::UnicodeSegmentation, Position,
+    Position, char_idx_at_visual_offset, fuzzy::MATCHER, movement::Direction,
+    text_annotations::TextAnnotations, unicode::segmentation::UnicodeSegmentation,
 };
 use nelix_view::{
+    Document, DocumentId, Editor,
     editor::Action,
     graphics::{CursorKind, Margin, Modifier, Rect},
     theme::Style,
     view::ViewPosition,
-    Document, DocumentId, Editor,
 };
 
 use self::handlers::{DynamicQueryChange, DynamicQueryHandler, PreviewHighlightHandler};
@@ -516,11 +515,7 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
     }
 
     fn header_height(&self) -> u16 {
-        if self.columns.len() > 1 {
-            1
-        } else {
-            0
-        }
+        if self.columns.len() > 1 { 1 } else { 0 }
     }
 
     pub fn toggle_preview(&mut self) {
@@ -970,16 +965,15 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
                 .language_config()
                 .and_then(|config| config.rainbow_brackets)
                 .unwrap_or(config.rainbow_brackets)
-            {
-                if let Some(overlay) = EditorView::doc_rainbow_highlights(
+                && let Some(overlay) = EditorView::doc_rainbow_highlights(
                     doc,
                     offset.anchor,
                     area.height,
                     &cx.editor.theme,
                     &loader,
-                ) {
-                    overlay_highlights.push(overlay);
-                }
+                )
+            {
+                overlay_highlights.push(overlay);
             }
 
             EditorView::doc_diagnostics_highlights_into(
@@ -1148,14 +1142,13 @@ impl<I: 'static + Send + Sync, D: 'static + Send + Sync> Component for Picker<I,
                     if let Some(option) = self.selection() {
                         (self.callback_fn)(ctx, option, self.default_action);
                     }
-                    if let Some(history_register) = self.prompt.history_register() {
-                        if let Err(err) = ctx
+                    if let Some(history_register) = self.prompt.history_register()
+                        && let Err(err) = ctx
                             .editor
                             .registers
                             .push(history_register, self.primary_query().to_string())
-                        {
-                            ctx.editor.set_error(err.to_string());
-                        }
+                    {
+                        ctx.editor.set_error(err.to_string());
                     }
                     return close_fn(self);
                 }

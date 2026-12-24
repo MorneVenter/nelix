@@ -20,7 +20,8 @@ use tui::{
 pub use typed::*;
 
 use nelix_core::{
-    char_idx_at_visual_offset,
+    Deletion, LineEnding, Position, Range, Rope, RopeReader, RopeSlice, Selection, SmallVec,
+    Syntax, Tendril, Transaction, char_idx_at_visual_offset,
     chars::char_is_word,
     command_line::{self, Args},
     comment,
@@ -32,7 +33,7 @@ use nelix_core::{
     indent::{self, IndentStyle},
     line_ending::{get_line_ending_of_str, line_end_char_index},
     match_brackets,
-    movement::{self, move_vertically_visual, Direction},
+    movement::{self, Direction, move_vertically_visual},
     object, pos_at_coords,
     regex::{self, Regex},
     search::{self},
@@ -41,10 +42,10 @@ use nelix_core::{
     text_annotations::{Overlay, TextAnnotations},
     textobject,
     unicode::width::UnicodeWidthChar,
-    visual_offset_from_block, Deletion, LineEnding, Position, Range, Rope, RopeReader, RopeSlice,
-    Selection, SmallVec, Syntax, Tendril, Transaction,
+    visual_offset_from_block,
 };
 use nelix_view::{
+    Document, DocumentId, Editor, ViewId,
     document::{FormatterError, Mode, SCRATCH_BUFFER_NAME},
     editor::{Action, Motion},
     expansion,
@@ -54,10 +55,9 @@ use nelix_view::{
     theme::Style,
     tree,
     view::{Jump, View},
-    Document, DocumentId, Editor, ViewId,
 };
 
-use anyhow::{anyhow, bail, ensure, Context as _};
+use anyhow::{Context as _, anyhow, bail, ensure};
 use arc_swap::access::DynAccess;
 use insert::*;
 use movement::Movement;
@@ -66,7 +66,7 @@ use crate::{
     compositor::{self, Component, Compositor},
     filter_picker_entry,
     job::Callback,
-    ui::{self, overlay::overlaid, Picker, PickerColumn, Popup, Prompt, PromptEvent},
+    ui::{self, Picker, PickerColumn, Popup, Prompt, PromptEvent, overlay::overlaid},
 };
 
 use crate::job::{self, Jobs};
@@ -91,7 +91,7 @@ use serde::de::{self, Deserialize, Deserializer};
 use std::sync::LazyLock;
 
 use grep_regex::RegexMatcherBuilder;
-use grep_searcher::{sinks, BinaryDetection, SearcherBuilder};
+use grep_searcher::{BinaryDetection, SearcherBuilder, sinks};
 use ignore::{DirEntry, WalkBuilder, WalkState};
 
 pub type OnKeyCallback = Box<dyn FnOnce(&mut Context, KeyEvent)>;
@@ -198,7 +198,7 @@ where
     })
 }
 
-use nelix_view::{align_view, Align};
+use nelix_view::{Align, align_view};
 
 /// MappableCommands are commands that can be bound to keys, executable in
 /// normal, insert or select mode.
@@ -1364,8 +1364,9 @@ fn selection_overlaps_document_link(
 fn resolve_document_link_request(
     editor: &Editor,
     link: &nelix_view::document::DocumentLink,
-) -> Option<impl Future<Output = nelix_lsp::Result<nelix_lsp::lsp::DocumentLink>> + Send + 'static>
-{
+) -> Option<
+    impl Future<Output = nelix_lsp::Result<nelix_lsp::lsp::DocumentLink>> + Send + 'static + use<>,
+> {
     let language_server = editor.language_server_by_id(link.language_server_id)?;
     let supports_resolve = language_server
         .capabilities()
@@ -1415,10 +1416,10 @@ fn goto_file_impl(cx: &mut Context, action: Action) {
                     if lsp_targets_seen.insert(target.clone()) {
                         lsp_targets.push(target);
                     }
-                } else if unresolved_links.insert((link.start, link.end, link.language_server_id)) {
-                    if let Some(request) = resolve_document_link_request(cx.editor, link) {
-                        resolve_requests.push(request);
-                    }
+                } else if unresolved_links.insert((link.start, link.end, link.language_server_id))
+                    && let Some(request) = resolve_document_link_request(cx.editor, link)
+                {
+                    resolve_requests.push(request);
                 }
             }
             if !matched {
@@ -1442,10 +1443,10 @@ fn goto_file_impl(cx: &mut Context, action: Action) {
             for request in resolve_requests {
                 match request.await {
                     Ok(link) => {
-                        if let Some(target) = link.target {
-                            if seen.insert(target.clone()) {
-                                targets.push(target);
-                            }
+                        if let Some(target) = link.target
+                            && seen.insert(target.clone())
+                        {
+                            targets.push(target);
                         }
                     }
                     Err(err) => log::warn!("Failed to resolve document link: {err}"),
@@ -6034,11 +6035,11 @@ fn vsplit_new(cx: &mut Context) {
 }
 
 fn wclose(cx: &mut Context) {
-    if cx.editor.tree.views().count() == 1 {
-        if let Err(err) = typed::buffers_remaining_impl(cx.editor) {
-            cx.editor.set_error(err.to_string());
-            return;
-        }
+    if cx.editor.tree.views().count() == 1
+        && let Err(err) = typed::buffers_remaining_impl(cx.editor)
+    {
+        cx.editor.set_error(err.to_string());
+        return;
     }
     let view_id = view!(cx.editor).id;
     // close current split
@@ -7109,11 +7110,7 @@ fn jump_to_label(cx: &mut Context, labels: Vec<Range>, behaviour: Movement) {
                         }
                     } else {
                         let to = primary_selection.to();
-                        if range.anchor > to {
-                            range.anchor
-                        } else {
-                            to
-                        }
+                        if range.anchor > to { range.anchor } else { to }
                     };
                     Range::new(anchor, range.head)
                 } else {

@@ -1,9 +1,9 @@
 use nelix_core::{
-    indent::{
-        indent_level_for_line, treesitter_format_changes, treesitter_indent_for_pos, IndentStyle,
-    },
-    syntax::{config::Configuration, Loader},
     Syntax, Transaction,
+    indent::{
+        IndentStyle, indent_level_for_line, treesitter_format_changes, treesitter_indent_for_pos,
+    },
+    syntax::{Loader, config::Configuration},
 };
 use nelix_stdx::rope::RopeSliceExt;
 use ropey::Rope;
@@ -149,9 +149,6 @@ fn test_indent_level_for_line_with_spaces_and_tabs() {
 #[test]
 fn test_treesitter_format_reindents_messy_rust() {
     let loader = Loader::new(indent_tests_config()).unwrap();
-    let mut runtime = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    runtime.push("../runtime");
-    std::env::set_var("NELIX_RUNTIME", runtime.to_str().unwrap());
     let language = loader.language_for_scope("source.rust").unwrap();
     let indent_style = IndentStyle::Spaces(4);
     let tab_width = 4;
@@ -189,9 +186,6 @@ fn test_treesitter_format_reindents_messy_rust() {
 #[test]
 fn test_new_line_after_trailing_comment_with_crlf() {
     let loader = Loader::new(indent_tests_config()).unwrap();
-    let mut runtime = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    runtime.push("../runtime");
-    std::env::set_var("NELIX_RUNTIME", runtime.to_str().unwrap());
     let language = loader.language_for_scope("source.cpp").unwrap();
     let query = loader.indent_query(language).unwrap();
     let doc = Rope::from_str("if (x) // c\r\n    foo();\r\n");
@@ -226,11 +220,6 @@ fn test_treesitter_indent(
 ) {
     let loader = Loader::new(indent_tests_config()).unwrap();
 
-    // set runtime path so we can find the queries
-    let mut runtime = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    runtime.push("../runtime");
-    std::env::set_var("NELIX_RUNTIME", runtime.to_str().unwrap());
-
     let language = loader.language_for_scope(lang_scope).unwrap();
     let language_config = loader.language(language).config();
     let indent_style = IndentStyle::from_str(&language_config.indent.as_ref().unwrap().unit);
@@ -262,8 +251,8 @@ fn test_treesitter_indent(
                 line.get_slice(..pos).is_some_and(|s| s == suggested_indent),
                 "Wrong indentation for file {:?} on line {}:\n\"{}\" (original line)\n\"{}\" (suggested indentation)\n",
                 test_name,
-                i+1,
-                line.slice(..line.len_chars()-1),
+                i + 1,
+                line.slice(..line.len_chars() - 1),
                 suggested_indent,
             );
         }

@@ -1,8 +1,8 @@
-use anyhow::{anyhow, bail, Error};
-use arc_swap::access::DynAccess;
+use anyhow::{Error, anyhow, bail};
 use arc_swap::ArcSwap;
-use futures_util::future::BoxFuture;
+use arc_swap::access::DynAccess;
 use futures_util::FutureExt;
+use futures_util::future::BoxFuture;
 use nelix_core::auto_pairs::AutoPairs;
 use nelix_core::chars::char_is_word;
 use nelix_core::command_line::Token;
@@ -20,8 +20,8 @@ use std::sync::OnceLock;
 use thiserror;
 
 use ::parking_lot::Mutex;
-use serde::de::{self, Deserialize, Deserializer};
 use serde::Serialize;
+use serde::de::{self, Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -34,21 +34,21 @@ use std::sync::{Arc, Weak};
 use std::time::SystemTime;
 
 use nelix_core::{
+    ChangeSet, Diagnostic, LineEnding, Range, Rope, RopeBuilder, Selection, Syntax, Transaction,
     editor_config::EditorConfig,
     encoding,
     history::{History, State, UndoKind},
-    indent::{auto_detect_indent_style, IndentStyle},
+    indent::{IndentStyle, auto_detect_indent_style},
     line_ending::auto_detect_line_ending,
     syntax::{self, config::LanguageConfiguration},
-    ChangeSet, Diagnostic, LineEnding, Range, Rope, RopeBuilder, Selection, Syntax, Transaction,
 };
 
 use crate::{
+    DocumentId, Editor, Theme, View, ViewId,
     editor::Config,
     events::{DocumentDidChange, SelectionDidChange},
     expansion,
     view::ViewPosition,
-    DocumentId, Editor, Theme, View, ViewId,
 };
 
 /// 8kB of buffer space for encoding and decoding `Rope`s.
@@ -743,7 +743,7 @@ where
     *mut_ref = f(mem::take(mut_ref));
 }
 
-use nelix_lsp::{lsp, Client, LanguageServerId, LanguageServerName};
+use nelix_lsp::{Client, LanguageServerId, LanguageServerName, lsp};
 use nelix_stdx::Url;
 
 impl Document {
@@ -1114,20 +1114,20 @@ impl Document {
                     if force {
                         std::fs::DirBuilder::new().recursive(true).create(parent)?;
                     } else {
-                        bail!("can't save file, parent directory does not exist (use :w! to create it)");
+                        bail!(
+                            "can't save file, parent directory does not exist (use :w! to create it)"
+                        );
                     }
                 }
             }
 
             // Protect against overwriting changes made externally
-            if check_mtime {
-                if let Ok(metadata) = fs::metadata(&path).await {
-                    if let Ok(mtime) = metadata.modified() {
-                        if last_saved_time < mtime {
-                            bail!("file modified by an external process, use :w! to overwrite");
-                        }
-                    }
-                }
+            if check_mtime
+                && let Ok(metadata) = fs::metadata(&path).await
+                && let Ok(mtime) = metadata.modified()
+                && last_saved_time < mtime
+            {
+                bail!("file modified by an external process, use :w! to overwrite");
             }
             let write_path = tokio::fs::read_link(&path)
                 .await
@@ -1315,10 +1315,10 @@ impl Document {
     }
 
     pub fn detect_editor_config(&mut self) {
-        if self.config.load().editor_config {
-            if let Some(path) = self.path.as_ref() {
-                self.editor_config = EditorConfig::find(path);
-            }
+        if self.config.load().editor_config
+            && let Some(path) = self.path.as_ref()
+        {
+            self.editor_config = EditorConfig::find(path);
         }
     }
 
@@ -1328,12 +1328,18 @@ impl Document {
                 Ok(metadata) => match metadata.modified() {
                     Ok(mtime) => mtime,
                     Err(err) => {
-                        log::debug!("Could not fetch file system's mtime, falling back to current system time: {}", err);
+                        log::debug!(
+                            "Could not fetch file system's mtime, falling back to current system time: {}",
+                            err
+                        );
                         SystemTime::now()
                     }
                 },
                 Err(err) => {
-                    log::debug!("Could not fetch file system's mtime, falling back to current system time: {}", err);
+                    log::debug!(
+                        "Could not fetch file system's mtime, falling back to current system time: {}",
+                        err
+                    );
                     SystemTime::now()
                 }
             },
@@ -2035,11 +2041,7 @@ impl Document {
         self.language_config().into_iter().flat_map(move |config| {
             config.language_servers.iter().filter_map(move |features| {
                 let ls = &**self.language_servers.get(&features.name)?;
-                if ls.is_initialized() {
-                    Some(ls)
-                } else {
-                    None
-                }
+                if ls.is_initialized() { Some(ls) } else { None }
             })
         })
     }
@@ -2290,12 +2292,11 @@ impl Document {
             }
         });
 
-        if let Some(lang_conf) = language_config {
-            if let Some(severity) = severity {
-                if severity < lang_conf.diagnostic_severity {
-                    return None;
-                }
-            }
+        if let Some(lang_conf) = language_config
+            && let Some(severity) = severity
+            && severity < lang_conf.diagnostic_severity
+        {
+            return None;
         };
         use nelix_core::diagnostic::{DiagnosticTag, NumberOrString};
 
@@ -2308,16 +2309,13 @@ impl Document {
         };
 
         let tags = if let Some(tags) = &diagnostic.tags {
-            let new_tags = tags
-                .iter()
+            tags.iter()
                 .filter_map(|tag| match *tag {
                     lsp::DiagnosticTag::DEPRECATED => Some(DiagnosticTag::Deprecated),
                     lsp::DiagnosticTag::UNNECESSARY => Some(DiagnosticTag::Unnecessary),
                     _ => None,
                 })
-                .collect();
-
-            new_tags
+                .collect()
         } else {
             Vec::new()
         };
@@ -2629,7 +2627,7 @@ mod test {
 
     #[test]
     fn changeset_to_changes_ignore_line_endings() {
-        use nelix_lsp::{lsp, Client, OffsetEncoding};
+        use nelix_lsp::{Client, OffsetEncoding, lsp};
         let text = Rope::from("hello\r\nworld");
         let mut doc = Document::from(
             text,
@@ -2668,7 +2666,7 @@ mod test {
 
     #[test]
     fn changeset_to_changes() {
-        use nelix_lsp::{lsp, Client, OffsetEncoding};
+        use nelix_lsp::{Client, OffsetEncoding, lsp};
         let text = Rope::from("hello");
         let mut doc = Document::from(
             text,

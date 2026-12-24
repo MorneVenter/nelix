@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
-use nelix_core::doc_formatter::FormattedGrapheme;
 use nelix_core::Position;
+use nelix_core::doc_formatter::FormattedGrapheme;
 use nelix_view::editor::CursorCache;
 
 use crate::ui::document::{LinePos, TextRenderer};

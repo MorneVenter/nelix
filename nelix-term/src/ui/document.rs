@@ -1,11 +1,11 @@
 use std::{borrow::Cow, cmp::min};
 
 use nelix_core::doc_formatter::{DocumentFormatter, FormattedGrapheme, GraphemeSource, TextFormat};
-use nelix_core::graphemes::{render_grapheme, Grapheme};
+use nelix_core::graphemes::{Grapheme, render_grapheme};
 use nelix_core::str_utils::char_to_byte_idx;
 use nelix_core::syntax::{self, HighlightEvent, Highlighter, OverlayHighlights};
 use nelix_core::text_annotations::TextAnnotations;
-use nelix_core::{visual_offset_from_block, Position, RopeSlice};
+use nelix_core::{Position, RopeSlice, visual_offset_from_block};
 use nelix_stdx::rope::RopeSliceExt;
 use nelix_view::editor::{WhitespaceConfig, WhitespaceRenderValue};
 use nelix_view::graphics::Rect;

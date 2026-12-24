@@ -1,8 +1,8 @@
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime};
 use std::{
     collections::HashSet,
@@ -756,10 +756,10 @@ fn needs_recompile(
     if mtime(parser_c_path)? > lib_mtime {
         return Ok(true);
     }
-    if let Some(scanner_path) = scanner_path {
-        if mtime(scanner_path)? > lib_mtime {
-            return Ok(true);
-        }
+    if let Some(scanner_path) = scanner_path
+        && mtime(scanner_path)? > lib_mtime
+    {
+        return Ok(true);
     }
     Ok(false)
 }

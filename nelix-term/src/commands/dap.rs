@@ -2,7 +2,7 @@ use super::{Context, Editor};
 use crate::{
     compositor::{self, Compositor},
     job::{Callback, Jobs},
-    ui::{self, overlay::overlaid, Picker, Popup, Prompt, PromptEvent, Text},
+    ui::{self, Picker, Popup, Prompt, PromptEvent, Text, overlay::overlaid},
 };
 use dap::{StackFrame, Thread, ThreadStates};
 use nelix_core::syntax::config::{DebugConfigCompletion, DebugTemplate};
@@ -10,7 +10,7 @@ use nelix_dap::{self as dap, requests::TerminateArguments};
 use nelix_lsp::block_on;
 use nelix_view::editor::Breakpoint;
 
-use serde_json::{to_value, Value};
+use serde_json::{Value, to_value};
 use tui::text::Spans;
 
 use std::collections::HashMap;
@@ -203,13 +203,13 @@ fn prepare_dap_params(template: &DebugTemplate, params: &[std::borrow::Cow<str>]
         .enumerate()
         .map(|(i, x)| {
             let mut param = x.to_string();
-            if let Some(DebugConfigCompletion::Advanced(cfg)) = template.completion.get(i) {
-                if matches!(cfg.completion.as_deref(), Some("filename" | "directory")) {
-                    param = std::fs::canonicalize(x.as_ref())
-                        .ok()
-                        .and_then(|pb| pb.into_os_string().into_string().ok())
-                        .unwrap_or_else(|| x.to_string());
-                }
+            if let Some(DebugConfigCompletion::Advanced(cfg)) = template.completion.get(i)
+                && matches!(cfg.completion.as_deref(), Some("filename" | "directory"))
+            {
+                param = std::fs::canonicalize(x.as_ref())
+                    .ok()
+                    .and_then(|pb| pb.into_os_string().into_string().ok())
+                    .unwrap_or_else(|| x.to_string());
             }
             param
         })

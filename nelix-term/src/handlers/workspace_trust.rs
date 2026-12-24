@@ -6,7 +6,7 @@ use std::{
 
 use nelix_event::register_hook;
 use nelix_loader::workspace_trust::TrustStatus;
-use nelix_view::{events::DocumentDidOpen, handlers::Handlers, DocumentId};
+use nelix_view::{DocumentId, events::DocumentDidOpen, handlers::Handlers};
 
 use crate::{compositor::Compositor, job, ui};
 

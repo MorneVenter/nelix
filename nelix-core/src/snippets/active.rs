@@ -1,13 +1,13 @@
 use std::ops::{Index, IndexMut};
 
 use foldhash::HashSet;
-use nelix_stdx::range::{is_exact_subset, is_subset};
 use nelix_stdx::Range;
+use nelix_stdx::range::{is_exact_subset, is_subset};
 use ropey::Rope;
 
 use crate::movement::Direction;
-use crate::snippets::render::{RenderedSnippet, Tabstop};
 use crate::snippets::TabstopIdx;
+use crate::snippets::render::{RenderedSnippet, Tabstop};
 use crate::{Assoc, ChangeSet, Selection, Transaction};
 
 pub struct ActiveSnippet {
@@ -214,10 +214,10 @@ impl ActiveSnippet {
         let current = self.current_tabstop.0;
         let added = snippet.tabstops.len() - 1;
         for tabstop in &mut self.tabstops {
-            if let Some(parent) = &mut tabstop.parent {
-                if parent.0 > current {
-                    parent.0 += added;
-                }
+            if let Some(parent) = &mut tabstop.parent
+                && parent.0 > current
+            {
+                parent.0 += added;
             }
         }
         let parent = self[self.current_tabstop].parent;

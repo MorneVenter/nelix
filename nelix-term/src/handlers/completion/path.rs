@@ -6,14 +6,14 @@ use std::{
     sync::Arc,
 };
 
-use nelix_core::{self as core, completion::CompletionProvider, Selection};
+use nelix_core::{self as core, Selection, completion::CompletionProvider};
 use nelix_event::TaskHandle;
-use nelix_stdx::path::{self, canonicalize, fold_home_dir, get_path_suffix};
 use nelix_stdx::Url;
-use nelix_view::{document::SavePoint, handlers::completion::ResponseContext, Document};
+use nelix_stdx::path::{self, canonicalize, fold_home_dir, get_path_suffix};
+use nelix_view::{Document, document::SavePoint, handlers::completion::ResponseContext};
 
 use crate::handlers::completion::{
-    item::CompletionResponse, local_completion_transaction, CompletionItem, CompletionItems,
+    CompletionItem, CompletionItems, item::CompletionResponse, local_completion_transaction,
 };
 
 pub(crate) fn path_completion(
@@ -21,7 +21,7 @@ pub(crate) fn path_completion(
     doc: &Document,
     handle: TaskHandle,
     savepoint: Arc<SavePoint>,
-) -> Option<impl FnOnce() -> CompletionResponse> {
+) -> Option<impl FnOnce() -> CompletionResponse + use<>> {
     if !doc.path_completion_enabled() {
         return None;
     }
@@ -216,9 +216,9 @@ fn path_kind(md: &fs::Metadata) -> &'static str {
 #[cfg(test)]
 mod tests {
     use arc_swap::ArcSwap;
-    use nelix_core::{syntax, Range, Rope};
+    use nelix_core::{Range, Rope, syntax};
     use nelix_event::TaskController;
-    use nelix_view::{editor::GutterConfig, View};
+    use nelix_view::{View, editor::GutterConfig};
 
     use super::*;
 

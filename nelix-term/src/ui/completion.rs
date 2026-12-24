@@ -1,24 +1,24 @@
 use crate::handlers::completion::LspCompletionItem;
-use crate::ui::{menu, Markdown, Menu, Popup, PromptEvent};
+use crate::ui::{Markdown, Menu, Popup, PromptEvent, menu};
 use crate::{
     compositor::{Component, Context, Event, EventResult},
     handlers::completion::{
-        trigger_auto_completion, CompletionItem, CompletionResponse, ResolveHandler,
+        CompletionItem, CompletionResponse, ResolveHandler, trigger_auto_completion,
     },
 };
 use nelix_core::snippets::{ActiveSnippet, RenderedSnippet, Snippet};
-use nelix_core::{self as core, chars, fuzzy::MATCHER, Assoc, Change, Transaction};
-use nelix_lsp::{lsp, util, OffsetEncoding};
+use nelix_core::{self as core, Assoc, Change, Transaction, chars, fuzzy::MATCHER};
+use nelix_lsp::{OffsetEncoding, lsp, util};
+use nelix_view::{Document, Editor, graphics::Rect};
 use nelix_view::{
+    ViewId,
     editor::CompleteAction,
     handlers::lsp::SignatureHelpInvoked,
     theme::{Color, Modifier, Style},
-    ViewId,
 };
-use nelix_view::{graphics::Rect, Document, Editor};
 use nucleo::{
-    pattern::{Atom, AtomKind, CaseMatching, Normalization},
     Config, Utf32Str,
+    pattern::{Atom, AtomKind, CaseMatching, Normalization},
 };
 use tui::text::Spans;
 use tui::{buffer::Buffer as Surface, text::Span};
@@ -219,13 +219,13 @@ impl Completion {
                             let language_server = language_server!(item);
 
                             // resolve item if not yet resolved
-                            if !item.resolved {
-                                if let Some(resolved_item) = Self::resolve_completion_item(
+                            if !item.resolved
+                                && let Some(resolved_item) = Self::resolve_completion_item(
                                     language_server,
                                     item.item.clone(),
-                                ) {
-                                    item.item = resolved_item;
-                                }
+                                )
+                            {
+                                item.item = resolved_item;
                             };
 
                             let encoding = language_server.offset_encoding();
@@ -269,31 +269,31 @@ impl Completion {
                     });
 
                     // TODO: add additional _edits to completion_changes?
-                    if let Some((additional_edits, offset_encoding)) = additional_edits {
-                        if !additional_edits.is_empty() {
-                            // The spec places these in the text before the completion.
-                            let edits = util::generate_transaction_from_edits(
-                                &original,
-                                additional_edits,
-                                offset_encoding, // TODO: should probably transcode in Client
-                            );
-                            let completion = transaction.changes();
-                            let changes: Vec<_> = edits
-                                .changes_iter()
-                                .map(|(from, to, text)| {
-                                    if from == to {
-                                        let pos = completion.map_pos(from, Assoc::Before);
-                                        (pos, pos, text)
-                                    } else {
-                                        let from = completion.map_pos(from, Assoc::After);
-                                        let to = completion.map_pos(to, Assoc::Before).max(from);
-                                        (from, to, text)
-                                    }
-                                })
-                                .collect();
-                            let transaction = Transaction::change(doc.text(), changes.into_iter());
-                            doc.apply(&transaction, view.id);
-                        }
+                    if let Some((additional_edits, offset_encoding)) = additional_edits
+                        && !additional_edits.is_empty()
+                    {
+                        // The spec places these in the text before the completion.
+                        let edits = util::generate_transaction_from_edits(
+                            &original,
+                            additional_edits,
+                            offset_encoding, // TODO: should probably transcode in Client
+                        );
+                        let completion = transaction.changes();
+                        let changes: Vec<_> = edits
+                            .changes_iter()
+                            .map(|(from, to, text)| {
+                                if from == to {
+                                    let pos = completion.map_pos(from, Assoc::Before);
+                                    (pos, pos, text)
+                                } else {
+                                    let from = completion.map_pos(from, Assoc::After);
+                                    let to = completion.map_pos(to, Assoc::Before).max(from);
+                                    (from, to, text)
+                                }
+                            })
+                            .collect();
+                        let transaction = Transaction::change(doc.text(), changes.into_iter());
+                        doc.apply(&transaction, view.id);
                     }
                     if let Some((command, server_id)) = command {
                         editor.execute_lsp_command(command, server_id);

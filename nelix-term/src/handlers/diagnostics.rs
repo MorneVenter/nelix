@@ -5,18 +5,18 @@ use std::time::Duration;
 use tokio::time::Instant;
 use tokio_stream::StreamExt;
 
+use nelix_core::Uri;
 use nelix_core::diagnostic::DiagnosticProvider;
 use nelix_core::syntax::config::LanguageServerFeature;
-use nelix_core::Uri;
 use nelix_event::{cancelable_future, register_hook, send_blocking};
-use nelix_lsp::{lsp, LanguageServerId};
+use nelix_lsp::{LanguageServerId, lsp};
 use nelix_view::document::Mode;
 use nelix_view::events::{
     DiagnosticsDidChange, DocumentDidChange, DocumentDidOpen, LanguageServerInitialized,
 };
+use nelix_view::handlers::Handlers;
 use nelix_view::handlers::diagnostics::DiagnosticEvent;
 use nelix_view::handlers::lsp::{PullAllDocumentsDiagnosticsEvent, PullDiagnosticsEvent};
-use nelix_view::handlers::Handlers;
 use nelix_view::{DocumentId, Editor};
 
 use crate::events::OnModeSwitch;

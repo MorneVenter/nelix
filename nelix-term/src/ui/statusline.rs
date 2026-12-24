@@ -1,12 +1,12 @@
 use nelix_core::indent::IndentStyle;
-use nelix_core::{coords_at_pos, encoding, unicode::width::UnicodeWidthStr, Position};
+use nelix_core::{Position, coords_at_pos, encoding, unicode::width::UnicodeWidthStr};
 use nelix_lsp::lsp::DiagnosticSeverity;
 use nelix_view::document::DEFAULT_LANGUAGE_NAME;
 use nelix_view::{
+    Document, Editor, View,
     document::{Mode, SCRATCH_BUFFER_NAME},
     graphics::Rect,
     theme::Style,
-    Document, Editor, View,
 };
 
 use crate::ui::ProgressSpinners;
