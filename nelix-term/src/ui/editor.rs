@@ -310,18 +310,25 @@ impl EditorView {
         theme: &Theme,
         loader: &syntax::Loader,
     ) -> Option<OverlayHighlights> {
-        let syntax = doc.syntax()?;
+        let recent = doc.recent_syntax()?;
         let text = doc.text().slice(..);
         let row = text.char_to_line(anchor.min(text.len_chars()));
-        let visible_range = Self::viewport_byte_range(text, row, height);
+        let visible_range =
+            recent.byte_range_to_tree(text, Self::viewport_byte_range(text, row, height));
         let start = syntax::child_for_byte_range(
-            &syntax.tree().root_node(),
+            &recent.syntax.tree().root_node(),
             visible_range.start as u32..visible_range.end as u32,
         )
         .map_or(visible_range.start as u32, |node| node.start_byte());
         let range = start..visible_range.end as u32;
 
-        Some(syntax.rainbow_highlights(text, theme.rainbow_length(), loader, range))
+        let highlights = recent.syntax.rainbow_highlights(
+            recent.text(text),
+            theme.rainbow_length(),
+            loader,
+            range,
+        );
+        Some(recent.overlay_to_current(highlights))
     }
 
     /// Get highlight spans for document diagnostics
@@ -619,12 +626,17 @@ impl EditorView {
         theme: &Theme,
     ) -> Option<OverlayHighlights> {
         // Highlight matching braces
-        let syntax = doc.syntax()?;
+        let recent = doc.recent_syntax()?;
         let highlight = theme.find_highlight_exact("ui.cursor.match")?;
         let text = doc.text().slice(..);
-        let pos = doc.selection(view.id).primary().cursor(text);
-        let pos = nelix_core::match_brackets::find_matching_bracket(syntax, text, pos)?;
-        Some(OverlayHighlights::single(highlight, pos..pos + 1))
+        let pos = recent.to_tree(doc.selection(view.id).primary().cursor(text));
+        let pos = nelix_core::match_brackets::find_matching_bracket(
+            recent.syntax,
+            recent.text(text),
+            pos,
+        )?;
+        let pos = recent.to_current(pos);
+        (pos < text.len_chars()).then(|| OverlayHighlights::single(highlight, pos..pos + 1))
     }
 
     pub fn tabstop_highlights(doc: &Document, theme: &Theme) -> Option<OverlayHighlights> {

@@ -51,6 +51,11 @@ use crate::{
     view::ViewPosition,
 };
 
+mod parsing;
+
+use parsing::DocumentSyntax;
+pub use parsing::RecentSyntax;
+
 /// 8kB of buffer space for encoding and decoding `Rope`s.
 const BUF_SIZE: usize = 8192;
 
@@ -179,7 +184,7 @@ pub struct Document {
     /// The document's default line ending.
     pub line_ending: LineEnding,
 
-    pub syntax: Option<Syntax>,
+    syntax: Option<DocumentSyntax>,
     /// Corresponding language scope name. Usually `source.<lang>`.
     pub language: Option<Arc<LanguageConfiguration>>,
 
@@ -1023,7 +1028,7 @@ impl Document {
             return None;
         }
         // Without a formatter, fix the indentation using the indent query.
-        let syntax = self.syntax.as_ref()?;
+        let syntax = self.syntax()?;
         let loader = self.syn_loader.load_full();
         let query = loader.indent_query(syntax.root_language())?;
         let changes = nelix_core::indent::treesitter_format_changes(
@@ -1277,7 +1282,7 @@ impl Document {
 
     /// Detect the programming language based on the file type.
     pub fn detect_language(&mut self, loader: &syntax::Loader) {
-        self.set_language(self.detect_language_config(loader), loader);
+        self.set_language(self.detect_language_config(loader));
     }
 
     /// Detect the programming language based on the file type.
@@ -1440,20 +1445,15 @@ impl Document {
     pub fn set_language(
         &mut self,
         language_config: Option<Arc<syntax::config::LanguageConfiguration>>,
-        loader: &syntax::Loader,
     ) {
         self.language = language_config;
-        self.syntax = self.language.as_ref().and_then(|config| {
-            Syntax::new(self.text.slice(..), config.language(), loader)
-                .map_err(|err| {
-                    // `NoRootConfig` means that there was an issue loading the language/syntax
-                    // config for the root language of the document. An error must have already
-                    // been logged by `LanguageData::syntax_config`.
-                    if err != syntax::HighlighterError::NoRootConfig {
-                        log::warn!("Error building syntax for '{}': {err}", self.display_name());
-                    }
-                })
-                .ok()
+        self.syntax = self.language.as_ref().map(|config| {
+            DocumentSyntax::parse(
+                self.text.clone(),
+                config.language(),
+                self.syn_loader.load_full(),
+                self.display_name().into_owned(),
+            )
         });
     }
 
@@ -1468,7 +1468,7 @@ impl Document {
             .language_for_name(language_id)
             .ok_or_else(|| anyhow!("invalid language id: {}", language_id))?;
         let config = loader.language(language).config().clone();
-        self.set_language(Some(config), loader);
+        self.set_language(Some(config));
         Ok(())
     }
 
@@ -1592,16 +1592,8 @@ impl Document {
 
         // update tree-sitter syntax tree
         if let Some(syntax) = &mut self.syntax {
-            let loader = self.syn_loader.load();
-            if let Err(err) = syntax.update(
-                old_doc.slice(..),
-                self.text.slice(..),
-                transaction.changes(),
-                &loader,
-            ) {
-                log::error!("TS parser failed, disabling TS for the current buffer: {err}");
-                self.syntax = None;
-            }
+            let loader = self.syn_loader.load_full();
+            syntax.update(&old_doc, &self.text, transaction.changes(), loader);
         }
 
         // TODO: all of that should likely just be hooks
@@ -2107,10 +2099,20 @@ impl Document {
         self.version_control_head = version_control_head;
     }
 
-    #[inline]
-    /// Tree-sitter AST tree
+    /// The syntax tree of the current text. Waits until it is parsed, so code that runs for every
+    /// key press or frame should use [`Self::recent_syntax`].
     pub fn syntax(&self) -> Option<&Syntax> {
-        self.syntax.as_ref()
+        self.syntax.as_ref()?.current()
+    }
+
+    /// The newest syntax tree that is ready, which may be for slightly older text.
+    pub fn recent_syntax(&self) -> Option<RecentSyntax<'_>> {
+        self.syntax.as_ref()?.recent()
+    }
+
+    /// Whether the document has been parsed, or is being parsed.
+    pub fn is_parsed(&self) -> bool {
+        self.syntax.is_some()
     }
 
     /// The width that the tab character is rendered at
@@ -2408,12 +2410,14 @@ impl Document {
             }
         }
 
-        self.syntax
-            .as_ref()
-            .and_then(|syntax| {
+        self.recent_syntax()
+            .and_then(|recent| {
+                let text = self.text().slice(..);
                 let selection = self.selection(view.id).primary();
-                let (start, end) = selection.into_byte_range(self.text().slice(..));
-                let layer = syntax.layer_for_byte_range(start as u32, end as u32);
+                let (start, end) = selection.into_byte_range(text);
+                let range = recent.byte_range_to_tree(text, start..end);
+                let syntax = recent.syntax;
+                let layer = syntax.layer_for_byte_range(range.start as u32, range.end as u32);
 
                 let lang_config = loader.language(syntax.layer(layer).language).config();
                 lang_config.auto_pairs.as_ref()

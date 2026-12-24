@@ -30,6 +30,9 @@ const TIME_LIMIT: Duration = Duration::from_secs(4);
 /// How long the editor has to be silent before the next key is sent.
 const QUIET: Duration = Duration::from_millis(20);
 
+/// How long the editor has to be silent before it counts as done with the first screen.
+const SETTLED: Duration = Duration::from_millis(500);
+
 /// A result has to be slower than the baseline by both of these to count as a regression, so
 /// that noise in a very fast measurement doesn't.
 const REGRESSION_FACTOR: f64 = 1.5;
@@ -145,6 +148,21 @@ impl Session {
         Ok(milliseconds(self.last_read - self.started))
     }
 
+    /// Waits for the first screen to be complete, including its colors, and returns the time since
+    /// the process started.
+    fn highlighted_frame(&mut self) -> Result<f64, DynError> {
+        let mut complete = self.first_frame()?;
+        self.pending.clear();
+        while self.read(SETTLED)? {
+            // A frame that only moves the cursor is much smaller.
+            if self.pending.len() > 1000 {
+                complete = milliseconds(self.last_read - self.started);
+            }
+            self.pending.clear();
+        }
+        Ok(complete)
+    }
+
     /// Sends one key and returns the time until its frame is complete.
     fn press(&mut self, key: &[u8]) -> Result<f64, DynError> {
         self.settle()?;
@@ -253,6 +271,12 @@ fn measure(nlx: &Path, samples: &Samples) -> Result<Vec<Measurement>, DynError> 
         startup.push(start(&samples.source)?.first_frame()?);
     }
     record("Startup", "ms", median(startup));
+
+    let mut highlighted = Vec::new();
+    for _ in 0..5 {
+        highlighted.push(start(&samples.source)?.highlighted_frame()?);
+    }
+    record("Startup, until highlighted", "ms", median(highlighted));
 
     let mut session = start(&samples.source)?;
     session.first_frame()?;

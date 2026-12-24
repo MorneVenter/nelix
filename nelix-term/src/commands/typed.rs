@@ -2409,7 +2409,7 @@ fn language(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> any
 
     let loader = cx.editor.syn_loader.load();
     if &args[0] == DEFAULT_LANGUAGE_NAME {
-        doc.set_language(None, &loader)
+        doc.set_language(None)
     } else {
         doc.set_language_by_language_id(&args[0], &loader)?;
     }

@@ -3,7 +3,7 @@ use std::{borrow::Cow, cmp::min};
 use nelix_core::doc_formatter::{DocumentFormatter, FormattedGrapheme, GraphemeSource, TextFormat};
 use nelix_core::graphemes::{Grapheme, render_grapheme};
 use nelix_core::str_utils::char_to_byte_idx;
-use nelix_core::syntax::{self, HighlightEvent, Highlighter, OverlayHighlights, Syntax};
+use nelix_core::syntax::{self, HighlightEvent, Highlighter, OverlayHighlights};
 use nelix_core::text_annotations::TextAnnotations;
 use nelix_core::{Position, RopeSlice, visual_offset_from_block};
 use nelix_stdx::rope::RopeSliceExt;
@@ -11,7 +11,7 @@ use nelix_view::editor::{WhitespaceConfig, WhitespaceRenderValue};
 use nelix_view::graphics::Rect;
 use nelix_view::theme::Style;
 use nelix_view::view::ViewPosition;
-use nelix_view::{Document, Theme};
+use nelix_view::{Document, Theme, document::RecentSyntax};
 use tui::buffer::Buffer as Surface;
 
 use crate::ui::{EditorView, text_decorations::DecorationManager};
@@ -502,13 +502,15 @@ impl<'a> TextRenderer<'a> {
 }
 
 struct SyntaxHighlighter<'h, 't> {
-    syntax: Option<(&'h Syntax, &'h syntax::Loader)>,
+    recent: Option<RecentSyntax<'h>>,
+    loader: &'h syntax::Loader,
     inner: Option<Highlighter<'h>>,
-    text: RopeSlice<'h>,
+    /// The text that the syntax tree belongs to. Byte offsets are offsets in this text.
+    tree_text: RopeSlice<'h>,
     /// The end of the last visible line.
     end_byte: usize,
-    /// The character index of the next highlight event, or `usize::MAX` if the highlighter is
-    /// finished.
+    /// The character index of the next highlight event in the document, or `usize::MAX` if the
+    /// highlighter is finished.
     pos: usize,
     theme: &'t Theme,
     text_style: Style,
@@ -526,11 +528,18 @@ impl<'h, 't> SyntaxHighlighter<'h, 't> {
     ) -> Self {
         let text = doc.text().slice(..);
         let row = text.char_to_line(anchor.min(text.len_chars()));
-        let visible = EditorView::viewport_byte_range(text, row, viewport_height);
+        let mut visible = EditorView::viewport_byte_range(text, row, viewport_height);
+        let mut tree_text = text;
+        let recent = doc.recent_syntax();
+        if let Some(recent) = &recent {
+            visible = recent.byte_range_to_tree(text, visible);
+            tree_text = recent.text(text);
+        }
         let mut highlighter = Self {
-            syntax: doc.syntax().map(|syntax| (syntax, loader)),
+            recent,
+            loader,
             inner: None,
-            text,
+            tree_text,
             end_byte: visible.end,
             pos: 0,
             theme,
@@ -542,8 +551,12 @@ impl<'h, 't> SyntaxHighlighter<'h, 't> {
     }
 
     fn restart(&mut self, start_byte: usize) {
-        self.inner = self.syntax.map(|(syntax, loader)| {
-            syntax.highlighter(self.text, loader, start_byte as u32..self.end_byte as u32)
+        self.inner = self.recent.as_ref().map(|recent| {
+            recent.syntax.highlighter(
+                self.tree_text,
+                self.loader,
+                start_byte as u32..self.end_byte as u32,
+            )
         });
         self.style = self.text_style;
         self.update_pos();
@@ -554,8 +567,10 @@ impl<'h, 't> SyntaxHighlighter<'h, 't> {
         /// How much skipped text makes starting again faster than going through its highlights.
         const RESTART_DISTANCE: usize = 1024;
 
-        if char_idx.saturating_sub(self.pos) > RESTART_DISTANCE {
-            self.restart(self.text.char_to_byte(char_idx));
+        if let Some(recent) = &self.recent
+            && char_idx.saturating_sub(self.pos) > RESTART_DISTANCE
+        {
+            self.restart(self.tree_text.char_to_byte(recent.to_tree(char_idx)));
         }
         while char_idx >= self.pos {
             self.advance();
@@ -566,13 +581,16 @@ impl<'h, 't> SyntaxHighlighter<'h, 't> {
         self.pos = self
             .inner
             .as_ref()
-            .and_then(|highlighter| {
+            .zip(self.recent.as_ref())
+            .and_then(|(highlighter, recent)| {
                 let next_byte_idx = highlighter.next_event_offset();
                 (next_byte_idx != u32::MAX).then(|| {
                     // Move the byte index to the nearest character boundary (rounding up) and
                     // convert it to a character index.
-                    self.text
-                        .byte_to_char(self.text.ceil_char_boundary(next_byte_idx as usize))
+                    let char_idx = self
+                        .tree_text
+                        .byte_to_char(self.tree_text.ceil_char_boundary(next_byte_idx as usize));
+                    recent.to_current(char_idx)
                 })
             })
             .unwrap_or(usize::MAX);

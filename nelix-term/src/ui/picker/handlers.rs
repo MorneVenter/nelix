@@ -65,47 +65,18 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> AsyncHook
                 return;
             };
 
-            if doc.syntax().is_some() {
+            if doc.is_parsed() {
                 return;
             }
 
-            let Some(language) = doc.language_config().map(|config| config.language()) else {
-                return;
-            };
-
-            let loader = editor.syn_loader.load();
-            let text = doc.text().clone();
-
-            tokio::task::spawn_blocking(move || {
-                let syntax = match nelix_core::Syntax::new(text.slice(..), language, &loader) {
-                    Ok(syntax) => syntax,
-                    Err(err) => {
-                        log::info!("highlighting picker preview failed: {err}");
-                        return;
-                    }
-                };
-
-                job::dispatch_blocking(move |editor, compositor| {
-                    let Some(Overlay {
-                        content: picker, ..
-                    }) = compositor.find::<Overlay<Picker<T, D>>>()
-                    else {
-                        log::info!("picker closed before syntax highlighting finished");
-                        return;
-                    };
-                    let Some(CachedPreview::Document(doc)) = picker.preview_cache.get_mut(&path)
-                    else {
-                        return;
-                    };
-                    let diagnostics = nelix_view::Editor::doc_diagnostics(
-                        &editor.language_servers,
-                        &editor.diagnostics,
-                        doc,
-                    );
-                    doc.replace_diagnostics(diagnostics, &[], None);
-                    doc.syntax = Some(syntax);
-                });
-            });
+            let language = doc.language.clone();
+            doc.set_language(language);
+            let diagnostics = nelix_view::Editor::doc_diagnostics(
+                &editor.language_servers,
+                &editor.diagnostics,
+                doc,
+            );
+            doc.replace_diagnostics(diagnostics, &[], None);
         });
     }
 }
