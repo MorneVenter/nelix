@@ -885,7 +885,7 @@ impl Document {
     }
 
     /// The same as [`format`], but only returns formatting changes if auto-formatting
-    /// is configured. It gives up after [`AUTO_FORMAT_TIMEOUT`], because saving waits for it.
+    /// is configured. It gives up after `AUTO_FORMAT_TIMEOUT`, because saving waits for it.
     pub fn auto_format(
         &self,
         editor: &Editor,
