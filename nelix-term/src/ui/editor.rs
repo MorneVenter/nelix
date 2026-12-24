@@ -957,6 +957,10 @@ impl EditorView {
         let mut commands = commands.into_iter();
         while let Some(command) = commands.next() {
             command.execute(cxt);
+            // The command closed the last view, there is nothing left to act on.
+            if cxt.editor.should_close() {
+                return;
+            }
             nelix_event::dispatch(PostCommand {
                 command: &command,
                 cx: cxt,
@@ -981,6 +985,16 @@ impl EditorView {
             }
 
             last_mode = current_mode;
+
+            // Commands like `:reload` or `:sh` need the file that `:write` before them writes in
+            // the background.
+            if let Some(commands::MappableCommand::Typable { .. }) = commands.as_slice().first()
+                && (cxt.editor.write_count > 0 || !cxt.jobs.wait_futures.is_empty())
+                && let Err(err) = cxt.block_try_flush_writes()
+            {
+                cxt.editor.set_error(err.to_string());
+                return;
+            }
 
             if cxt.jobs.foreground.is_running() && commands.len() > 0 {
                 let rest = commands.collect();
@@ -1083,6 +1097,9 @@ impl EditorView {
     /// Repeats the last insert, continuing from where `repeat` left off.
     fn repeat_insert(&mut self, cxt: &mut commands::Context, mut repeat: InsertRepeat) {
         loop {
+            if cxt.editor.should_close() {
+                return;
+            }
             match repeat.events.next() {
                 Some(event) => self.repeat_insert_event(cxt, event, &mut repeat),
                 None if repeat.count == 0 => return,
@@ -1578,6 +1595,11 @@ impl Component for EditorView {
         event: &Event,
         context: &mut crate::compositor::Context,
     ) -> EventResult {
+        // A macro can close the last view and go on.
+        if context.editor.should_close() {
+            return EventResult::Ignored(None);
+        }
+
         let mut cx = commands::Context {
             editor: context.editor,
             count: None,

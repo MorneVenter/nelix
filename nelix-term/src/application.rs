@@ -259,6 +259,10 @@ impl Application {
     }
 
     async fn render(&mut self) {
+        // Without a view there is nothing to draw, and the editor is about to exit.
+        if self.editor.should_close() {
+            return;
+        }
         if !self.jobs.foreground.is_interactive() {
             // It is drawn when the program finishes or has run for a while.
             self.editor.needs_redraw = false;
