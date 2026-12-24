@@ -2,7 +2,7 @@
 mod test {
     mod helpers;
 
-    use nelix_core::{syntax::config::AutoPairConfig, Selection};
+    use nelix_core::{Selection, syntax::config::AutoPairConfig};
     use nelix_term::config::Config;
 
     use indoc::indoc;
@@ -20,5 +20,6 @@ mod test {
     mod commands;
     mod completion;
     mod movement;
+    mod scrolling;
     mod splits;
 }

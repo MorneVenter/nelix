@@ -1,6 +1,6 @@
 use std::{borrow::Cow, fmt};
 
-use nelix_lsp::{lsp, LanguageServerId};
+use nelix_lsp::{LanguageServerId, lsp};
 
 use crate::{DocumentId, Editor};
 

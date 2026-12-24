@@ -1,15 +1,15 @@
 use crate::editor::{Action, Breakpoint};
-use crate::{align_view, Align, Editor};
+use crate::{Align, Editor, align_view};
 use anyhow::bail;
 use dap::requests::DisconnectArguments;
 use dap::requests::ThreadsArguments;
 use log::{error, warn};
 use nelix_core::Selection;
 use nelix_dap::{
-    self as dap, registry::DebugAdapterId, Client, ConnectionType, Payload, Request, ThreadId,
+    self as dap, Client, ConnectionType, Payload, Request, ThreadId, registry::DebugAdapterId,
 };
 use nelix_lsp::block_on;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::fmt::Write;
 use std::path::PathBuf;
 
@@ -135,7 +135,7 @@ pub fn breakpoints_changed(
                 // TODO: handle breakpoint.message
                 // TODO: verify source matches
                 breakpoint.line = dap_breakpoint.line.unwrap_or(0).saturating_sub(1); // convert to 0-indexing
-                                                                                      // TODO: no unwrap
+                // TODO: no unwrap
                 breakpoint.column = dap_breakpoint.column;
                 // TODO: verify end_linef/col instruction reference, offset
             }
@@ -152,7 +152,7 @@ impl Editor {
         id: DebugAdapterId,
         payload: nelix_dap::Payload,
     ) -> bool {
-        use nelix_dap::{events, Event};
+        use nelix_dap::{Event, events};
 
         match payload {
             Payload::Event(event) => {
@@ -265,10 +265,10 @@ impl Editor {
                                     warn!("DAP breakpoint event missing id");
                                     return false;
                                 };
-                                if let Some(source) = &breakpoint.source {
-                                    if source.path.is_none() {
-                                        warn!("DAP breakpoint event missing source path");
-                                    }
+                                if let Some(source) = &breakpoint.source
+                                    && source.path.is_none()
+                                {
+                                    warn!("DAP breakpoint event missing source path");
                                 }
                                 if breakpoint.line.is_none() {
                                     warn!("DAP breakpoint event missing line");

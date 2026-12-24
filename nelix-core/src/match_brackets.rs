@@ -3,8 +3,8 @@ use std::iter;
 use crate::tree_sitter::Node;
 use ropey::RopeSlice;
 
-use crate::movement::Direction::{self, Backward, Forward};
 use crate::Syntax;
+use crate::movement::Direction::{self, Backward, Forward};
 
 const MAX_PLAINTEXT_SCAN: usize = 10000;
 const MATCH_LIMIT: usize = 16;
@@ -92,35 +92,34 @@ fn find_pair(
 
             if let (Some((start_pos, open)), Some((end_pos, close))) =
                 (as_char(doc, &open), as_char(doc, &close))
+                && PAIRS.contains(&(open, close))
+                && start_pos <= pos_
+                && pos_ <= end_pos
             {
-                if PAIRS.contains(&(open, close)) && start_pos <= pos_ && pos_ <= end_pos {
-                    if end_pos == pos_ {
-                        return Some(start_pos);
-                    }
+                if end_pos == pos_ {
+                    return Some(start_pos);
+                }
 
-                    // We return the end char if the cursor is either on the start char
-                    // or at some arbitrary position between start and end char.
-                    if traverse_parents || start_pos == pos_ {
-                        return Some(end_pos);
-                    }
+                // We return the end char if the cursor is either on the start char
+                // or at some arbitrary position between start and end char.
+                if traverse_parents || start_pos == pos_ {
+                    return Some(end_pos);
                 }
             }
         }
         // this node itselt wasn't a pair but maybe its siblings are
 
-        if let Some((start_char, end_char)) = as_close_pair(doc, &node) {
-            if let Some(pair_start) =
+        if let Some((start_char, end_char)) = as_close_pair(doc, &node)
+            && let Some(pair_start) =
                 find_pair_end(doc, node.prev_sibling(), start_char, end_char, Backward)
-            {
-                return Some(pair_start);
-            }
+        {
+            return Some(pair_start);
         }
-        if let Some((start_char, end_char)) = as_open_pair(doc, &node) {
-            if let Some(pair_end) =
+        if let Some((start_char, end_char)) = as_open_pair(doc, &node)
+            && let Some(pair_end) =
                 find_pair_end(doc, node.next_sibling(), start_char, end_char, Forward)
-            {
-                return Some(pair_end);
-            }
+        {
+            return Some(pair_end);
         }
 
         if traverse_parents {
@@ -170,11 +169,7 @@ pub fn find_matching_bracket_plaintext(doc: RopeSlice, cursor_pos: usize) -> Opt
     let bracket = doc.get_char(cursor_pos)?;
     let matching_bracket = {
         let pair = get_pair(bracket);
-        if pair.0 == bracket {
-            pair.1
-        } else {
-            pair.0
-        }
+        if pair.0 == bracket { pair.1 } else { pair.0 }
     };
     // Don't do anything when the cursor is not on top of a bracket.
     if !is_valid_bracket(bracket) {

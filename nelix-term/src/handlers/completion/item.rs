@@ -1,7 +1,7 @@
 use std::mem;
 
 use nelix_core::completion::CompletionProvider;
-use nelix_lsp::{lsp, LanguageServerId};
+use nelix_lsp::{LanguageServerId, lsp};
 use nelix_view::handlers::completion::ResponseContext;
 
 pub struct CompletionResponse {

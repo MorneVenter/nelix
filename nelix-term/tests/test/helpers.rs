@@ -1,19 +1,18 @@
 use std::{
     io::{Read, Write},
     mem::replace,
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::Duration,
 };
 
 use anyhow::bail;
-use nelix_core::{diagnostic::Severity, test, Selection, Transaction};
+use nelix_core::{Selection, Transaction, diagnostic::Severity, test};
 use nelix_loader::workspace_trust::WorkspaceTrust;
 use nelix_term::{application::Application, args::Args, config::Config, keymap::merge_keys};
 use nelix_view::{
-    current_ref, doc,
+    Editor, current_ref, doc,
     editor::{LspConfig, WordCompletion, WorkspaceTrustConfig},
     input::parse_macro,
-    Editor,
 };
 use tempfile::NamedTempFile;
 use tokio_stream::wrappers::UnboundedReceiverStream;
@@ -104,6 +103,10 @@ where
             line_feed_handling,
         }
     }
+}
+
+pub fn key(key: nelix_view::input::KeyEvent) -> Event {
+    Event::Key(KeyEvent::from(key))
 }
 
 #[inline]
@@ -326,29 +329,41 @@ pub fn test_editor_config() -> nelix_view::editor::Config {
     }
 }
 
-/// Creates a new temporary file that is set to read only. Useful for
-/// testing write failures.
-pub fn new_readonly_tempfile() -> anyhow::Result<NamedTempFile> {
-    let mut file = tempfile::NamedTempFile::new()?;
-    let metadata = file.as_file().metadata()?;
-    let mut perms = metadata.permissions();
-    perms.set_readonly(true);
-    file.as_file_mut().set_permissions(perms)?;
-    Ok(file)
+/// A path that can't be written, for testing write failures.
+pub struct UnwritablePath {
+    path: PathBuf,
+    _file: NamedTempFile,
 }
 
-/// Creates a new temporary file in the directory that is set to read only. Useful for
-/// testing write failures.
-pub fn new_readonly_tempfile_in_dir(
-    dir: impl AsRef<std::path::Path>,
-) -> anyhow::Result<NamedTempFile> {
-    let mut file = tempfile::NamedTempFile::new_in(dir)?;
-    let metadata = file.as_file().metadata()?;
-    let mut perms = metadata.permissions();
-    perms.set_readonly(true);
-    file.as_file_mut().set_permissions(perms)?;
-    Ok(file)
+impl UnwritablePath {
+    pub fn new() -> anyhow::Result<Self> {
+        Self::new_in(std::env::temp_dir())
+    }
+
+    pub fn new_in(dir: impl AsRef<Path>) -> anyhow::Result<Self> {
+        let file = NamedTempFile::new_in(dir)?;
+        let mut permissions = file.as_file().metadata()?.permissions();
+        permissions.set_readonly(true);
+        file.as_file().set_permissions(permissions)?;
+
+        // Permissions don't stop root, but nobody can create a file inside another file.
+        let path = if std::fs::OpenOptions::new()
+            .write(true)
+            .open(file.path())
+            .is_ok()
+        {
+            file.path().join("file")
+        } else {
+            file.path().to_owned()
+        };
+        Ok(Self { path, _file: file })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
 }
+
 pub struct AppBuilder {
     args: Args,
     config: Config,
@@ -405,11 +420,15 @@ impl AppBuilder {
 
     pub fn build(self) -> anyhow::Result<Application> {
         if let Some(path) = &self.args.working_directory {
-            bail!("Changing the working directory to {path:?} is not yet supported for integration tests");
+            bail!(
+                "Changing the working directory to {path:?} is not yet supported for integration tests"
+            );
         }
 
         if let Some((path, _)) = self.args.files.first().filter(|p| p.0.is_dir()) {
-            bail!("Having the directory {path:?} in args.files[0] is not yet supported for integration tests");
+            bail!(
+                "Having the directory {path:?} in args.files[0] is not yet supported for integration tests"
+            );
         }
 
         let mut app = Application::new(

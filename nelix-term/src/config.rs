@@ -1,5 +1,5 @@
 use crate::keymap;
-use crate::keymap::{merge_keys, KeyTrie};
+use crate::keymap::{KeyTrie, merge_keys};
 use nelix_loader::merge_toml_values;
 use nelix_view::{document::Mode, theme};
 use serde::Deserialize;
@@ -115,7 +115,7 @@ impl Config {
             // if any configs are invalid return that first
             (_, Err(ConfigLoadError::BadConfig(err)))
             | (Err(ConfigLoadError::BadConfig(err)), _) => {
-                return Err(ConfigLoadError::BadConfig(err))
+                return Err(ConfigLoadError::BadConfig(err));
             }
             (Ok(config), Err(_)) | (Err(_), Ok(config)) => {
                 let mut keys = keymap::default();
@@ -239,5 +239,45 @@ mod tests {
             Config::load(Ok(&toml), Err(ConfigLoadError::default())),
             Err(ConfigLoadError::BadConfig(_))
         ));
+    }
+
+    fn load_both(global: &str, local: &str) -> Result<Config, ConfigLoadError> {
+        Config::load(Ok(&global.to_owned()), Ok(local.to_owned()))
+    }
+
+    #[test]
+    fn workspace_config_is_added_to_the_user_config() {
+        use crate::keymap;
+        use nelix_core::hashmap;
+        use nelix_view::document::Mode;
+
+        let config = load_both(
+            "theme = \"nord\"\n[editor]\nscrolloff = 1\n[editor.lsp]\nenable = false\n\
+             [keys.normal]\nq = \"no_op\"\n",
+            "[editor]\nscrolloff = 2\n[editor.lsp]\nsnippets = false\n\
+             [keys.normal]\nQ = \"no_op\"\n",
+        )
+        .unwrap();
+        assert!(config.theme.is_some());
+        assert_eq!(config.editor.scrolloff, 2);
+        assert!(!config.editor.lsp.enable && !config.editor.lsp.snippets);
+        let mut keys = keymap::default();
+        merge_keys(
+            &mut keys,
+            hashmap! {
+                Mode::Normal => keymap!({ "Normal mode"
+                    "q" | "Q" => no_op,
+                }),
+            },
+        );
+        assert_eq!(config.keys, keys);
+    }
+
+    #[test]
+    fn a_mistake_in_either_config_is_an_error() {
+        for (global, local) in [("[editor", ""), ("", "[editor"), ("[editor]\nnope = 1", "")] {
+            let result = load_both(global, local);
+            assert!(matches!(result, Err(ConfigLoadError::BadConfig(_))));
+        }
     }
 }

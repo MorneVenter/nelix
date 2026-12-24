@@ -47,6 +47,17 @@ applying the transaction.
 `Syntax` is the interface used to interact with tree-sitter ASTs for syntax
 highlighting and other features.
 
+`position.rs` converts between places in the text and columns and rows. There
+are three kinds, and mixing them up is a common mistake:
+
+- `coords_at_pos` and `pos_at_coords`: the line, and the column in characters.
+- `column_at_pos` and `pos_at_column`: the column in terminal cells, for
+  aligning text and measuring indentation. Soft wrap and virtual text don't
+  count.
+- `visual_offset_from_block`, `visual_offset_from_anchor` and
+  `char_idx_at_visual_offset`: the position as laid out, with soft wrap and
+  virtual text. `View` builds on these for positions on the screen.
+
 ## View
 
 The `view` layer was supposed to be a frontend-agnostic imperative library that
@@ -64,6 +75,22 @@ diagnostics, and the inner area where the code is displayed.
 > NOTE: Multiple views are able to display the same document, so the document
 > contains selections for each view. To retrieve, `document.selection()` takes
 > a `ViewId`.
+
+Documents are parsed on a background thread (`document/parsing.rs`), so opening
+and editing don't wait for tree-sitter. There are two ways to get the tree:
+
+- `Document::syntax` waits until it matches the text. Use it in commands, where
+  the result has to be right.
+- `Document::recent_syntax` waits a few milliseconds at most and then returns
+  the last finished tree, with functions that map positions between that tree's
+  text and the current one. Use it for drawing. The parser asks for a redraw
+  when it is done.
+
+`FileOperation` (`file_operations.rs`) creates, copies, moves or deletes a file
+or folder. An operation asks the language servers first, does its work on a
+blocking thread, and then `Editor::file_operation_done` updates the open
+documents and tells the servers. None of it runs on the main thread, except what
+finishes at once. Use it for every change to files other than saving.
 
 `Info` is the autoinfo box that shows hints when awaiting another key with bindings
 like `g` and `m`. It is attached to the viewport as a whole.
@@ -103,15 +130,29 @@ The terminal frontend.
 
 The `main` function sets up a new `Application` that runs the event loop.
 
-`commands.rs` is probably the most interesting file. It contains all commands
-(actions tied to keybindings). 
+`commands.rs` lists the static commands, the ones that keys are bound to. Most
+of them are in a module for their topic, such as `commands/motion.rs`,
+`commands/selections.rs` or `commands/pickers.rs`. The commands typed after `:`
+are listed in `commands/typed/list.rs`, with the code in `commands/typed.rs` and
+its modules.
 
 `keymap.rs` links commands to key combinations.
 
 
-## TUI / Term
+### Drawing
 
-TODO: document Component and rendering related stuff
+`Application` draws after handling an event that changed something, or when a
+background task asks for it with `nelix_event::request_redraw`. The `Compositor`
+draws its layers into a `Surface`, and `nelix-tui` compares that with the last
+frame and sends only the cells that differ to the terminal.
+
+`EditorView` draws the splits. `ui/document.rs` draws the text of one view: it
+lays out the lines with `DocumentFormatter`, takes the style of each character
+from the syntax tree and the overlays, and draws virtual text through
+`Decoration`s. Text left and right of the window is skipped, which is what keeps
+very long lines fast.
+
+[performance.md](performance.md) has the speed targets and how to measure them.
 
 ## Event
 

@@ -29,4 +29,4 @@ async fn delete_word_with_two_cursors() -> anyhow::Result<()> {
 - Add a new test file as a `mod` in `nelix-term/tests/integration.rs`, or it never runs.
 - `test_config()` turns off language servers and word completion. Tests must not need the network, a language server or the user's config.
 - Don't use `sleep` to wait for the editor. `test_key_sequences` runs the event loop until idle between steps.
-- Four `write` tests fail when run as root. Any other failure is yours until shown otherwise; compare with `master`.
+- A failing test is yours until shown otherwise; compare with `master`.

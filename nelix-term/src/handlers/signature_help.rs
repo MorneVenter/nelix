@@ -2,13 +2,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nelix_core::syntax::config::LanguageServerFeature;
-use nelix_event::{cancelable_future, register_hook, send_blocking, TaskController, TaskHandle};
+use nelix_event::{TaskController, TaskHandle, cancelable_future, register_hook, send_blocking};
 use nelix_lsp::lsp::{self, SignatureInformation};
 use nelix_stdx::rope::RopeSliceExt;
+use nelix_view::Editor;
 use nelix_view::document::Mode;
 use nelix_view::events::{DocumentDidChange, SelectionDidChange};
 use nelix_view::handlers::lsp::{SignatureHelpEvent, SignatureHelpInvoked};
-use nelix_view::Editor;
 use tokio::sync::mpsc::Sender;
 use tokio::time::Instant;
 
@@ -16,8 +16,8 @@ use crate::commands::Open;
 use crate::compositor::Compositor;
 use crate::events::{OnModeSwitch, PostInsertChar};
 use crate::handlers::Handlers;
-use crate::ui::lsp::signature_help::{Signature, SignatureHelp};
 use crate::ui::Popup;
+use crate::ui::lsp::signature_help::{Signature, SignatureHelp};
 use crate::{job, ui};
 
 #[derive(Debug, PartialEq, Eq)]

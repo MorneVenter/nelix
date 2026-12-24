@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
-use nelix_core::doc_formatter::FormattedGrapheme;
 use nelix_core::Position;
+use nelix_core::doc_formatter::FormattedGrapheme;
 use nelix_view::editor::CursorCache;
 
 use crate::ui::document::{LinePos, TextRenderer};
@@ -122,6 +122,15 @@ impl<'a> DecorationManager<'a> {
                 }
             }
         }
+    }
+
+    /// The char index of the next grapheme that a decoration needs to see.
+    pub fn next_position(&self) -> usize {
+        self.decorations
+            .iter()
+            .map(|(_, position)| *position)
+            .min()
+            .unwrap_or(usize::MAX)
     }
 
     pub fn decorate_line(&mut self, renderer: &mut TextRenderer, pos: LinePos) {

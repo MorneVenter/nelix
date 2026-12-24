@@ -105,3 +105,55 @@ jobs:
             echo "::error::Run 'cargo xtask docgen', commit the changes and push again"
             exit 1
           }
+
+  dependencies:
+    name: Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Check security advisories, licenses and sources
+        run: cargo deny --locked check
+
+  bench:
+    name: Performance
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/rust-setup
+        with:
+          cache-grammars: 'true'
+
+      - name: Build the pull request
+        run: cargo build --release --locked
+
+      # Measuring both on the same runner keeps the runner's own speed out of the comparison.
+      - name: Build what it is based on
+        run: |
+          git worktree add ../base "$(git merge-base "origin/$BASE_REF" HEAD)"
+          cd ../base
+          rustup toolchain install
+          cargo build --release --locked
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          NELIX_DISABLE_AUTO_GRAMMAR_BUILD: 1
+
+      - name: Compare them
+        run: |
+          cargo xtask bench target/release/nlx ../base/target/release/nlx > results.md || status=$?
+          cat results.md
+          cat results.md >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"

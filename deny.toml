@@ -1,0 +1,30 @@
+# Checked by `cargo deny check`, in the "Dependencies" CI job.
+
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+# Nelix is licensed under the MPL-2.0. Before adding a license, check that it allows shipping the
+# code in the `nlx` binary under it.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[bans]
+# Dependencies often need different versions of the same crate, and that isn't ours to fix.
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

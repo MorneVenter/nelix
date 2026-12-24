@@ -1,4 +1,7 @@
-use chrono::{Duration, NaiveDate, NaiveDateTime, NaiveTime};
+use jiff::{
+    SignedDuration, Span,
+    civil::{Date, DateTime, Time},
+};
 use regex::Regex;
 use std::fmt::Write;
 use std::sync::LazyLock;
@@ -24,27 +27,19 @@ pub fn increment(selected_text: &str, amount: i64) -> Option<String> {
         let date_time = &selected_text[date_time.start()..date_time.end()];
         match (has_date, has_time) {
             (true, true) => {
-                let date_time = NaiveDateTime::parse_from_str(date_time, format.fmt).ok()?;
-                Some(
-                    date_time
-                        .checked_add_signed(Duration::try_minutes(amount)?)?
-                        .format(format.fmt)
-                        .to_string(),
-                )
+                let date_time = DateTime::strptime(format.fmt, date_time).ok()?;
+                let adjusted = date_time.checked_add(SignedDuration::try_from_mins(amount)?);
+                Some(adjusted.ok()?.strftime(format.fmt).to_string())
             }
             (true, false) => {
-                let date = NaiveDate::parse_from_str(date_time, format.fmt).ok()?;
-                Some(
-                    date.checked_add_signed(Duration::try_days(amount)?)?
-                        .format(format.fmt)
-                        .to_string(),
-                )
+                let date = Date::strptime(format.fmt, date_time).ok()?;
+                let adjusted = date.checked_add(Span::new().try_days(amount).ok()?);
+                Some(adjusted.ok()?.strftime(format.fmt).to_string())
             }
             (false, true) => {
-                let time = NaiveTime::parse_from_str(date_time, format.fmt).ok()?;
-                let (adjusted_time, _) =
-                    time.overflowing_add_signed(Duration::try_minutes(amount)?);
-                Some(adjusted_time.format(format.fmt).to_string())
+                let time = Time::strptime(format.fmt, date_time).ok()?;
+                let adjusted = time.wrapping_add(SignedDuration::try_from_mins(amount)?);
+                Some(adjusted.strftime(format.fmt).to_string())
             }
             (false, false) => None,
         }
@@ -283,6 +278,13 @@ mod test {
             ("23:24", 1, "23:25"),
             ("23:59", 1, "00:00"),
             ("23:59:59", 1, "00:00:59"),
+            ("00:00", -1, "23:59"),
+            ("11:59 am", 1, "12:00 pm"),
+            ("12:59 PM", 1, "1:00 PM"),
+            ("12:00 am", -1, "11:59 pm"),
+            ("23:24", 1441, "23:25"),
+            ("2021-12-31 23:59", 1, "2022-01-01 00:00"),
+            ("0001-01-01", 1, "0001-01-02"),
         ];
 
         for (original, amount, expected) in tests {
@@ -317,5 +319,15 @@ mod test {
         for invalid in tests {
             assert_eq!(increment(invalid, 1), None)
         }
+    }
+
+    #[test]
+    fn test_out_of_range() {
+        for original in ["2021-11-24", "2021-11-24 07:12", "07:12"] {
+            assert_eq!(increment(original, i64::MAX), None);
+            assert_eq!(increment(original, i64::MIN), None);
+        }
+        // The weekday doesn't match the date.
+        assert_eq!(increment("Mon Nov 24 2021", 1), None);
     }
 }

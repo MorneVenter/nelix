@@ -21,17 +21,20 @@ pub fn current_working_dir() -> PathBuf {
 
     // implementation of crossplatform pwd -L
     // we want pwd -L so that symlinked directories are handled correctly
-    let mut cwd = std::env::current_dir().expect("Couldn't determine current working directory");
+    let current_dir = std::env::current_dir();
 
     let pwd = std::env::var_os("PWD");
     #[cfg(windows)]
     let pwd = pwd.or_else(|| std::env::var_os("CD"));
 
-    if let Some(pwd) = pwd.map(PathBuf::from) {
-        if pwd.canonicalize().ok().as_ref() == Some(&cwd) {
-            cwd = pwd;
-        }
-    }
+    let pwd = pwd.map(PathBuf::from);
+    let cwd = match (current_dir, pwd) {
+        (Ok(cwd), Some(pwd)) if pwd.canonicalize().is_ok_and(|pwd| pwd == cwd) => pwd,
+        (Ok(cwd), _) => cwd,
+        // The directory was deleted. Its old path is still the best way to show where we are.
+        (Err(_), Some(pwd)) if pwd.is_absolute() => pwd,
+        (Err(_), _) => crate::path::home_dir().unwrap_or_else(|_| std::env::temp_dir()),
+    };
     let mut dst = CWD.write().unwrap();
     *dst = Some(cwd.clone());
 

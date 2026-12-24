@@ -6,7 +6,7 @@ use tui::{buffer::Buffer as Surface, widgets::Table};
 
 pub use tui::widgets::{Cell, Row};
 
-use nelix_view::{editor::SmartTabConfig, graphics::Rect, Editor};
+use nelix_view::{Editor, editor::SmartTabConfig, graphics::Rect};
 use tui::layout::Constraint;
 
 pub trait Item: Sync + Send + 'static {
@@ -379,17 +379,15 @@ impl<T: Item + 'static> Component for Menu<T> {
 
         let render_borders = cx.editor.menu_border();
 
-        if !render_borders {
-            if let Some(cursor) = self.cursor {
-                let offset_from_top = cursor - scroll;
-                let left = &mut surface[(area.left(), area.y + offset_from_top as u16)];
-                left.set_style(selected);
-                let right = &mut surface[(
-                    area.right().saturating_sub(1),
-                    area.y + offset_from_top as u16,
-                )];
-                right.set_style(selected);
-            }
+        if !render_borders && let Some(cursor) = self.cursor {
+            let offset_from_top = cursor - scroll;
+            let left = &mut surface[(area.left(), area.y + offset_from_top as u16)];
+            left.set_style(selected);
+            let right = &mut surface[(
+                area.right().saturating_sub(1),
+                area.y + offset_from_top as u16,
+            )];
+            right.set_style(selected);
         }
 
         let fits = len <= win_height;

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use nelix_lsp::{lsp, OffsetEncoding};
+use nelix_lsp::{OffsetEncoding, lsp};
 use nelix_term::application::Application;
 use serde_json::json;
 
@@ -43,4 +43,39 @@ async fn resource_ops_keep_existing_target() -> anyhow::Result<()> {
     assert!(from.exists());
 
     test_key_sequence(&mut app, None, None, false).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn renaming_a_folder_moves_the_documents_inside_it() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let dir = nelix_stdx::path::canonicalize(dir.path());
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(from.join("inner"))?;
+    std::fs::write(from.join("inner/file.txt"), "text")?;
+    // Its name starts with the folder's, but it isn't inside.
+    std::fs::write(dir.join("from.txt"), "text")?;
+    let mut app = AppBuilder::new()
+        .with_file(from.join("inner/file.txt"), None)
+        .with_file(dir.join("from.txt"), None)
+        .build()?;
+
+    assert!(apply(
+        &mut app,
+        json!([{ "kind": "rename", "oldUri": uri(&from), "newUri": uri(&to) }])
+    ));
+    test_key_sequence(
+        &mut app,
+        Some("inew <esc>:wa<ret>"),
+        Some(&|app| {
+            assert!(
+                app.editor
+                    .document_by_path(to.join("inner/file.txt"))
+                    .is_some()
+            );
+            assert!(app.editor.document_by_path(dir.join("from.txt")).is_some());
+            assert!(!from.exists(), "saving must not bring the old folder back");
+        }),
+        false,
+    )
+    .await
 }

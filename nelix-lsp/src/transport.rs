@@ -1,21 +1,20 @@
 use crate::{
-    jsonrpc,
+    Error, LanguageServerId, Result, jsonrpc,
     lsp::{self, notification::Notification as _},
-    Error, LanguageServerId, Result,
 };
 use anyhow::Context;
 use log::{error, info};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, BufWriter},
     process::{ChildStderr, ChildStdin, ChildStdout},
     sync::{
-        mpsc::{unbounded_channel, Sender, UnboundedReceiver, UnboundedSender},
         Mutex, Notify,
+        mpsc::{Sender, UnboundedReceiver, UnboundedSender, unbounded_channel},
     },
 };
 
@@ -161,7 +160,7 @@ impl Transport {
         buffer: &mut String,
         language_server_name: &str,
     ) -> Result<()> {
-        buffer.truncate(0);
+        buffer.clear();
         if err.read_line(buffer).await? == 0 {
             return Err(Error::StreamClosed);
         };
@@ -318,10 +317,7 @@ impl Transport {
                 }
                 Err(err) => {
                     if !matches!(err, Error::StreamClosed) {
-                        error!(
-                            "Exiting {} after unexpected error: {err:?}",
-                            &transport.name
-                        );
+                        error!("Exiting {} after unexpected error: {err:?}", transport.name);
                     }
 
                     // Close any outstanding requests.

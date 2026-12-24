@@ -1,14 +1,14 @@
 use std::{collections::HashSet, time::Duration};
 
-use futures_util::{stream::FuturesUnordered, StreamExt};
+use futures_util::{StreamExt, stream::FuturesUnordered};
 use nelix_core::{syntax::config::LanguageServerFeature, text_annotations::InlineAnnotation};
 use nelix_event::{cancelable_future, register_hook};
 use nelix_lsp::lsp;
 use nelix_view::{
+    DocumentId, Editor, Theme,
     document::DocumentColorSwatches,
     events::{DocumentDidChange, DocumentDidOpen, LanguageServerExited, LanguageServerInitialized},
-    handlers::{lsp::DocumentColorsEvent, Handlers},
-    DocumentId, Editor, Theme,
+    handlers::{Handlers, lsp::DocumentColorsEvent},
 };
 use tokio::time::Instant;
 

@@ -1,13 +1,14 @@
 use std::fmt::Display;
 
 use crate::{
+    Range, Selection, Syntax,
     graphemes::next_grapheme_boundary,
     match_brackets::{
         self, find_matching_bracket, find_matching_bracket_fuzzy, get_pair, is_close_bracket,
         is_open_bracket,
     },
     movement::Direction,
-    search, Range, Selection, Syntax,
+    search,
 };
 use ropey::RopeSlice;
 
@@ -106,6 +107,10 @@ fn find_nth_closest_pairs_plain(
 
     for (close_pos, ch) in (pos..).zip(text.chars_at(pos)) {
         if is_open_bracket(ch) {
+            if close_pos == pos {
+                // The range starts on this bracket, so its pair can be the one we want.
+                continue;
+            }
             // Track open pairs encountered so that we can step over
             // the corresponding close pairs that will come up further
             // down the loop. We want to find a lone close pair whose
@@ -135,7 +140,9 @@ fn find_nth_closest_pairs_plain(
             // pair encloses the range rather than just the cursor.
             Some(open_pos)
                 if open_pos <= pos.saturating_add(1)
-                    && close_pos >= range.to().saturating_sub(1) =>
+                    && close_pos >= range.to().saturating_sub(1)
+                    // A range that already is the pair expands to the next one.
+                    && (open_pos, close_pos + 1) != (pos, range.to()) =>
             {
                 // Since we have special conditions for when to
                 // accept, we can't just pass the skip parameter on
@@ -477,7 +484,7 @@ mod test {
 
         assert_eq!(
             find_nth_closest_pairs_pos(None, doc.slice(..), selection.primary(), 1),
-            Err(Error::PairNotFound)
+            Ok((0, 2))
         )
     }
 

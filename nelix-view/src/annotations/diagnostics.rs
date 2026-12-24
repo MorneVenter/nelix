@@ -1,7 +1,7 @@
 use nelix_core::diagnostic::Severity;
 use nelix_core::doc_formatter::{FormattedGrapheme, TextFormat};
 use nelix_core::text_annotations::LineAnnotation;
-use nelix_core::{softwrapped_dimensions, Diagnostic, Position};
+use nelix_core::{Diagnostic, Position, softwrapped_dimensions};
 use serde::{Deserialize, Serialize};
 
 use crate::Document;

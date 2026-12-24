@@ -6,13 +6,13 @@ use nelix_view::{
     theme::{self, Color, Modifier},
 };
 use termina::{
+    Event, OneBased, PlatformTerminal, Terminal as _, WindowSize,
     escape::{
         csi::{self, Csi, SgrAttributes, SgrModifiers},
         dcs::{self, Dcs},
         osc::{self, Osc},
     },
     style::{CursorStyle, RgbColor},
-    Event, OneBased, PlatformTerminal, Terminal as _, WindowSize,
 };
 
 use crate::{buffer::Cell, terminal::Config};
@@ -192,7 +192,9 @@ impl TerminaBackend {
                 end.duration_since(start)
             );
         } else {
-            log::debug!("Failed to detect terminal capabilities within {poll_duration:?}. Using default capabilities only");
+            log::debug!(
+                "Failed to detect terminal capabilities within {poll_duration:?}. Using default capabilities only"
+            );
         }
 
         capabilities.extended_underlines |= config.force_enable_extended_underlines;
@@ -217,7 +219,9 @@ impl TerminaBackend {
                 "Cursor reset escape sequence detected from terminfo: {reset_cursor_command:?}"
             );
         } else {
-            log::debug!("terminfo could not be read, using default cursor reset escape sequence: {reset_cursor_command:?}");
+            log::debug!(
+                "terminfo could not be read, using default cursor reset escape sequence: {reset_cursor_command:?}"
+            );
         }
         reset_cursor_command
             .push_str(&Csi::Cursor(csi::Cursor::CursorStyle(CursorStyle::Default)).to_string());
@@ -238,7 +242,7 @@ impl TerminaBackend {
                 decreset!(AnyEventMouse),
                 decreset!(RXVTMouse),
                 decreset!(SGRMouse),
-                &hook_reset_cursor_command,
+                hook_reset_cursor_command,
                 decreset!(BracketedPaste),
                 decreset!(FocusTracking),
                 Osc::ResetDynamicColor(osc::DynamicColorNumber::TextBackgroundColor),
@@ -342,7 +346,9 @@ impl TerminaBackend {
                     unreachable!();
                 };
                 if flags != KEYBOARD_FLAGS {
-                    log::info!("Turning off enhanced keyboard support because the terminal enabled different flags. Requested {KEYBOARD_FLAGS:?} but got {flags:?}");
+                    log::info!(
+                        "Turning off enhanced keyboard support because the terminal enabled different flags. Requested {KEYBOARD_FLAGS:?} but got {flags:?}"
+                    );
                     write!(
                         self.terminal,
                         "{}",
@@ -457,7 +463,7 @@ impl Backend for TerminaBackend {
         write!(
             self.terminal,
             "{}{}{}{}",
-            &self.reset_cursor_command,
+            self.reset_cursor_command,
             decreset!(BracketedPaste),
             decreset!(FocusTracking),
             decreset!(ClearAndEnableAlternateScreen),
@@ -546,7 +552,7 @@ impl Backend for TerminaBackend {
                 )?;
             }
 
-            write!(self.terminal, "{}", &cell.symbol)?;
+            write!(self.terminal, "{}", cell.symbol)?;
         }
 
         write!(self.terminal, "{}", Csi::Sgr(csi::Sgr::Reset))?;
@@ -649,7 +655,7 @@ impl Drop for TerminaBackend {
             let _ = write!(
                 self.terminal,
                 "{}{}{}{}",
-                &self.reset_cursor_command,
+                self.reset_cursor_command,
                 decreset!(BracketedPaste),
                 decreset!(FocusTracking),
                 decreset!(ClearAndEnableAlternateScreen),

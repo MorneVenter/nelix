@@ -5,7 +5,7 @@ use imara_diff::Algorithm;
 use nelix_core::Rope;
 use nelix_event::RenderLockGuard;
 use parking_lot::{RwLock, RwLockReadGuard};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 

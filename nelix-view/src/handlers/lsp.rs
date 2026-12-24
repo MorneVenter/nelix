@@ -1,17 +1,17 @@
-use std::collections::btree_map::Entry;
 use std::collections::HashSet;
+use std::collections::btree_map::Entry;
 use std::fmt::Display;
 
 use crate::editor::Action;
 use crate::events::{
     DiagnosticsDidChange, DocumentDidChange, DocumentDidClose, LanguageServerInitialized,
 };
-use crate::{DocumentId, Editor, ViewId};
-use nelix_core::diagnostic::DiagnosticProvider;
+use crate::{DocumentId, Editor, ViewId, file_operations::FileOperation};
 use nelix_core::Uri;
+use nelix_core::diagnostic::DiagnosticProvider;
 use nelix_event::register_hook;
 use nelix_lsp::util::generate_transaction_from_edits;
-use nelix_lsp::{lsp, LanguageServerId, OffsetEncoding};
+use nelix_lsp::{LanguageServerId, OffsetEncoding, lsp};
 
 use super::Handlers;
 
@@ -133,13 +133,13 @@ impl Editor {
         };
 
         let doc = doc_mut!(self, &doc_id);
-        if let Some(version) = version {
-            if version != doc.version() {
-                let err = format!("outdated workspace edit for {path:?}");
-                log::error!("{err}, expected {} but got {version}", doc.version());
-                self.set_error(err);
-                return Err(ApplyEditErrorKind::DocumentChanged);
-            }
+        if let Some(version) = version
+            && version != doc.version()
+        {
+            let err = format!("outdated workspace edit for {path:?}");
+            log::error!("{err}, expected {} but got {version}", doc.version());
+            self.set_error(err);
+            return Err(ApplyEditErrorKind::DocumentChanged);
         }
 
         // Need to determine a view for apply/append_changes_to_history
@@ -266,7 +266,7 @@ impl Editor {
                         options.and_then(|o| o.ignore_if_exists),
                     )?
                 {
-                    self.create_path(path, false)?;
+                    self.run_file_operation(&FileOperation::create(path, false))?;
                 }
             }
             ResourceOp::Delete(op) => {
@@ -284,7 +284,7 @@ impl Editor {
                     .as_ref()
                     .and_then(|options| options.recursive)
                     .unwrap_or(false);
-                self.delete_path(path, recursive)?;
+                self.run_file_operation(&FileOperation::delete(path, recursive))?;
             }
             ResourceOp::Rename(op) => {
                 let from_uri = Uri::try_from(&op.old_uri)?;
@@ -301,7 +301,7 @@ impl Editor {
                         options.and_then(|o| o.ignore_if_exists),
                     )?
                 {
-                    self.move_path(from, to)?;
+                    self.run_file_operation(&FileOperation::r#move(from, to))?;
                 }
             }
         }
@@ -320,11 +320,14 @@ impl Editor {
             .values_mut()
             .find(|doc| doc.uri().is_some_and(|u| u == uri));
 
-        if let Some((version, doc)) = version.zip(doc.as_ref()) {
-            if version != doc.version() {
-                log::info!("Version ({version}) is out of date for {uri:?} (expected ({})), dropping PublishDiagnostic notification", doc.version());
-                return;
-            }
+        if let Some((version, doc)) = version.zip(doc.as_ref())
+            && version != doc.version()
+        {
+            log::info!(
+                "Version ({version}) is out of date for {uri:?} (expected ({})), dropping PublishDiagnostic notification",
+                doc.version()
+            );
+            return;
         }
 
         let mut unchanged_diag_sources = Vec::new();
@@ -417,7 +420,9 @@ impl Editor {
 
 pub fn register_hooks(_handlers: &Handlers) {
     register_hook!(move |event: &mut LanguageServerInitialized<'_>| {
-        let language_server = event.editor.language_server_by_id(event.server_id).unwrap();
+        let Some(language_server) = event.editor.language_server_by_id(event.server_id) else {
+            return Ok(());
+        };
 
         for doc in event
             .editor

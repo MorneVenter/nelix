@@ -1,8 +1,8 @@
-use anyhow::{anyhow, bail, Error};
-use arc_swap::access::DynAccess;
+use anyhow::{Error, anyhow, bail};
 use arc_swap::ArcSwap;
-use futures_util::future::BoxFuture;
+use arc_swap::access::DynAccess;
 use futures_util::FutureExt;
+use futures_util::future::BoxFuture;
 use nelix_core::auto_pairs::AutoPairs;
 use nelix_core::chars::char_is_word;
 use nelix_core::command_line::Token;
@@ -20,8 +20,8 @@ use std::sync::OnceLock;
 use thiserror;
 
 use ::parking_lot::Mutex;
-use serde::de::{self, Deserialize, Deserializer};
 use serde::Serialize;
+use serde::de::{self, Deserialize, Deserializer};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -34,22 +34,27 @@ use std::sync::{Arc, Weak};
 use std::time::SystemTime;
 
 use nelix_core::{
+    ChangeSet, Diagnostic, LineEnding, Range, Rope, RopeBuilder, Selection, Syntax, Transaction,
     editor_config::EditorConfig,
     encoding,
     history::{History, State, UndoKind},
-    indent::{auto_detect_indent_style, IndentStyle},
+    indent::{IndentStyle, auto_detect_indent_style},
     line_ending::auto_detect_line_ending,
     syntax::{self, config::LanguageConfiguration},
-    ChangeSet, Diagnostic, LineEnding, Range, Rope, RopeBuilder, Selection, Syntax, Transaction,
 };
 
 use crate::{
+    DocumentId, Editor, Theme, View, ViewId,
     editor::Config,
     events::{DocumentDidChange, SelectionDidChange},
     expansion,
     view::ViewPosition,
-    DocumentId, Editor, Theme, View, ViewId,
 };
+
+mod parsing;
+
+use parsing::DocumentSyntax;
+pub use parsing::RecentSyntax;
 
 /// 8kB of buffer space for encoding and decoding `Rope`s.
 const BUF_SIZE: usize = 8192;
@@ -179,7 +184,7 @@ pub struct Document {
     /// The document's default line ending.
     pub line_ending: LineEnding,
 
-    pub syntax: Option<Syntax>,
+    syntax: Option<DocumentSyntax>,
     /// Corresponding language scope name. Usually `source.<lang>`.
     pub language: Option<Arc<LanguageConfiguration>>,
 
@@ -743,7 +748,7 @@ where
     *mut_ref = f(mem::take(mut_ref));
 }
 
-use nelix_lsp::{lsp, Client, LanguageServerId, LanguageServerName};
+use nelix_lsp::{Client, LanguageServerId, LanguageServerName, lsp};
 use nelix_stdx::Url;
 
 impl Document {
@@ -1023,7 +1028,7 @@ impl Document {
             return None;
         }
         // Without a formatter, fix the indentation using the indent query.
-        let syntax = self.syntax.as_ref()?;
+        let syntax = self.syntax()?;
         let loader = self.syn_loader.load_full();
         let query = loader.indent_query(syntax.root_language())?;
         let changes = nelix_core::indent::treesitter_format_changes(
@@ -1114,20 +1119,20 @@ impl Document {
                     if force {
                         std::fs::DirBuilder::new().recursive(true).create(parent)?;
                     } else {
-                        bail!("can't save file, parent directory does not exist (use :w! to create it)");
+                        bail!(
+                            "can't save file, parent directory does not exist (use :w! to create it)"
+                        );
                     }
                 }
             }
 
             // Protect against overwriting changes made externally
-            if check_mtime {
-                if let Ok(metadata) = fs::metadata(&path).await {
-                    if let Ok(mtime) = metadata.modified() {
-                        if last_saved_time < mtime {
-                            bail!("file modified by an external process, use :w! to overwrite");
-                        }
-                    }
-                }
+            if check_mtime
+                && let Ok(metadata) = fs::metadata(&path).await
+                && let Ok(mtime) = metadata.modified()
+                && last_saved_time < mtime
+            {
+                bail!("file modified by an external process, use :w! to overwrite");
             }
             let write_path = tokio::fs::read_link(&path)
                 .await
@@ -1212,7 +1217,7 @@ impl Document {
             .await;
 
             let save_time = match fs::metadata(&write_path).await {
-                Ok(metadata) => metadata.modified().map_or(SystemTime::now(), |mtime| mtime),
+                Ok(metadata) => metadata.modified().unwrap_or(SystemTime::now()),
                 Err(_) => SystemTime::now(),
             };
 
@@ -1277,7 +1282,7 @@ impl Document {
 
     /// Detect the programming language based on the file type.
     pub fn detect_language(&mut self, loader: &syntax::Loader) {
-        self.set_language(self.detect_language_config(loader), loader);
+        self.set_language(self.detect_language_config(loader));
     }
 
     /// Detect the programming language based on the file type.
@@ -1315,10 +1320,10 @@ impl Document {
     }
 
     pub fn detect_editor_config(&mut self) {
-        if self.config.load().editor_config {
-            if let Some(path) = self.path.as_ref() {
-                self.editor_config = EditorConfig::find(path);
-            }
+        if self.config.load().editor_config
+            && let Some(path) = self.path.as_ref()
+        {
+            self.editor_config = EditorConfig::find(path);
         }
     }
 
@@ -1328,12 +1333,18 @@ impl Document {
                 Ok(metadata) => match metadata.modified() {
                     Ok(mtime) => mtime,
                     Err(err) => {
-                        log::debug!("Could not fetch file system's mtime, falling back to current system time: {}", err);
+                        log::debug!(
+                            "Could not fetch file system's mtime, falling back to current system time: {}",
+                            err
+                        );
                         SystemTime::now()
                     }
                 },
                 Err(err) => {
-                    log::debug!("Could not fetch file system's mtime, falling back to current system time: {}", err);
+                    log::debug!(
+                        "Could not fetch file system's mtime, falling back to current system time: {}",
+                        err
+                    );
                     SystemTime::now()
                 }
             },
@@ -1434,20 +1445,15 @@ impl Document {
     pub fn set_language(
         &mut self,
         language_config: Option<Arc<syntax::config::LanguageConfiguration>>,
-        loader: &syntax::Loader,
     ) {
         self.language = language_config;
-        self.syntax = self.language.as_ref().and_then(|config| {
-            Syntax::new(self.text.slice(..), config.language(), loader)
-                .map_err(|err| {
-                    // `NoRootConfig` means that there was an issue loading the language/syntax
-                    // config for the root language of the document. An error must have already
-                    // been logged by `LanguageData::syntax_config`.
-                    if err != syntax::HighlighterError::NoRootConfig {
-                        log::warn!("Error building syntax for '{}': {err}", self.display_name());
-                    }
-                })
-                .ok()
+        self.syntax = self.language.as_ref().map(|config| {
+            DocumentSyntax::parse(
+                self.text.clone(),
+                config.language(),
+                self.syn_loader.load_full(),
+                self.display_name().into_owned(),
+            )
         });
     }
 
@@ -1462,7 +1468,7 @@ impl Document {
             .language_for_name(language_id)
             .ok_or_else(|| anyhow!("invalid language id: {}", language_id))?;
         let config = loader.language(language).config().clone();
-        self.set_language(Some(config), loader);
+        self.set_language(Some(config));
         Ok(())
     }
 
@@ -1586,16 +1592,8 @@ impl Document {
 
         // update tree-sitter syntax tree
         if let Some(syntax) = &mut self.syntax {
-            let loader = self.syn_loader.load();
-            if let Err(err) = syntax.update(
-                old_doc.slice(..),
-                self.text.slice(..),
-                transaction.changes(),
-                &loader,
-            ) {
-                log::error!("TS parser failed, disabling TS for the current buffer: {err}");
-                self.syntax = None;
-            }
+            let loader = self.syn_loader.load_full();
+            syntax.update(&old_doc, &self.text, transaction.changes(), loader);
         }
 
         // TODO: all of that should likely just be hooks
@@ -2035,11 +2033,7 @@ impl Document {
         self.language_config().into_iter().flat_map(move |config| {
             config.language_servers.iter().filter_map(move |features| {
                 let ls = &**self.language_servers.get(&features.name)?;
-                if ls.is_initialized() {
-                    Some(ls)
-                } else {
-                    None
-                }
+                if ls.is_initialized() { Some(ls) } else { None }
             })
         })
     }
@@ -2105,10 +2099,20 @@ impl Document {
         self.version_control_head = version_control_head;
     }
 
-    #[inline]
-    /// Tree-sitter AST tree
+    /// The syntax tree of the current text. Waits until it is parsed, so code that runs for every
+    /// key press or frame should use [`Self::recent_syntax`].
     pub fn syntax(&self) -> Option<&Syntax> {
-        self.syntax.as_ref()
+        self.syntax.as_ref()?.current()
+    }
+
+    /// The newest syntax tree that is ready, which may be for slightly older text.
+    pub fn recent_syntax(&self) -> Option<RecentSyntax<'_>> {
+        self.syntax.as_ref()?.recent()
+    }
+
+    /// Whether the document has been parsed, or is being parsed.
+    pub fn is_parsed(&self) -> bool {
+        self.syntax.is_some()
     }
 
     /// The width that the tab character is rendered at
@@ -2290,12 +2294,11 @@ impl Document {
             }
         });
 
-        if let Some(lang_conf) = language_config {
-            if let Some(severity) = severity {
-                if severity < lang_conf.diagnostic_severity {
-                    return None;
-                }
-            }
+        if let Some(lang_conf) = language_config
+            && let Some(severity) = severity
+            && severity < lang_conf.diagnostic_severity
+        {
+            return None;
         };
         use nelix_core::diagnostic::{DiagnosticTag, NumberOrString};
 
@@ -2308,16 +2311,13 @@ impl Document {
         };
 
         let tags = if let Some(tags) = &diagnostic.tags {
-            let new_tags = tags
-                .iter()
+            tags.iter()
                 .filter_map(|tag| match *tag {
                     lsp::DiagnosticTag::DEPRECATED => Some(DiagnosticTag::Deprecated),
                     lsp::DiagnosticTag::UNNECESSARY => Some(DiagnosticTag::Unnecessary),
                     _ => None,
                 })
-                .collect();
-
-            new_tags
+                .collect()
         } else {
             Vec::new()
         };
@@ -2410,12 +2410,14 @@ impl Document {
             }
         }
 
-        self.syntax
-            .as_ref()
-            .and_then(|syntax| {
+        self.recent_syntax()
+            .and_then(|recent| {
+                let text = self.text().slice(..);
                 let selection = self.selection(view.id).primary();
-                let (start, end) = selection.into_byte_range(self.text().slice(..));
-                let layer = syntax.layer_for_byte_range(start as u32, end as u32);
+                let (start, end) = selection.into_byte_range(text);
+                let range = recent.byte_range_to_tree(text, start..end);
+                let syntax = recent.syntax;
+                let layer = syntax.layer_for_byte_range(range.start as u32, range.end as u32);
 
                 let lang_config = loader.language(syntax.layer(layer).language).config();
                 lang_config.auto_pairs.as_ref()
@@ -2629,7 +2631,7 @@ mod test {
 
     #[test]
     fn changeset_to_changes_ignore_line_endings() {
-        use nelix_lsp::{lsp, Client, OffsetEncoding};
+        use nelix_lsp::{Client, OffsetEncoding, lsp};
         let text = Rope::from("hello\r\nworld");
         let mut doc = Document::from(
             text,
@@ -2668,7 +2670,7 @@ mod test {
 
     #[test]
     fn changeset_to_changes() {
-        use nelix_lsp::{lsp, Client, OffsetEncoding};
+        use nelix_lsp::{Client, OffsetEncoding, lsp};
         let text = Rope::from("hello");
         let mut doc = Document::from(
             text,

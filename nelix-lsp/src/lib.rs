@@ -81,8 +81,8 @@ pub mod util {
     use super::*;
     use nelix_core::line_ending::{line_end_byte_index, line_end_char_index};
     use nelix_core::snippets::{RenderedSnippet, Snippet, SnippetRenderCtx};
-    use nelix_core::{chars, RopeSlice};
-    use nelix_core::{diagnostic::NumberOrString, Range, Rope, Selection, Tendril, Transaction};
+    use nelix_core::{Range, Rope, Selection, Tendril, Transaction, diagnostic::NumberOrString};
+    use nelix_core::{RopeSlice, chars};
 
     /// Converts a diagnostic in the document to [`lsp::Diagnostic`].
     ///
@@ -914,17 +914,18 @@ fn start_client(
     let root_path = root.clone().unwrap_or_else(|| workspace.clone());
     let root_uri = root.and_then(|root| lsp::Url::from_file_path(root).ok());
 
-    if let Some(globset) = &ls_config.required_root_patterns {
-        if !root_path
+    if let Some(globset) = &ls_config.required_root_patterns
+        && !root_path
             .read_dir()?
             .flatten()
             .map(|entry| entry.file_name())
             .any(|entry| globset.is_match(entry))
-        {
-            // TODO: also show the globset that should be matched: https://github.com/BurntSushi/ripgrep/issues/3274
-            warn!("The lsp {name:?} tried to start at {root_path:?} but failed to match it's 'required_root_patterns'");
-            return Err(StartupError::NoRequiredRootFound);
-        }
+    {
+        // TODO: also show the globset that should be matched: https://github.com/BurntSushi/ripgrep/issues/3274
+        warn!(
+            "The lsp {name:?} tried to start at {root_path:?} but failed to match it's 'required_root_patterns'"
+        );
+        return Err(StartupError::NoRequiredRootFound);
     }
 
     let (client, incoming, initialize_notify) = Client::start(
@@ -1035,7 +1036,7 @@ pub fn find_lsp_workspace(
 
 #[cfg(test)]
 mod tests {
-    use super::{lsp, util::*, OffsetEncoding};
+    use super::{OffsetEncoding, lsp, util::*};
     use nelix_core::Rope;
 
     #[test]

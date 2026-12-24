@@ -1,0 +1,688 @@
+//! Moving and extending selections by characters, words, lines and paragraphs.
+
+use super::*;
+
+pub(super) type MoveFn =
+    fn(RopeSlice, Range, Direction, usize, Movement, &TextFormat, &mut TextAnnotations) -> Range;
+
+pub(super) fn move_impl(cx: &mut Context, move_fn: MoveFn, dir: Direction, behaviour: Movement) {
+    let count = cx.count();
+    let (view, doc) = current!(cx.editor);
+    let text = doc.text().slice(..);
+    let text_fmt = doc.text_format(view.inner_area(doc).width, None);
+    let mut annotations = view.text_annotations(doc, None);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        move_fn(
+            text,
+            range,
+            dir,
+            count,
+            behaviour,
+            &text_fmt,
+            &mut annotations,
+        )
+    });
+    drop(annotations);
+    doc.set_selection(view.id, selection);
+}
+
+use nelix_core::movement::{move_horizontally, move_vertically};
+
+pub(super) fn move_char_left(cx: &mut Context) {
+    move_impl(cx, move_horizontally, Direction::Backward, Movement::Move)
+}
+
+pub(super) fn move_char_right(cx: &mut Context) {
+    move_impl(cx, move_horizontally, Direction::Forward, Movement::Move)
+}
+
+pub(super) fn move_line_up(cx: &mut Context) {
+    move_impl(cx, move_vertically, Direction::Backward, Movement::Move)
+}
+
+pub(super) fn move_line_down(cx: &mut Context) {
+    move_impl(cx, move_vertically, Direction::Forward, Movement::Move)
+}
+
+pub(super) fn move_visual_line_up(cx: &mut Context) {
+    move_impl(
+        cx,
+        move_vertically_visual,
+        Direction::Backward,
+        Movement::Move,
+    )
+}
+
+pub(super) fn move_visual_line_down(cx: &mut Context) {
+    move_impl(
+        cx,
+        move_vertically_visual,
+        Direction::Forward,
+        Movement::Move,
+    )
+}
+
+pub(super) fn extend_char_left(cx: &mut Context) {
+    move_impl(cx, move_horizontally, Direction::Backward, Movement::Extend)
+}
+
+pub(super) fn extend_char_right(cx: &mut Context) {
+    move_impl(cx, move_horizontally, Direction::Forward, Movement::Extend)
+}
+
+pub(super) fn extend_line_up(cx: &mut Context) {
+    move_impl(cx, move_vertically, Direction::Backward, Movement::Extend)
+}
+
+pub(super) fn extend_line_down(cx: &mut Context) {
+    move_impl(cx, move_vertically, Direction::Forward, Movement::Extend)
+}
+
+pub(super) fn extend_visual_line_up(cx: &mut Context) {
+    move_impl(
+        cx,
+        move_vertically_visual,
+        Direction::Backward,
+        Movement::Extend,
+    )
+}
+
+pub(super) fn extend_visual_line_down(cx: &mut Context) {
+    move_impl(
+        cx,
+        move_vertically_visual,
+        Direction::Forward,
+        Movement::Extend,
+    )
+}
+
+pub(super) fn goto_line_end_impl(view: &mut View, doc: &mut Document, movement: Movement) {
+    let text = doc.text().slice(..);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        let line = range.cursor_line(text);
+        let line_start = text.line_to_char(line);
+
+        let pos = graphemes::prev_grapheme_boundary(text, line_end_char_index(&text, line))
+            .max(line_start);
+
+        range.put_cursor(text, pos, movement == Movement::Extend)
+    });
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn goto_line_end(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    goto_line_end_impl(
+        view,
+        doc,
+        if cx.editor.mode == Mode::Select {
+            Movement::Extend
+        } else {
+            Movement::Move
+        },
+    )
+}
+
+pub(super) fn extend_to_line_end(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    goto_line_end_impl(view, doc, Movement::Extend)
+}
+
+pub(super) fn goto_line_end_newline_impl(view: &mut View, doc: &mut Document, movement: Movement) {
+    let text = doc.text().slice(..);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        let line = range.cursor_line(text);
+        let pos = line_end_char_index(&text, line);
+
+        range.put_cursor(text, pos, movement == Movement::Extend)
+    });
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn goto_line_end_newline(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    goto_line_end_newline_impl(
+        view,
+        doc,
+        if cx.editor.mode == Mode::Select {
+            Movement::Extend
+        } else {
+            Movement::Move
+        },
+    )
+}
+
+pub(super) fn extend_to_line_end_newline(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    goto_line_end_newline_impl(view, doc, Movement::Extend)
+}
+
+pub(super) fn goto_line_start_impl(view: &mut View, doc: &mut Document, movement: Movement) {
+    let text = doc.text().slice(..);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        let line = range.cursor_line(text);
+
+        // adjust to start of the line
+        let pos = text.line_to_char(line);
+        range.put_cursor(text, pos, movement == Movement::Extend)
+    });
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn goto_line_start(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    goto_line_start_impl(
+        view,
+        doc,
+        if cx.editor.mode == Mode::Select {
+            Movement::Extend
+        } else {
+            Movement::Move
+        },
+    )
+}
+
+pub(super) fn extend_to_line_start(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    goto_line_start_impl(view, doc, Movement::Extend)
+}
+
+pub(super) fn kill_to_line_start(cx: &mut Context) {
+    delete_by_selection_insert_mode(
+        cx,
+        move |text, range| {
+            let line = range.cursor_line(text);
+            let first_char = text.line_to_char(line);
+            let anchor = range.cursor(text);
+            let head = if anchor == first_char && line != 0 {
+                // select until previous line
+                line_end_char_index(&text, line - 1)
+            } else if let Some(pos) = text.line(line).first_non_whitespace_char() {
+                if first_char + pos < anchor {
+                    // select until first non-blank in line if cursor is after it
+                    first_char + pos
+                } else {
+                    // select until start of line
+                    first_char
+                }
+            } else {
+                // select until start of line
+                first_char
+            };
+            (head, anchor)
+        },
+        Direction::Backward,
+    );
+}
+
+pub(super) fn kill_to_line_end(cx: &mut Context) {
+    delete_by_selection_insert_mode(
+        cx,
+        |text, range| {
+            let line = range.cursor_line(text);
+            let line_end_pos = line_end_char_index(&text, line);
+            let pos = range.cursor(text);
+
+            // if the cursor is on the newline char delete that
+            if pos == line_end_pos {
+                (pos, text.line_to_char(line + 1))
+            } else {
+                (pos, line_end_pos)
+            }
+        },
+        Direction::Forward,
+    );
+}
+
+pub(super) fn goto_first_nonwhitespace(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+
+    goto_first_nonwhitespace_impl(
+        view,
+        doc,
+        if cx.editor.mode == Mode::Select {
+            Movement::Extend
+        } else {
+            Movement::Move
+        },
+    )
+}
+
+pub(super) fn extend_to_first_nonwhitespace(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    goto_first_nonwhitespace_impl(view, doc, Movement::Extend)
+}
+
+pub(super) fn goto_first_nonwhitespace_impl(
+    view: &mut View,
+    doc: &mut Document,
+    movement: Movement,
+) {
+    let text = doc.text().slice(..);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        let line = range.cursor_line(text);
+
+        if let Some(pos) = text.line(line).first_non_whitespace_char() {
+            let pos = pos + text.line_to_char(line);
+            range.put_cursor(text, pos, movement == Movement::Extend)
+        } else {
+            range
+        }
+    });
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn goto_window(cx: &mut Context, align: Align) {
+    let count = cx.count() - 1;
+    let config = cx.editor.config();
+    let (view, doc) = current!(cx.editor);
+    let view_offset = doc.view_offset(view.id);
+
+    let height = view.inner_height();
+
+    // respect user given count if any
+    // - 1 so we have at least one gap in the middle.
+    // a height of 6 with padding of 3 on each side will keep shifting the view back and forth
+    // as we type
+    let scrolloff = config.scrolloff.min(height.saturating_sub(1) / 2);
+
+    let last_visual_line = view.last_visual_line(doc);
+
+    let visual_line = match align {
+        Align::Top => view_offset.vertical_offset + scrolloff + count,
+        Align::Center => view_offset.vertical_offset + (last_visual_line / 2),
+        Align::Bottom => {
+            view_offset.vertical_offset + last_visual_line.saturating_sub(scrolloff + count)
+        }
+    };
+    let visual_line = visual_line
+        .max(view_offset.vertical_offset + scrolloff)
+        .min(view_offset.vertical_offset + last_visual_line.saturating_sub(scrolloff));
+
+    let pos = view
+        .pos_at_visual_coords(doc, visual_line as u16, 0, false)
+        .expect("visual_line was constrained to the view area");
+
+    let text = doc.text().slice(..);
+    let selection = doc
+        .selection(view.id)
+        .clone()
+        .transform(|range| range.put_cursor(text, pos, cx.editor.mode == Mode::Select));
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn goto_window_top(cx: &mut Context) {
+    goto_window(cx, Align::Top)
+}
+
+pub(super) fn goto_window_center(cx: &mut Context) {
+    goto_window(cx, Align::Center)
+}
+
+pub(super) fn goto_window_bottom(cx: &mut Context) {
+    goto_window(cx, Align::Bottom)
+}
+
+pub(super) fn move_word_impl<F>(cx: &mut Context, move_fn: F)
+where
+    F: Fn(RopeSlice, Range, usize) -> Range,
+{
+    let count = cx.count();
+    let (view, doc) = current!(cx.editor);
+    let text = doc.text().slice(..);
+
+    let selection = doc
+        .selection(view.id)
+        .clone()
+        .transform(|range| move_fn(text, range, count));
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn move_next_word_start(cx: &mut Context) {
+    move_word_impl(cx, movement::move_next_word_start)
+}
+
+pub(super) fn move_prev_word_start(cx: &mut Context) {
+    move_word_impl(cx, movement::move_prev_word_start)
+}
+
+pub(super) fn move_prev_word_end(cx: &mut Context) {
+    move_word_impl(cx, movement::move_prev_word_end)
+}
+
+pub(super) fn move_next_word_end(cx: &mut Context) {
+    move_word_impl(cx, movement::move_next_word_end)
+}
+
+pub(super) fn move_next_long_word_start(cx: &mut Context) {
+    move_word_impl(cx, movement::move_next_long_word_start)
+}
+
+pub(super) fn move_prev_long_word_start(cx: &mut Context) {
+    move_word_impl(cx, movement::move_prev_long_word_start)
+}
+
+pub(super) fn move_prev_long_word_end(cx: &mut Context) {
+    move_word_impl(cx, movement::move_prev_long_word_end)
+}
+
+pub(super) fn move_next_long_word_end(cx: &mut Context) {
+    move_word_impl(cx, movement::move_next_long_word_end)
+}
+
+pub(super) fn move_next_sub_word_start(cx: &mut Context) {
+    move_word_impl(cx, movement::move_next_sub_word_start)
+}
+
+pub(super) fn move_prev_sub_word_start(cx: &mut Context) {
+    move_word_impl(cx, movement::move_prev_sub_word_start)
+}
+
+pub(super) fn move_prev_sub_word_end(cx: &mut Context) {
+    move_word_impl(cx, movement::move_prev_sub_word_end)
+}
+
+pub(super) fn move_next_sub_word_end(cx: &mut Context) {
+    move_word_impl(cx, movement::move_next_sub_word_end)
+}
+
+pub(super) fn goto_para_impl<F>(cx: &mut Context, move_fn: F)
+where
+    F: Fn(RopeSlice, Range, usize, Movement) -> Range + 'static,
+{
+    let count = cx.count();
+    let motion = move |editor: &mut Editor| {
+        let (view, doc) = current!(editor);
+        let text = doc.text().slice(..);
+        let behavior = if editor.mode == Mode::Select {
+            Movement::Extend
+        } else {
+            Movement::Move
+        };
+
+        let selection = doc
+            .selection(view.id)
+            .clone()
+            .transform(|range| move_fn(text, range, count, behavior));
+        doc.set_selection(view.id, selection);
+    };
+    cx.editor.apply_motion(motion)
+}
+
+pub(super) fn goto_prev_paragraph(cx: &mut Context) {
+    goto_para_impl(cx, movement::move_prev_paragraph)
+}
+
+pub(super) fn goto_next_paragraph(cx: &mut Context) {
+    goto_para_impl(cx, movement::move_next_paragraph)
+}
+
+pub(super) fn goto_file_start(cx: &mut Context) {
+    goto_file_start_impl(cx, Movement::Move);
+}
+
+pub(super) fn extend_to_file_start(cx: &mut Context) {
+    goto_file_start_impl(cx, Movement::Extend);
+}
+
+pub(super) fn goto_file_start_impl(cx: &mut Context, movement: Movement) {
+    if cx.count.is_some() {
+        goto_line_impl(cx, movement);
+    } else {
+        let (view, doc) = current!(cx.editor);
+        let text = doc.text().slice(..);
+        let selection = doc
+            .selection(view.id)
+            .clone()
+            .transform(|range| range.put_cursor(text, 0, movement == Movement::Extend));
+        push_jump(view, doc);
+        doc.set_selection(view.id, selection);
+    }
+}
+
+pub(super) fn goto_file_end(cx: &mut Context) {
+    goto_file_end_impl(cx, Movement::Move);
+}
+
+pub(super) fn extend_to_file_end(cx: &mut Context) {
+    goto_file_end_impl(cx, Movement::Extend)
+}
+
+pub(super) fn goto_file_end_impl(cx: &mut Context, movement: Movement) {
+    let (view, doc) = current!(cx.editor);
+    let text = doc.text().slice(..);
+    let pos = doc.text().len_chars();
+    let selection = doc
+        .selection(view.id)
+        .clone()
+        .transform(|range| range.put_cursor(text, pos, movement == Movement::Extend));
+    push_jump(view, doc);
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn extend_word_impl<F>(cx: &mut Context, extend_fn: F)
+where
+    F: Fn(RopeSlice, Range, usize) -> Range,
+{
+    let count = cx.count();
+    let (view, doc) = current!(cx.editor);
+    let text = doc.text().slice(..);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        let word = extend_fn(text, range, count);
+        let pos = word.cursor(text);
+        range.put_cursor(text, pos, true)
+    });
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn extend_next_word_start(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_next_word_start)
+}
+
+pub(super) fn extend_prev_word_start(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_prev_word_start)
+}
+
+pub(super) fn extend_next_word_end(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_next_word_end)
+}
+
+pub(super) fn extend_prev_word_end(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_prev_word_end)
+}
+
+pub(super) fn extend_next_long_word_start(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_next_long_word_start)
+}
+
+pub(super) fn extend_prev_long_word_start(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_prev_long_word_start)
+}
+
+pub(super) fn extend_prev_long_word_end(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_prev_long_word_end)
+}
+
+pub(super) fn extend_next_long_word_end(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_next_long_word_end)
+}
+
+pub(super) fn extend_next_sub_word_start(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_next_sub_word_start)
+}
+
+pub(super) fn extend_prev_sub_word_start(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_prev_sub_word_start)
+}
+
+pub(super) fn extend_prev_sub_word_end(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_prev_sub_word_end)
+}
+
+pub(super) fn extend_next_sub_word_end(cx: &mut Context) {
+    extend_word_impl(cx, movement::move_next_sub_word_end)
+}
+
+/// Separate branch to find_char designed only for `<ret>` char.
+//
+// This is necessary because the one document can have different line endings inside. And we
+// cannot predict what character to find when <ret> is pressed. On the current line it can be `lf`
+// but on the next line it can be `crlf`. That's why [`find_char_impl`] cannot be applied here.
+pub(super) fn find_char_line_ending_motion(
+    editor: &mut Editor,
+    count: usize,
+    direction: Direction,
+    inclusive: bool,
+    extend: bool,
+) {
+    let (view, doc) = current!(editor);
+    let text = doc.text().slice(..);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        let cursor_anchor = range.cursor(text);
+        let cursor_head = next_grapheme_boundary(text, cursor_anchor);
+        let cursor_line = range.cursor_line(text);
+
+        let pos = match direction {
+            Direction::Forward => {
+                let line_end = line_end_char_index(&text, cursor_line);
+                let on_edge = if inclusive {
+                    line_end == cursor_anchor
+                } else {
+                    line_end == cursor_head || line_end == cursor_anchor
+                };
+                let line = cursor_line + count - 1 + on_edge as usize;
+                if line >= text.len_lines() - 1 {
+                    return range;
+                }
+                line_end_char_index(&text, line) - !inclusive as usize
+            }
+            Direction::Backward => {
+                if inclusive {
+                    let line = cursor_line as isize - count as isize;
+                    if line < 0 {
+                        return range;
+                    }
+                    line_end_char_index(&text, line as usize)
+                } else {
+                    let on_edge = text.line_to_char(cursor_line) == cursor_anchor;
+                    let line = cursor_line as isize - count as isize + 1 - on_edge as isize;
+                    if line <= 0 {
+                        return range;
+                    }
+                    text.line_to_char(line as usize)
+                }
+            }
+        };
+
+        if extend {
+            range.put_cursor(text, pos, true)
+        } else {
+            Range::point(range.cursor(text)).put_cursor(text, pos, true)
+        }
+    });
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn find_char(cx: &mut Context, direction: Direction, inclusive: bool, extend: bool) {
+    // TODO: count is reset to 1 before next key so we move it into the closure here.
+    // Would be nice to carry over.
+    let count = cx.count();
+
+    // need to wait for next key
+    // TODO: should this be done by grapheme rather than char?  For example,
+    // we can't properly handle the line-ending CRLF case here in terms of char.
+    cx.on_next_key(move |cx, event| {
+        let motion: Motion = if event.code == KeyCode::Enter {
+            Box::new(move |editor: &mut Editor| {
+                find_char_line_ending_motion(editor, count, direction, inclusive, extend);
+            })
+        } else if let Some(ch) = match event.code {
+            KeyCode::Tab => Some('\t'),
+            KeyCode::Char(ch) => Some(ch),
+            _ => None,
+        } {
+            Box::new(move |editor: &mut Editor| {
+                let (view, doc) = current!(editor);
+                let text = doc.text().slice(..);
+
+                let selection = doc.selection(view.id).clone().transform(|range| {
+                    let cursor_anchor = range.cursor(text);
+                    let cursor_head = next_grapheme_boundary(text, cursor_anchor);
+
+                    // Exclusive search skips the next char after cursor to enable repeated application
+                    let search_start_pos = match (inclusive, direction) {
+                        (true, Direction::Forward) => cursor_head,
+                        (true, Direction::Backward) => cursor_anchor,
+                        (false, Direction::Forward) => cursor_head + 1,
+                        (false, Direction::Backward) => cursor_anchor.saturating_sub(1),
+                    };
+
+                    search::find_nth_char(count, text, ch, search_start_pos, direction)
+                        // Exclusive search should stop on previous character
+                        .map(|pos| match (inclusive, direction) {
+                            (true, Direction::Forward) => pos,
+                            (true, Direction::Backward) => pos,
+                            (false, Direction::Forward) => pos - 1,
+                            (false, Direction::Backward) => pos + 1,
+                        })
+                        .map_or(range, |pos| {
+                            if extend {
+                                range.put_cursor(text, pos, true)
+                            } else {
+                                Range::point(range.cursor(text)).put_cursor(text, pos, true)
+                            }
+                        })
+                });
+
+                doc.set_selection(view.id, selection);
+            })
+        } else {
+            return;
+        };
+
+        cx.editor.apply_motion(motion);
+    })
+}
+
+pub(super) fn find_till_char(cx: &mut Context) {
+    find_char(cx, Direction::Forward, false, false);
+}
+
+pub(super) fn find_next_char(cx: &mut Context) {
+    find_char(cx, Direction::Forward, true, false)
+}
+
+pub(super) fn extend_till_char(cx: &mut Context) {
+    find_char(cx, Direction::Forward, false, true)
+}
+
+pub(super) fn extend_next_char(cx: &mut Context) {
+    find_char(cx, Direction::Forward, true, true)
+}
+
+pub(super) fn till_prev_char(cx: &mut Context) {
+    find_char(cx, Direction::Backward, false, false)
+}
+
+pub(super) fn find_prev_char(cx: &mut Context) {
+    find_char(cx, Direction::Backward, true, false)
+}
+
+pub(super) fn extend_till_prev_char(cx: &mut Context) {
+    find_char(cx, Direction::Backward, false, true)
+}
+
+pub(super) fn extend_prev_char(cx: &mut Context) {
+    find_char(cx, Direction::Backward, true, true)
+}
+
+pub(super) fn repeat_last_motion(cx: &mut Context) {
+    cx.editor.repeat_last_motion(cx.count())
+}

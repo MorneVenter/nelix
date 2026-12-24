@@ -1,6 +1,6 @@
+use crate::DynError;
 use crate::helpers;
 use crate::path;
-use crate::DynError;
 
 use nelix_term::commands::MappableCommand;
 use nelix_term::commands::TYPABLE_COMMAND_LIST;

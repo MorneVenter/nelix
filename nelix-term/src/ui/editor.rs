@@ -6,30 +6,31 @@ use crate::{
     key,
     keymap::{KeymapResult, Keymaps},
     ui::{
-        document::{render_document, LinePos, TextRenderer},
+        Completion, ProgressSpinners,
+        document::{LinePos, TextRenderer, render_document},
         statusline,
         text_decorations::{self, Decoration, DecorationManager, InlineDiagnostics},
-        Completion, ProgressSpinners,
     },
 };
 
 use nelix_core::{
+    Change, Position, Range, Selection, Transaction,
     diagnostic::NumberOrString,
     graphemes::{next_grapheme_boundary, prev_grapheme_boundary},
     movement::Direction,
     syntax::{self, OverlayHighlights},
     text_annotations::TextAnnotations,
     unicode::width::UnicodeWidthStr,
-    visual_offset_from_block, Change, Position, Range, Selection, Transaction,
+    visual_offset_from_block,
 };
 use nelix_view::{
+    Document, Editor, Theme, View, ViewId,
     annotations::diagnostics::DiagnosticFilter,
     document::{Mode, SCRATCH_BUFFER_NAME},
     editor::{CompleteAction, CursorShapeConfig},
     graphics::{Color, CursorKind, Modifier, Rect, Style},
     input::{KeyEvent, MouseButton, MouseEvent, MouseEventKind},
     keyboard::{KeyCode, KeyModifiers},
-    Document, Editor, Theme, View, ViewId,
 };
 use std::{mem::take, num::NonZeroUsize, ops, path::PathBuf, rc::Rc};
 
@@ -116,8 +117,6 @@ impl EditorView {
             decorations.add_decoration(line_decoration);
         }
 
-        let syntax_highlighter =
-            Self::doc_syntax_highlighter(doc, view_offset.anchor, inner.height, &loader);
         let mut overlays = Vec::new();
 
         overlays.push(Self::overlay_syntax_highlights(
@@ -131,12 +130,10 @@ impl EditorView {
             .language_config()
             .and_then(|config| config.rainbow_brackets)
             .unwrap_or(config.rainbow_brackets)
-        {
-            if let Some(overlay) =
+            && let Some(overlay) =
                 Self::doc_rainbow_highlights(doc, view_offset.anchor, inner.height, theme, &loader)
-            {
-                overlays.push(overlay);
-            }
+        {
+            overlays.push(overlay);
         }
 
         if let Some(overlay) = Self::doc_document_link_highlights(doc, theme) {
@@ -146,10 +143,10 @@ impl EditorView {
         Self::doc_diagnostics_highlights_into(doc, theme, &mut overlays);
 
         if is_focused {
-            if config.lsp.auto_document_highlight {
-                if let Some(overlay) = Self::doc_document_highlights(doc, view, theme) {
-                    overlays.push(overlay);
-                }
+            if config.lsp.auto_document_highlight
+                && let Some(overlay) = Self::doc_document_highlights(doc, view, theme)
+            {
+                overlays.push(overlay);
             }
             if let Some(tabstops) = Self::tabstop_highlights(doc, theme) {
                 overlays.push(tabstops);
@@ -211,7 +208,7 @@ impl EditorView {
             doc,
             view_offset,
             &text_annotations,
-            syntax_highlighter,
+            &loader,
             overlays,
             theme,
             decorations,
@@ -276,7 +273,7 @@ impl EditorView {
             .for_each(|area| surface.set_style(area, ruler_theme))
     }
 
-    fn viewport_byte_range(
+    pub(super) fn viewport_byte_range(
         text: nelix_core::RopeSlice,
         row: usize,
         height: u16,
@@ -289,25 +286,6 @@ impl EditorView {
         let end = text.line_to_byte(last_visible_line + 1);
 
         start..end
-    }
-
-    /// Get the syntax highlighter for a document in a view represented by the first line
-    /// and column (`offset`) and the last line. This is done instead of using a view
-    /// directly to enable rendering syntax highlighted docs anywhere (eg. picker preview)
-    pub fn doc_syntax_highlighter<'editor>(
-        doc: &'editor Document,
-        anchor: usize,
-        height: u16,
-        loader: &'editor syntax::Loader,
-    ) -> Option<syntax::Highlighter<'editor>> {
-        let syntax = doc.syntax()?;
-        let text = doc.text().slice(..);
-        let row = text.char_to_line(anchor.min(text.len_chars()));
-        let range = Self::viewport_byte_range(text, row, height);
-        let range = range.start as u32..range.end as u32;
-
-        let highlighter = syntax.highlighter(text, loader, range);
-        Some(highlighter)
     }
 
     pub fn overlay_syntax_highlights(
@@ -332,18 +310,25 @@ impl EditorView {
         theme: &Theme,
         loader: &syntax::Loader,
     ) -> Option<OverlayHighlights> {
-        let syntax = doc.syntax()?;
+        let recent = doc.recent_syntax()?;
         let text = doc.text().slice(..);
         let row = text.char_to_line(anchor.min(text.len_chars()));
-        let visible_range = Self::viewport_byte_range(text, row, height);
+        let visible_range =
+            recent.byte_range_to_tree(text, Self::viewport_byte_range(text, row, height));
         let start = syntax::child_for_byte_range(
-            &syntax.tree().root_node(),
+            &recent.syntax.tree().root_node(),
             visible_range.start as u32..visible_range.end as u32,
         )
         .map_or(visible_range.start as u32, |node| node.start_byte());
         let range = start..visible_range.end as u32;
 
-        Some(syntax.rainbow_highlights(text, theme.rainbow_length(), loader, range))
+        let highlights = recent.syntax.rainbow_highlights(
+            recent.text(text),
+            theme.rainbow_length(),
+            loader,
+            range,
+        );
+        Some(recent.overlay_to_current(highlights))
     }
 
     /// Get highlight spans for document diagnostics
@@ -641,12 +626,17 @@ impl EditorView {
         theme: &Theme,
     ) -> Option<OverlayHighlights> {
         // Highlight matching braces
-        let syntax = doc.syntax()?;
+        let recent = doc.recent_syntax()?;
         let highlight = theme.find_highlight_exact("ui.cursor.match")?;
         let text = doc.text().slice(..);
-        let pos = doc.selection(view.id).primary().cursor(text);
-        let pos = nelix_core::match_brackets::find_matching_bracket(syntax, text, pos)?;
-        Some(OverlayHighlights::single(highlight, pos..pos + 1))
+        let pos = recent.to_tree(doc.selection(view.id).primary().cursor(text));
+        let pos = nelix_core::match_brackets::find_matching_bracket(
+            recent.syntax,
+            recent.text(text),
+            pos,
+        )?;
+        let pos = recent.to_current(pos);
+        (pos < text.len_chars()).then(|| OverlayHighlights::single(highlight, pos..pos + 1))
     }
 
     pub fn tabstop_highlights(doc: &Document, theme: &Theme) -> Option<OverlayHighlights> {
@@ -841,7 +831,7 @@ impl EditorView {
     }
 
     /// Apply the highlighting on the lines where a cursor is active
-    pub fn cursorline(doc: &Document, view: &View, theme: &Theme) -> impl Decoration {
+    pub fn cursorline(doc: &Document, view: &View, theme: &Theme) -> impl Decoration + use<> {
         let text = doc.text().slice(..);
         // TODO only highlight the visual line that contains the cursor instead of the full visual line
         let primary_line = doc.selection(view.id).primary().cursor_line(text);
@@ -985,10 +975,10 @@ impl EditorView {
         if let Some(keyresult) = self.handle_keymap_event(Mode::Insert, cx, event) {
             match keyresult {
                 KeymapResult::NotFound => {
-                    if !self.on_next_key(OnKeyCallbackKind::Fallback, cx, event) {
-                        if let Some(ch) = event.char() {
-                            commands::insert::insert_char(cx, ch)
-                        }
+                    if !self.on_next_key(OnKeyCallbackKind::Fallback, cx, event)
+                        && let Some(ch) = event.char()
+                    {
+                        commands::insert::insert_char(cx, ch)
                     }
                 }
                 KeymapResult::Cancelled(pending) => {
@@ -1330,7 +1320,7 @@ impl EditorView {
                 }
 
                 let offset = config.scroll_lines.unsigned_abs();
-                commands::scroll(cxt, offset, direction, false);
+                commands::views::scroll(cxt, offset, direction, false);
 
                 cxt.editor.tree.focus = current_view;
                 cxt.editor.ensure_cursor_in_view(current_view);
@@ -1359,7 +1349,7 @@ impl EditorView {
                 };
 
                 if should_yank {
-                    commands::yank_main_selection_to_register(
+                    commands::yank::yank_main_selection_to_register(
                         cxt.editor,
                         config.mouse_yank_register,
                     );
@@ -1402,7 +1392,7 @@ impl EditorView {
                 }
 
                 if modifiers == KeyModifiers::ALT {
-                    commands::replace_selections_with_register(
+                    commands::yank::replace_selections_with_register(
                         cxt.editor,
                         config.mouse_yank_register,
                         cxt.count(),
@@ -1416,10 +1406,10 @@ impl EditorView {
                     doc.set_selection(view_id, Selection::point(pos));
                     self.focus_view(cxt.editor, view_id);
 
-                    commands::paste(
+                    commands::yank::paste(
                         cxt.editor,
                         config.mouse_yank_register,
-                        commands::Paste::Before,
+                        commands::yank::Paste::Before,
                         cxt.count(),
                     );
 
@@ -1471,7 +1461,7 @@ impl Component for EditorView {
             Event::Paste(contents) => {
                 self.handle_non_key_input(&mut cx);
                 cx.count = cx.editor.count;
-                commands::paste_bracketed_value(&mut cx, contents.clone());
+                commands::yank::paste_bracketed_value(&mut cx, contents.clone());
                 cx.editor.count = None;
 
                 let config = cx.editor.config();
@@ -1492,7 +1482,7 @@ impl Component for EditorView {
                 // Handling it here but not re-rendering will cause flashing
                 EventResult::Consumed(None)
             }
-            Event::Key(mut key) => {
+            &Event::Key(mut key) => {
                 cx.editor.reset_idle_timer();
                 canonicalize_key(&mut key);
 
@@ -1529,17 +1519,17 @@ impl Component for EditorView {
                                     }
                                 };
 
-                                if let Some(callback) = res {
-                                    if callback.is_some() {
-                                        // assume close_fn
-                                        if let Some(cb) = self.clear_completion(cx.editor) {
-                                            if consumed {
-                                                cx.on_next_key_callback =
-                                                    Some((cb, OnKeyCallbackKind::Fallback))
-                                            } else {
-                                                self.on_next_key =
-                                                    Some((cb, OnKeyCallbackKind::Fallback));
-                                            }
+                                if let Some(callback) = res
+                                    && callback.is_some()
+                                {
+                                    // assume close_fn
+                                    if let Some(cb) = self.clear_completion(cx.editor) {
+                                        if consumed {
+                                            cx.on_next_key_callback =
+                                                Some((cb, OnKeyCallbackKind::Fallback))
+                                        } else {
+                                            self.on_next_key =
+                                                Some((cb, OnKeyCallbackKind::Fallback));
                                         }
                                     }
                                 }
@@ -1605,13 +1595,13 @@ impl Component for EditorView {
             }
             Event::FocusLost => {
                 if context.editor.config().auto_save.focus_lost {
-                    let options = commands::WriteAllOptions {
+                    let options = commands::typed::writing::WriteAllOptions {
                         force: false,
                         write_scratch: false,
                         auto_format: false,
                         code_actions: false,
                     };
-                    if let Err(e) = commands::typed::write_all_impl(context, options) {
+                    if let Err(e) = commands::typed::writing::write_all_impl(context, options) {
                         context.editor.set_error(format!("{}", e));
                     }
                 }
@@ -1652,11 +1642,11 @@ impl Component for EditorView {
             self.render_view(cx.editor, doc, view, area, surface, is_focused);
         }
 
-        if config.auto_info {
-            if let Some(mut info) = cx.editor.autoinfo.take() {
-                info.render(area, surface, cx);
-                cx.editor.autoinfo = Some(info)
-            }
+        if config.auto_info
+            && let Some(mut info) = cx.editor.autoinfo.take()
+        {
+            info.render(area, surface, cx);
+            cx.editor.autoinfo = Some(info)
         }
 
         let key_width = 15u16; // for showing pending keys

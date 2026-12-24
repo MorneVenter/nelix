@@ -105,7 +105,7 @@ async fn test_exit_w_buffer_wo_file() -> anyhow::Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn test_write_quit_fail() -> anyhow::Result<()> {
-    let file = helpers::new_readonly_tempfile()?;
+    let file = helpers::UnwritablePath::new()?;
     let mut app = helpers::AppBuilder::new()
         .with_file(file.path(), None)
         .build()?;
@@ -309,7 +309,7 @@ async fn test_write_concurrent() -> anyhow::Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn test_write_fail_mod_flag() -> anyhow::Result<()> {
-    let file = helpers::new_readonly_tempfile()?;
+    let file = helpers::UnwritablePath::new()?;
     let mut app = helpers::AppBuilder::new()
         .with_file(file.path(), None)
         .build()?;
@@ -549,7 +549,7 @@ async fn test_write_new_path() -> anyhow::Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn test_write_fail_new_path() -> anyhow::Result<()> {
-    let file = helpers::new_readonly_tempfile()?;
+    let file = helpers::UnwritablePath::new()?;
 
     test_key_sequences(
         &mut AppBuilder::new().build()?,
@@ -865,7 +865,7 @@ async fn test_symlink_write_fail() -> anyhow::Result<()> {
 
     let dir = tempfile::tempdir()?;
 
-    let file = helpers::new_readonly_tempfile_in_dir(&dir)?;
+    let file = helpers::UnwritablePath::new_in(&dir)?;
     let symlink_path = dir.path().join("linked");
     symlink(file.path(), &symlink_path)?;
 

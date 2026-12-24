@@ -169,10 +169,40 @@ impl Default for TextFormat {
     }
 }
 
+/// Measures the plain ASCII text at the start of `text`, up to `max_chars` chars and the column
+/// `end_col`. Returns its length in chars and the column after it when it starts at `col`.
+fn plain_text(
+    text: RopeSlice,
+    max_chars: usize,
+    mut col: usize,
+    end_col: usize,
+    tab_width: usize,
+) -> (usize, usize) {
+    let mut len: usize = 0;
+    let mut col_before_last = col;
+    for byte in text.chunks().flat_map(str::bytes) {
+        let next_col = match byte {
+            b'\t' => col + tab_width - col % tab_width,
+            b' '..=b'~' => col + 1,
+            // This may be a combining character, which belongs to the previous grapheme.
+            128.. => return (len.saturating_sub(1), col_before_last),
+            _ => break,
+        };
+        if len >= max_chars || next_col > end_col {
+            break;
+        }
+        col_before_last = col;
+        col = next_col;
+        len += 1;
+    }
+    (len, col)
+}
+
 #[derive(Debug)]
 pub struct DocumentFormatter<'t> {
     text_fmt: &'t TextFormat,
     annotations: &'t TextAnnotations<'t>,
+    text: RopeSlice<'t>,
 
     /// The visual position at the end of the last yielded word boundary
     visual_pos: Position,
@@ -182,6 +212,8 @@ pub struct DocumentFormatter<'t> {
     /// The line pos of the `graphemes` iter used for inserting annotations
     line_pos: usize,
     exhausted: bool,
+    /// Where [`Self::skip_plain_text`] may next try to skip
+    next_skip: usize,
 
     inline_annotation_graphemes: Option<(Graphemes<'t>, Option<Highlight>)>,
 
@@ -219,10 +251,12 @@ impl<'t> DocumentFormatter<'t> {
         DocumentFormatter {
             text_fmt,
             annotations,
+            text,
             visual_pos: Position { row: 0, col: 0 },
             graphemes: text.slice(block_char_idx..).graphemes(),
             char_pos: block_char_idx,
             exhausted: false,
+            next_skip: block_char_idx,
             indent_level: None,
             peeked_grapheme: None,
             word_buf: Vec::with_capacity(64),
@@ -239,10 +273,9 @@ impl<'t> DocumentFormatter<'t> {
         loop {
             if let Some(&mut (ref mut annotation, highlight)) =
                 self.inline_annotation_graphemes.as_mut()
+                && let Some(grapheme) = annotation.next()
             {
-                if let Some(grapheme) = annotation.next() {
-                    return Some((grapheme, highlight));
-                }
+                return Some((grapheme, highlight));
             }
 
             if let Some((annotation, highlight)) =
@@ -421,6 +454,57 @@ impl<'t> DocumentFormatter<'t> {
                 return;
             }
         }
+    }
+
+    /// Moves over text that would yield nothing of interest, which makes very long lines
+    /// affordable: skipping is far faster than formatting.
+    ///
+    /// Stops before the grapheme that contains the char index `end_char` or the column `end_col`,
+    /// and before line endings, annotations and anything that isn't plain ASCII. The graphemes
+    /// yielded afterwards are the same as without skipping. Returns whether anything was skipped,
+    /// which is never the case with soft wrap.
+    pub fn skip_plain_text(&mut self, end_char: usize, end_col: usize) -> bool {
+        // The fewest chars worth skipping. Trying again only after as many keeps this cheap to
+        // call for every grapheme.
+        const MIN_SKIP: usize = 64;
+
+        let start = self.char_pos;
+        if start < self.next_skip
+            || self.text_fmt.soft_wrap
+            || self.exhausted
+            || end_char.saturating_sub(start) < MIN_SKIP
+            || end_col.saturating_sub(self.visual_pos.col) < MIN_SKIP
+        {
+            return false;
+        }
+        self.next_skip = start + MIN_SKIP;
+        if self.inline_annotation_graphemes.is_some() {
+            // The last annotation may have graphemes left, even if it is usually used up.
+            let mut rest = self.inline_annotation_graphemes.clone();
+            if rest
+                .as_mut()
+                .is_some_and(|(graphemes, _)| graphemes.next().is_some())
+            {
+                return false;
+            }
+        }
+
+        let end_char = end_char.min(self.annotations.next_anchor(start));
+        let (skipped, col) = plain_text(
+            self.text.slice(start..),
+            end_char - start,
+            self.visual_pos.col,
+            end_col,
+            self.text_fmt.tab_width as usize,
+        );
+        if skipped == 0 {
+            return false;
+        }
+        self.char_pos += skipped;
+        self.next_skip = self.char_pos + MIN_SKIP;
+        self.visual_pos.col = col;
+        self.graphemes = self.text.slice(self.char_pos..).graphemes();
+        true
     }
 
     /// returns the char index at the end of the last yielded grapheme

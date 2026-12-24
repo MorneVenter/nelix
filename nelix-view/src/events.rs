@@ -2,7 +2,7 @@ use nelix_core::{ChangeSet, Rope};
 use nelix_event::events;
 use nelix_lsp::LanguageServerId;
 
-use crate::{editor::Config, Document, DocumentId, Editor, ViewId};
+use crate::{Document, DocumentId, Editor, ViewId, editor::Config};
 
 events! {
     DocumentDidOpen<'a> {

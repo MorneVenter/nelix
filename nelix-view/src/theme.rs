@@ -4,13 +4,13 @@ use std::{
     str,
 };
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use log::warn;
 use nelix_core::{hashmap, syntax::Highlight};
 use nelix_loader::merge_toml_values;
 use serde::{Deserialize, Deserializer};
 use std::sync::LazyLock;
-use toml::{map::Map, Value};
+use toml::{Value, map::Map};
 
 use crate::graphics::UnderlineStyle;
 pub use crate::graphics::{Color, Modifier, Style};
@@ -463,10 +463,9 @@ impl Theme {
             if let Some(highlight) = self.find_highlight_exact(scope) {
                 return Some(highlight);
             }
-            if let Some(new_end) = scope.rfind('.') {
+            {
+                let new_end = scope.rfind('.')?;
                 scope = &scope[..new_end];
-            } else {
-                return None;
             }
         }
     }

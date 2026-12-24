@@ -1,20 +1,20 @@
 use std::{borrow::Cow, cmp::min};
 
 use nelix_core::doc_formatter::{DocumentFormatter, FormattedGrapheme, GraphemeSource, TextFormat};
-use nelix_core::graphemes::{render_grapheme, Grapheme};
+use nelix_core::graphemes::{Grapheme, render_grapheme};
 use nelix_core::str_utils::char_to_byte_idx;
 use nelix_core::syntax::{self, HighlightEvent, Highlighter, OverlayHighlights};
 use nelix_core::text_annotations::TextAnnotations;
-use nelix_core::{visual_offset_from_block, Position, RopeSlice};
+use nelix_core::{Position, RopeSlice, visual_offset_from_block};
 use nelix_stdx::rope::RopeSliceExt;
 use nelix_view::editor::{WhitespaceConfig, WhitespaceRenderValue};
 use nelix_view::graphics::Rect;
 use nelix_view::theme::Style;
 use nelix_view::view::ViewPosition;
-use nelix_view::{Document, Theme};
+use nelix_view::{Document, Theme, document::RecentSyntax};
 use tui::buffer::Buffer as Surface;
 
-use crate::ui::text_decorations::DecorationManager;
+use crate::ui::{EditorView, text_decorations::DecorationManager};
 
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub struct LinePos {
@@ -34,7 +34,7 @@ pub fn render_document(
     doc: &Document,
     offset: ViewPosition,
     doc_annotations: &TextAnnotations,
-    syntax_highlighter: Option<Highlighter<'_>>,
+    loader: &syntax::Loader,
     overlay_highlights: Vec<syntax::OverlayHighlights>,
     theme: &Theme,
     decorations: DecorationManager,
@@ -45,6 +45,14 @@ pub fn render_document(
         theme,
         Position::new(offset.vertical_offset, offset.horizontal_offset),
         viewport,
+    );
+    let syntax_highlighter = SyntaxHighlighter::new(
+        doc,
+        loader,
+        offset.anchor,
+        viewport.height,
+        theme,
+        renderer.text_style,
     );
     render_text(
         &mut renderer,
@@ -60,13 +68,13 @@ pub fn render_document(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn render_text(
+fn render_text(
     renderer: &mut TextRenderer,
     text: RopeSlice<'_>,
     anchor: usize,
     text_fmt: &TextFormat,
     text_annotations: &TextAnnotations,
-    syntax_highlighter: Option<Highlighter<'_>>,
+    mut syntax_highlighter: SyntaxHighlighter,
     overlay_highlights: Vec<syntax::OverlayHighlights>,
     theme: &Theme,
     mut decorations: DecorationManager,
@@ -77,8 +85,6 @@ pub fn render_text(
 
     let mut formatter =
         DocumentFormatter::new_at_prev_checkpoint(text, text_fmt, text_annotations, anchor);
-    let mut syntax_highlighter =
-        SyntaxHighlighter::new(syntax_highlighter, text, theme, renderer.text_style);
     let mut overlay_highlighter = OverlayHighlighter::new(overlay_highlights, theme);
 
     let mut last_line_pos = LinePos {
@@ -92,6 +98,23 @@ pub fn render_text(
     let mut reached_view_top = false;
 
     loop {
+        // Skip what is to the left or right of the viewport. The first graphemes of a line are
+        // needed to decorate it and to measure its indentation.
+        let next_pos = formatter.next_visual_pos();
+        if !is_in_indent_area && next_pos.row == row_off + last_line_pos.visual_line as usize {
+            let viewport_end = renderer.offset.col + renderer.viewport.width as usize;
+            let end_col = if next_pos.col < renderer.offset.col {
+                Some(renderer.offset.col)
+            } else if next_pos.col >= viewport_end {
+                Some(usize::MAX)
+            } else {
+                None
+            };
+            if let Some(end_col) = end_col {
+                formatter.skip_plain_text(decorations.next_position(), end_col);
+            }
+        }
+
         let Some(mut grapheme) = formatter.next() else {
             break;
         };
@@ -132,9 +155,7 @@ pub fn render_text(
         }
 
         // acquire the correct grapheme style
-        while grapheme.char_idx >= syntax_highlighter.pos {
-            syntax_highlighter.advance();
-        }
+        syntax_highlighter.advance_to(grapheme.char_idx);
         while grapheme.char_idx >= overlay_highlighter.pos {
             overlay_highlighter.advance();
         }
@@ -480,47 +501,96 @@ impl<'a> TextRenderer<'a> {
     }
 }
 
-struct SyntaxHighlighter<'h, 'r, 't> {
+struct SyntaxHighlighter<'h, 't> {
+    recent: Option<RecentSyntax<'h>>,
+    loader: &'h syntax::Loader,
     inner: Option<Highlighter<'h>>,
-    text: RopeSlice<'r>,
-    /// The character index of the next highlight event, or `usize::MAX` if the highlighter is
-    /// finished.
+    /// The text that the syntax tree belongs to. Byte offsets are offsets in this text.
+    tree_text: RopeSlice<'h>,
+    /// The end of the last visible line.
+    end_byte: usize,
+    /// The character index of the next highlight event in the document, or `usize::MAX` if the
+    /// highlighter is finished.
     pos: usize,
     theme: &'t Theme,
     text_style: Style,
     style: Style,
 }
 
-impl<'h, 'r, 't> SyntaxHighlighter<'h, 'r, 't> {
+impl<'h, 't> SyntaxHighlighter<'h, 't> {
     fn new(
-        inner: Option<Highlighter<'h>>,
-        text: RopeSlice<'r>,
+        doc: &'h Document,
+        loader: &'h syntax::Loader,
+        anchor: usize,
+        viewport_height: u16,
         theme: &'t Theme,
         text_style: Style,
     ) -> Self {
+        let text = doc.text().slice(..);
+        let row = text.char_to_line(anchor.min(text.len_chars()));
+        let mut visible = EditorView::viewport_byte_range(text, row, viewport_height);
+        let mut tree_text = text;
+        let recent = doc.recent_syntax();
+        if let Some(recent) = &recent {
+            visible = recent.byte_range_to_tree(text, visible);
+            tree_text = recent.text(text);
+        }
         let mut highlighter = Self {
-            inner,
-            text,
+            recent,
+            loader,
+            inner: None,
+            tree_text,
+            end_byte: visible.end,
             pos: 0,
             theme,
             style: text_style,
             text_style,
         };
-        highlighter.update_pos();
+        highlighter.restart(visible.start);
         highlighter
+    }
+
+    fn restart(&mut self, start_byte: usize) {
+        self.inner = self.recent.as_ref().map(|recent| {
+            recent.syntax.highlighter(
+                self.tree_text,
+                self.loader,
+                start_byte as u32..self.end_byte as u32,
+            )
+        });
+        self.style = self.text_style;
+        self.update_pos();
+    }
+
+    /// Finds the style of the char at `char_idx`, which must not go backwards.
+    fn advance_to(&mut self, char_idx: usize) {
+        /// How much skipped text makes starting again faster than going through its highlights.
+        const RESTART_DISTANCE: usize = 1024;
+
+        if let Some(recent) = &self.recent
+            && char_idx.saturating_sub(self.pos) > RESTART_DISTANCE
+        {
+            self.restart(self.tree_text.char_to_byte(recent.to_tree(char_idx)));
+        }
+        while char_idx >= self.pos {
+            self.advance();
+        }
     }
 
     fn update_pos(&mut self) {
         self.pos = self
             .inner
             .as_ref()
-            .and_then(|highlighter| {
+            .zip(self.recent.as_ref())
+            .and_then(|(highlighter, recent)| {
                 let next_byte_idx = highlighter.next_event_offset();
                 (next_byte_idx != u32::MAX).then(|| {
                     // Move the byte index to the nearest character boundary (rounding up) and
                     // convert it to a character index.
-                    self.text
-                        .byte_to_char(self.text.ceil_char_boundary(next_byte_idx as usize))
+                    let char_idx = self
+                        .tree_text
+                        .byte_to_char(self.tree_text.ceil_char_boundary(next_byte_idx as usize));
+                    recent.to_current(char_idx)
                 })
             })
             .unwrap_or(usize::MAX);

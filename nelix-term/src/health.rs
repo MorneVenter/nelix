@@ -6,8 +6,8 @@ use std::{
     io::{IsTerminal, Write},
 };
 use termina::{
-    style::{ColorSpec, StyleExt as _, Stylized},
     Terminal as _,
+    style::{ColorSpec, StyleExt as _, Stylized},
 };
 
 /// An untrusted `.nelix/languages.toml` can name any grammar library, so respect trust here too.
@@ -322,7 +322,10 @@ pub fn language(lang_str: String) -> std::io::Result<()> {
             let suggestions: Vec<&str> = syn_loader_conf
                 .language
                 .iter()
-                .filter(|l| l.language_id.starts_with(lang_str.chars().next().unwrap()))
+                .filter(|l| {
+                    let first = lang_str.chars().next();
+                    first.is_some_and(|first| l.language_id.starts_with(first))
+                })
                 .map(|l| l.language_id.as_str())
                 .collect();
             if !suggestions.is_empty() {

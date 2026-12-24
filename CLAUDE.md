@@ -42,9 +42,10 @@ cargo xtask query-check       # runtime/queries
 cargo xtask indent-check      # indent queries, against tests/indent
 cargo xtask highlight-check   # highlight queries, against tests/query
 cargo xtask theme-check       # themes
+cargo deny check              # dependencies; needs cargo-deny
 ```
 
-Four `write` integration tests expect permission errors and fail when run as root.
+`cargo xtask bench <nlx> [<baseline nlx>]` measures speed on Linux; see `docs/performance.md`.
 
 ## Architecture
 
@@ -52,7 +53,7 @@ Crates are layered; `docs/architecture.md` has the details.
 
 - `nelix-core`: functional editing primitives. Text is a `Rope`, cursors are a `Selection` of `Range`s, and every edit is a `Transaction`, which can be inverted for undo and used to map positions.
 - `nelix-view`: editor state. `Editor` owns the `Document`s, the split tree of `View`s, config and language servers. A document can be open in several views, so its selections are stored per `ViewId`.
-- `nelix-term`: the application. `Application` runs the event loop and `Compositor` draws a stack of `Component`s (`src/ui`). Commands are in `commands.rs`, `:` commands in `commands/typed.rs`, and default keys in `keymap/default.rs`.
+- `nelix-term`: the application. `Application` runs the event loop and `Compositor` draws a stack of `Component`s (`src/ui`). Commands are listed in `commands.rs` and `:` commands in `commands/typed/list.rs`, with the code in modules by topic beside them. Default keys are in `keymap/default.rs`.
 - `nelix-event`: hooks and debounced `AsyncHook`s. Features that react to editor events, such as completion and auto-save, live in `nelix-term/src/handlers`.
 - `nelix-lsp`, `nelix-dap`, `nelix-vcs`: language server, debugger and git integration.
 - `nelix-loader`: finds config and runtime directories, builds grammars, and handles workspace trust.

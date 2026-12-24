@@ -1,7 +1,7 @@
 use nelix_core::Position;
 use nelix_view::{
-    graphics::{CursorKind, Rect},
     Editor,
+    graphics::{CursorKind, Rect},
 };
 use tui::buffer::Buffer;
 

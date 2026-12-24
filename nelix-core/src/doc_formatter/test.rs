@@ -1,4 +1,4 @@
-use crate::doc_formatter::{DocumentFormatter, TextFormat};
+use crate::doc_formatter::{DocumentFormatter, FormattedGrapheme, TextFormat};
 use crate::text_annotations::{InlineAnnotation, Overlay, TextAnnotations};
 
 impl TextFormat {
@@ -210,4 +210,89 @@ fn annotation_and_overlay() {
         .collect_to_str(),
         "fooo  bar "
     );
+}
+
+/// Text that mixes long plain runs with everything that has to stop a skip.
+fn mixed_text(pieces: &[u8]) -> String {
+    const PIECES: [&str; 8] = [
+        "let value = compute(first, second) + 40;\tlet other = value * 2 - offset;",
+        "\t",
+        "\n",
+        "\r\n",
+        "e\u{301}",
+        "界",
+        "0123456789012345678901234567890123456789012345678901234567890123456789",
+        "\u{7}",
+    ];
+    pieces
+        .iter()
+        .map(|piece| PIECES[*piece as usize % PIECES.len()])
+        .collect()
+}
+
+quickcheck::quickcheck! {
+    fn skipping_plain_text_changes_no_yielded_grapheme(
+        pieces: Vec<u8>, annotation: usize, end_char: usize, end_col: usize
+    ) -> bool {
+        let text = mixed_text(&pieces);
+        let text_fmt = TextFormat::new_test(false);
+        let none = TextAnnotations::default();
+        // Annotations belong at the start of a grapheme.
+        let starts: Vec<_> =
+            DocumentFormatter::new_at_prev_checkpoint(text.as_str().into(), &text_fmt, &none, 0)
+                .map(|grapheme| grapheme.char_idx)
+                .collect();
+        let annotations = [InlineAnnotation::new(starts[annotation % starts.len()], "note")];
+        let (end_char, end_col) = (starts[end_char % starts.len()], end_col % 200);
+        let overlays = [Overlay::new(end_char, "X")];
+        let mut text_annotations = TextAnnotations::default();
+        text_annotations
+            .add_inline_annotations(&annotations, None)
+            .add_overlay(&overlays, None);
+        let formatter = || {
+            DocumentFormatter::new_at_prev_checkpoint(
+                text.as_str().into(),
+                &text_fmt,
+                &text_annotations,
+                0,
+            )
+        };
+
+        let describe = |grapheme: FormattedGrapheme| {
+            (grapheme.char_idx, grapheme.visual_pos, grapheme.raw.to_string())
+        };
+        // Formatters share the position in their annotations, so use one after the other.
+        let expected: Vec<_> = formatter().map(describe).collect();
+        let mut expected = expected.into_iter();
+        let mut skipping = formatter();
+        loop {
+            let limit = match skipping.next_char_pos() {
+                pos if pos <= end_char => end_char,
+                _ => usize::MAX,
+            };
+            let skipped = skipping.next_visual_pos().col < end_col
+                && skipping.skip_plain_text(limit, end_col);
+            let Some(yielded) = skipping.next().map(describe) else {
+                return expected.next().is_none();
+            };
+            // Everything between two yielded graphemes has to be before both limits.
+            let found = expected.find(|grapheme| {
+                *grapheme == yielded || !skipped || grapheme.0 >= limit || grapheme.1.col >= end_col
+            });
+            if found != Some(yielded) {
+                return false;
+            }
+        }
+    }
+}
+
+#[test]
+fn skipping_plain_text_stops_at_the_column() {
+    let text = "a".repeat(1000);
+    let text_fmt = TextFormat::new_test(false);
+    let annotations = TextAnnotations::default();
+    let mut formatter =
+        DocumentFormatter::new_at_prev_checkpoint(text.as_str().into(), &text_fmt, &annotations, 0);
+    assert!(formatter.skip_plain_text(usize::MAX, 500));
+    assert_eq!(formatter.next().unwrap().visual_pos.col, 500);
 }

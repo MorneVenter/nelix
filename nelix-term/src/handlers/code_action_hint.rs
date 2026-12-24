@@ -1,15 +1,15 @@
 use std::{collections::HashSet, time::Duration};
 
 use futures_util::stream::FuturesUnordered;
-use nelix_event::{cancelable_future, register_hook, send_blocking, AsyncHook};
+use nelix_event::{AsyncHook, cancelable_future, register_hook, send_blocking};
 use nelix_lsp::lsp::{CodeAction, CodeActionOrCommand, CodeActionTriggerKind};
 use nelix_view::{
+    DocumentId, Editor, ViewId,
     events::{
         ConfigDidChange, DiagnosticsDidChange, DocumentDidChange, DocumentDidOpen,
         LanguageServerExited, LanguageServerInitialized, SelectionDidChange,
     },
-    handlers::{lsp::CodeActionHintEvent, Handlers},
-    DocumentId, Editor, ViewId,
+    handlers::{Handlers, lsp::CodeActionHintEvent},
 };
 use tokio::time::Instant;
 use tokio_stream::StreamExt;

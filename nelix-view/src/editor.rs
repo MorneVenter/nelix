@@ -1,4 +1,5 @@
 use crate::{
+    Document, DocumentId, View, ViewId,
     annotations::diagnostics::{DiagnosticFilter, InlineDiagnosticsConfig},
     clipboard::ClipboardProvider,
     document::{
@@ -13,14 +14,13 @@ use crate::{
     theme::{self, Theme},
     tree::{self, Tree},
     view::Jump,
-    Document, DocumentId, View, ViewId,
 };
 use nelix_event::dispatch;
 use nelix_loader::workspace_trust::{ImplicitTrustLevel, TrustQuery, WorkspaceTrust};
 use nelix_vcs::DiffProviderRegistry;
 
-use futures_util::stream::select_all::SelectAll;
 use futures_util::StreamExt;
+use futures_util::stream::select_all::SelectAll;
 use nelix_lsp::{Call, LanguageServerId};
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
@@ -28,8 +28,7 @@ use std::{
     borrow::Cow,
     cell::Cell,
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
-    fs,
-    io::{self, stdin},
+    io::stdin,
     num::{NonZeroU8, NonZeroUsize},
     path::{Path, PathBuf},
     pin::Pin,
@@ -37,31 +36,30 @@ use std::{
 };
 
 use tokio::{
-    sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender},
-    time::{sleep, Duration, Instant, Sleep},
+    sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
+    time::{Duration, Instant, Sleep, sleep},
 };
 
-use anyhow::{anyhow, bail, Error};
+use anyhow::{Error, anyhow, bail};
 
 pub use nelix_core::diagnostic::Severity;
 use nelix_core::{
+    Change, LineEnding, NATIVE_LINE_ENDING, Position, Range, Selection, Uri,
     auto_pairs::AutoPairs,
     diagnostic::DiagnosticProvider,
     syntax::{
         self,
         config::{AutoPairConfig, IndentationHeuristic, LanguageServerFeature, SoftWrap},
     },
-    Change, LineEnding, Position, Range, Selection, Uri, NATIVE_LINE_ENDING,
 };
 use nelix_dap::{self as dap, registry::DebugAdapterId};
 use nelix_lsp::lsp;
-use nelix_stdx::path::canonicalize;
 
-use serde::{ser::SerializeMap, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeMap};
 
 use arc_swap::{
-    access::{DynAccess, DynGuard},
     ArcSwap,
+    access::{DynAccess, DynGuard},
 };
 
 pub const DIR_STACK_CAP: usize = 10;
@@ -1604,154 +1602,6 @@ impl Editor {
         self.launch_language_servers(doc_id)
     }
 
-    /// moves/renames a path, invoking any event handlers (currently only lsp)
-    /// and calling `set_doc_path` if the file is open in the editor
-    pub fn move_path(&mut self, old_path: &Path, new_path: &Path) -> io::Result<()> {
-        let new_path = canonicalize(new_path);
-        // sanity check
-        if old_path == new_path {
-            return Ok(());
-        }
-        let is_dir = old_path.is_dir();
-        let language_servers: Vec<_> = self
-            .language_servers
-            .iter_clients()
-            .filter(|client| client.is_initialized())
-            .cloned()
-            .collect();
-        for language_server in language_servers {
-            let Some(request) = language_server.will_rename(old_path, &new_path, is_dir) else {
-                continue;
-            };
-            // This blocks the main tokio task, so run it outside the cooperative budget. Once the
-            // budget is spent, the reply and the timeout would both stay pending forever.
-            let edit = match nelix_lsp::block_on(tokio::task::unconstrained(request)) {
-                Ok(edit) => edit.unwrap_or_default(),
-                Err(err) => {
-                    log::error!("invalid willRename response: {err:?}");
-                    continue;
-                }
-            };
-            if let Err(err) = self.apply_workspace_edit(language_server.offset_encoding(), &edit) {
-                log::error!("failed to apply workspace edit: {err:?}")
-            }
-        }
-
-        if old_path.exists() {
-            fs::rename(old_path, &new_path)?;
-        }
-
-        if let Some(doc) = self.document_by_path(old_path) {
-            self.set_doc_path(doc.id(), &new_path);
-        }
-        let is_dir = new_path.is_dir();
-        for ls in self.language_servers.iter_clients() {
-            // A new language server might have been started in `set_doc_path` and won't
-            // be initialized yet. Skip the `did_rename` notification for this server.
-            if !ls.is_initialized() {
-                continue;
-            }
-            ls.did_rename(old_path, &new_path, is_dir);
-        }
-        self.language_servers
-            .file_event_handler
-            .file_changed(old_path.to_owned());
-        self.language_servers
-            .file_event_handler
-            .file_changed(new_path);
-        Ok(())
-    }
-
-    pub fn create_path(&mut self, path: &Path, is_dir: bool) -> io::Result<()> {
-        let path = canonicalize(path);
-        let language_servers: Vec<_> = self
-            .language_servers
-            .iter_clients()
-            .filter(|client| client.is_initialized())
-            .cloned()
-            .collect();
-        for language_server in language_servers {
-            let Some(request) = language_server.will_create(&path, is_dir) else {
-                continue;
-            };
-            let edit = match nelix_lsp::block_on(tokio::task::unconstrained(request)) {
-                Ok(edit) => edit.unwrap_or_default(),
-                Err(err) => {
-                    log::error!("invalid willCreate response: {err:?}");
-                    continue;
-                }
-            };
-            if let Err(err) = self.apply_workspace_edit(language_server.offset_encoding(), &edit) {
-                log::error!("failed to apply workspace edit: {err:?}")
-            }
-        }
-
-        if let Some(dir) = path.parent() {
-            if !dir.is_dir() {
-                fs::create_dir_all(dir)?;
-            }
-        }
-        if is_dir {
-            fs::create_dir(&path)?;
-        } else {
-            fs::write(&path, [])?;
-        }
-
-        for ls in self.language_servers.iter_clients() {
-            if !ls.is_initialized() {
-                continue;
-            }
-            ls.did_create(&path, is_dir);
-        }
-        self.language_servers.file_event_handler.file_changed(path);
-        Ok(())
-    }
-
-    pub fn delete_path(&mut self, path: &Path, recursive: bool) -> io::Result<()> {
-        let path = canonicalize(path);
-        let is_dir = path.is_dir();
-        let language_servers: Vec<_> = self
-            .language_servers
-            .iter_clients()
-            .filter(|client| client.is_initialized())
-            .cloned()
-            .collect();
-        for language_server in language_servers {
-            let Some(request) = language_server.will_delete(&path, is_dir) else {
-                continue;
-            };
-            let edit = match nelix_lsp::block_on(tokio::task::unconstrained(request)) {
-                Ok(edit) => edit.unwrap_or_default(),
-                Err(err) => {
-                    log::error!("invalid willDelete response: {err:?}");
-                    continue;
-                }
-            };
-            if let Err(err) = self.apply_workspace_edit(language_server.offset_encoding(), &edit) {
-                log::error!("failed to apply workspace edit: {err:?}")
-            }
-        }
-
-        if is_dir {
-            if recursive {
-                fs::remove_dir_all(&path)?;
-            } else {
-                fs::remove_dir(&path)?;
-            }
-        } else {
-            fs::remove_file(&path)?;
-        }
-
-        for ls in self.language_servers.iter_clients() {
-            if !ls.is_initialized() {
-                continue;
-            }
-            ls.did_delete(&path, is_dir);
-        }
-        self.language_servers.file_event_handler.file_changed(path);
-        Ok(())
-    }
-
     pub fn set_doc_path(&mut self, doc_id: DocumentId, path: &Path) {
         let doc = doc_mut!(self, &doc_id);
         let old_path = doc.path();
@@ -2592,15 +2442,18 @@ impl Editor {
 
 fn try_restore_indent(doc: &mut Document, view: &mut View) {
     use nelix_core::{
+        Operation, Transaction,
         chars::char_is_whitespace,
         line_ending::{line_end_char_index, str_is_line_ending},
         unicode::segmentation::UnicodeSegmentation,
-        Operation, Transaction,
     };
 
     fn inserted_a_new_blank_line(changes: &[Operation], pos: usize, line_end_pos: usize) -> bool {
-        if let [Operation::Retain(move_pos), Operation::Insert(ref inserted_str), Operation::Retain(_)] =
-            changes
+        if let [
+            Operation::Retain(move_pos),
+            Operation::Insert(inserted_str),
+            Operation::Retain(_),
+        ] = changes
         {
             let mut graphemes = inserted_str.graphemes(true);
             move_pos + inserted_str.len() == pos

@@ -1,4 +1,4 @@
-use crate::{registry::DebugAdapterId, Error, Result};
+use crate::{Error, Result, registry::DebugAdapterId};
 use anyhow::Context;
 use log::{error, info, warn};
 use serde::{Deserialize, Serialize};
@@ -8,8 +8,8 @@ use std::{collections::HashMap, fmt::Debug};
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     sync::{
-        mpsc::{unbounded_channel, Sender, UnboundedReceiver, UnboundedSender},
         Mutex,
+        mpsc::{Sender, UnboundedReceiver, UnboundedSender, unbounded_channel},
     },
 };
 
@@ -139,7 +139,7 @@ impl Transport {
         err: &mut (impl AsyncBufRead + Unpin + Send),
         buffer: &mut String,
     ) -> Result<()> {
-        buffer.truncate(0);
+        buffer.clear();
         if err.read_line(buffer).await? == 0 {
             return Err(Error::StreamClosed);
         };
@@ -153,10 +153,10 @@ impl Transport {
         server_stdin: &mut Box<dyn AsyncWrite + Unpin + Send>,
         mut payload: Payload,
     ) -> Result<()> {
-        if let Payload::Request(request) = &mut payload {
-            if let Some(back) = request.back_ch.take() {
-                self.pending_requests.lock().await.insert(request.seq, back);
-            }
+        if let Payload::Request(request) = &mut payload
+            && let Some(back) = request.back_ch.take()
+        {
+            self.pending_requests.lock().await.insert(request.seq, back);
         }
         let json = serde_json::to_string(&payload)?;
         self.send_string_to_server(server_stdin, json).await
@@ -217,7 +217,7 @@ impl Transport {
                             "Tried sending response into a closed channel (id={:?}), original request likely timed out",
                             request_seq
                         ),
-                    }
+                    },
                     // The client only handles events and reverse requests.
                     None => warn!("Response to nonexistent request #{}", res.request_seq),
                 }
@@ -230,13 +230,11 @@ impl Transport {
                 ..
             }) => {
                 info!("[{}] <- DAP request {} #{}", self.id, command, seq);
-                client_tx.send(msg).expect("Failed to send");
-                Ok(())
+                client_tx.send(msg).map_err(|_| Error::StreamClosed)
             }
             Payload::Event(ref event) => {
                 info!("[{}] <- DAP event {:?}", self.id, event);
-                client_tx.send(msg).expect("Failed to send");
-                Ok(())
+                client_tx.send(msg).map_err(|_| Error::StreamClosed)
             }
         }
     }

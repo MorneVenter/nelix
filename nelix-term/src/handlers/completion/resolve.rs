@@ -4,7 +4,7 @@ use nelix_lsp::lsp;
 use tokio::sync::mpsc::Sender;
 use tokio::time::{Duration, Instant};
 
-use nelix_event::{send_blocking, AsyncHook, TaskController, TaskHandle};
+use nelix_event::{AsyncHook, TaskController, TaskHandle, send_blocking};
 use nelix_view::Editor;
 
 use super::LspCompletionItem;

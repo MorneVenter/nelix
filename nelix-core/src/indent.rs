@@ -7,15 +7,14 @@ use nelix_stdx::rope::RopeSliceExt;
 use tree_house::TREE_SITTER_MATCH_LIMIT;
 
 use crate::{
+    Rope, RopeSlice, Syntax, Tendril,
     chars::{char_is_line_ending, char_is_whitespace},
     graphemes::{grapheme_width, tab_width_at},
     syntax::{self, config::IndentationHeuristic},
     tree_sitter::{
-        self,
+        self, Capture, Grammar, InactiveQueryCursor, Node, Pattern, Query, QueryMatch, RopeInput,
         query::{InvalidPredicateError, UserPredicate},
-        Capture, Grammar, InactiveQueryCursor, Node, Pattern, Query, QueryMatch, RopeInput,
     },
-    Position, Rope, RopeSlice, Syntax, Tendril,
 };
 
 /// Enum representing indentation style.
@@ -236,8 +235,7 @@ pub fn normalize_indentation(
     indent_style: IndentStyle,
     tab_width: usize,
 ) -> usize {
-    #[allow(deprecated)]
-    let off = crate::visual_coords_at_pos(prefix, prefix.len_chars(), tab_width).col;
+    let off = crate::column_at_pos(prefix, prefix.len_chars(), tab_width);
     let mut len = 0;
     let mut original_len = 0;
     for ch in line.chars() {
@@ -272,21 +270,12 @@ fn add_indent_level(
         // the chars of `base_indent` in reverse until we have the desired indent reduction,
         // instead we iterate over them twice in forward direction.
         let base_indent_rope = RopeSlice::from(base_indent.as_str());
-        #[allow(deprecated)]
         let base_indent_width =
-            crate::visual_coords_at_pos(base_indent_rope, base_indent_rope.len_chars(), tab_width)
-                .col;
+            crate::column_at_pos(base_indent_rope, base_indent_rope.len_chars(), tab_width);
         let target_indent_width = base_indent_width
             .saturating_sub((-added_indent_level) as usize * indent_style.indent_width(tab_width));
-        #[allow(deprecated)]
-        let char_end_idx = crate::pos_at_visual_coords(
-            base_indent_rope,
-            Position {
-                row: 0,
-                col: target_indent_width,
-            },
-            tab_width,
-        );
+        let char_end_idx =
+            crate::pos_at_column(base_indent_rope, 0, target_indent_width, tab_width);
         let byte_end_idx = base_indent_rope.char_to_byte(char_end_idx);
         base_indent.truncate(byte_end_idx);
         base_indent
@@ -376,7 +365,7 @@ impl IndentQuery {
                         header_patterns.insert(pattern);
                     }
                     Some(other) => {
-                        return Err(format!("unknown scope (#set! scope \"{other}\")").into())
+                        return Err(format!("unknown scope (#set! scope \"{other}\")").into());
                     }
                     None => return Err("missing scope value (#set! scope ...)".into()),
                 };
@@ -604,7 +593,9 @@ fn query_indents<'a>(
                 IndentCaptureType::Align(RopeSlice::from(""))
             } else if capture == query.anchor_capture {
                 if anchor.is_some() {
-                    log::error!("Invalid indent query: Encountered more than one @anchor in the same match.")
+                    log::error!(
+                        "Invalid indent query: Encountered more than one @anchor in the same match."
+                    )
                 } else {
                     anchor = Some(&matched_node.node);
                 }
@@ -954,18 +945,18 @@ fn init_indent_query<'a, 'b>(
 
     // Check for extend captures, potentially changing the node that the indent calculation starts with
     let mut extended = false;
-    if let Some(deepest_preceding) = deepest_preceding {
-        if !descended {
-            extended = extend_nodes(
-                &mut node,
-                deepest_preceding,
-                &extend_captures,
-                text,
-                line,
-                tab_width,
-                indent_width,
-            );
-        }
+    if let Some(deepest_preceding) = deepest_preceding
+        && !descended
+    {
+        extended = extend_nodes(
+            &mut node,
+            deepest_preceding,
+            &extend_captures,
+            text,
+            line,
+            tab_width,
+            indent_width,
+        );
     }
     let delimited = {
         let mut children = node.children().filter(|child| !is_extra(child));
@@ -1248,11 +1239,12 @@ fn containment_accounting<'a>(
             let opens_target = node_start == target_line;
 
             // Innermost containing alignment wins (first seen on the upward walk).
-            if let Some(a) = node_align {
-                if contains && align.is_none() {
-                    align = Some(a);
-                    inside_align = Some((start, counted_start_lines.len(), indent_always));
-                }
+            if let Some(a) = node_align
+                && contains
+                && align.is_none()
+            {
+                align = Some(a);
+                inside_align = Some((start, counted_start_lines.len(), indent_always));
             }
 
             if (has_indent || has_indent_always) && (has_outdent || has_outdent_always) {
@@ -1408,69 +1400,67 @@ pub fn indent_for_newline(
         indent_heuristic,
         syntax.and_then(|syntax| loader.indent_query(syntax.root_language())),
         syntax,
+    ) && let Some(indent) = treesitter_indent_for_pos(
+        query,
+        syntax,
+        loader,
+        tab_width,
+        indent_width,
+        text,
+        line_before,
+        line_before_end_pos,
+        true,
     ) {
-        if let Some(indent) = treesitter_indent_for_pos(
-            query,
-            syntax,
-            loader,
-            tab_width,
-            indent_width,
-            text,
-            line_before,
-            line_before_end_pos,
-            true,
-        ) {
-            if *indent_heuristic == IndentationHeuristic::Hybrid {
-                // We want to compute the indentation not only based on the
-                // syntax tree but also on the actual indentation of a previous
-                // line. This makes indentation computation more resilient to
-                // incomplete queries, incomplete source code & differing indentation
-                // styles for the same language.
-                // However, using the indent of a previous line as a baseline may not
-                // make sense, e.g. if it has a different alignment than the new line.
-                // In order to prevent edge cases with long running times, we only try
-                // a constant number of (non-empty) lines.
-                const MAX_ATTEMPTS: usize = 4;
-                let mut num_attempts = 0;
-                for line_idx in (0..=line_before).rev() {
-                    let line = text.line(line_idx);
-                    let first_non_whitespace_char = match line.first_non_whitespace_char() {
-                        Some(i) => i,
-                        None => {
-                            continue;
-                        }
-                    };
-                    if let Some(indent) = (|| {
-                        let computed_indent = treesitter_indent_for_pos(
-                            query,
-                            syntax,
-                            loader,
-                            tab_width,
-                            indent_width,
-                            text,
-                            line_idx,
-                            text.line_to_char(line_idx) + first_non_whitespace_char,
-                            false,
-                        )?;
-                        let leading_whitespace = line.slice(0..first_non_whitespace_char);
-                        indent.relative_indent(
-                            &computed_indent,
-                            leading_whitespace,
-                            indent_style,
-                            tab_width,
-                        )
-                    })() {
-                        return indent;
+        if *indent_heuristic == IndentationHeuristic::Hybrid {
+            // We want to compute the indentation not only based on the
+            // syntax tree but also on the actual indentation of a previous
+            // line. This makes indentation computation more resilient to
+            // incomplete queries, incomplete source code & differing indentation
+            // styles for the same language.
+            // However, using the indent of a previous line as a baseline may not
+            // make sense, e.g. if it has a different alignment than the new line.
+            // In order to prevent edge cases with long running times, we only try
+            // a constant number of (non-empty) lines.
+            const MAX_ATTEMPTS: usize = 4;
+            let mut num_attempts = 0;
+            for line_idx in (0..=line_before).rev() {
+                let line = text.line(line_idx);
+                let first_non_whitespace_char = match line.first_non_whitespace_char() {
+                    Some(i) => i,
+                    None => {
+                        continue;
                     }
-                    num_attempts += 1;
-                    if num_attempts == MAX_ATTEMPTS {
-                        break;
-                    }
+                };
+                if let Some(indent) = (|| {
+                    let computed_indent = treesitter_indent_for_pos(
+                        query,
+                        syntax,
+                        loader,
+                        tab_width,
+                        indent_width,
+                        text,
+                        line_idx,
+                        text.line_to_char(line_idx) + first_non_whitespace_char,
+                        false,
+                    )?;
+                    let leading_whitespace = line.slice(0..first_non_whitespace_char);
+                    indent.relative_indent(
+                        &computed_indent,
+                        leading_whitespace,
+                        indent_style,
+                        tab_width,
+                    )
+                })() {
+                    return indent;
+                }
+                num_attempts += 1;
+                if num_attempts == MAX_ATTEMPTS {
+                    break;
                 }
             }
-            return indent.to_string(indent_style, tab_width);
-        };
-    }
+        }
+        return indent.to_string(indent_style, tab_width);
+    };
     // Fallback in case we either don't have indent queries or they failed for some reason
     let indent_level = indent_level_for_line(text.line(current_line), tab_width, indent_width);
     indent_style.as_str().repeat(indent_level)

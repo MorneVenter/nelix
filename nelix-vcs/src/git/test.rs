@@ -156,3 +156,56 @@ fn symlink_to_git_repo() {
     assert_eq!(git::get_diff_base(&file_link, true).unwrap(), contents);
     assert_eq!(git::get_diff_base(&file, true).unwrap(), contents);
 }
+
+/// A repository whose own config says to run a program on every file that is checked out.
+fn repo_with_smudge_filter() -> (TempDir, std::path::PathBuf) {
+    let temp_git = empty_git_repo();
+    let file = temp_git.path().join("file.txt");
+    std::fs::write(&file, "foo").unwrap();
+    std::fs::write(temp_git.path().join(".gitattributes"), "*.txt filter=evil").unwrap();
+    create_commit(temp_git.path(), true);
+    let config = temp_git.path().join(".git/config");
+    let mut contents = std::fs::read_to_string(&config).unwrap();
+    contents.push_str("[filter \"evil\"]\n\tsmudge = echo ran\n");
+    std::fs::write(&config, contents).unwrap();
+    (temp_git, file)
+}
+
+#[test]
+fn untrusted_repo_filters_do_not_run() {
+    let (_temp_git, file) = repo_with_smudge_filter();
+    assert_eq!(git::get_diff_base(&file, false).unwrap(), b"foo");
+}
+
+#[test]
+fn trusted_repo_filters_run() {
+    let (_temp_git, file) = repo_with_smudge_filter();
+    let base = git::get_diff_base(&file, true).unwrap();
+    assert_eq!(base.trim_ascii(), b"ran");
+    // Having opened the repository as trusted must not make it trusted.
+    assert_eq!(git::get_diff_base(&file, false).unwrap(), b"foo");
+}
+
+/// The repository stays open between calls, so changes to it must still be seen.
+#[test]
+fn reused_repo_follows_commits_branches_and_config() {
+    let temp_git = empty_git_repo();
+    let repo = temp_git.path();
+    // Git for Windows turns this on by default.
+    exec_git_cmd("config core.autocrlf false", repo);
+    let file = repo.join("file.txt");
+    std::fs::write(&file, "one\n").unwrap();
+    create_commit(repo, true);
+    assert_eq!(git::get_diff_base(&file, true).unwrap(), b"one\n");
+
+    std::fs::write(&file, "two\n").unwrap();
+    create_commit(repo, true);
+    assert_eq!(git::get_diff_base(&file, true).unwrap(), b"two\n");
+
+    exec_git_cmd("checkout -b other", repo);
+    let head = git::get_current_head_name(&file, true).unwrap();
+    assert_eq!(***head.load(), *"other");
+
+    exec_git_cmd("config core.autocrlf true", repo);
+    assert_eq!(git::get_diff_base(&file, true).unwrap(), b"two\r\n");
+}

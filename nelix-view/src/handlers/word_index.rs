@@ -7,16 +7,16 @@ use std::{borrow::Cow, iter, sync::Arc, time::Duration};
 
 use foldhash::HashMap;
 use nelix_core::{
-    chars::char_is_word, diff::compare_ropes, fuzzy::fuzzy_match, ChangeSet, Rope, RopeSlice,
+    ChangeSet, Rope, RopeSlice, chars::char_is_word, diff::compare_ropes, fuzzy::fuzzy_match,
 };
-use nelix_event::{register_hook, AsyncHook, TaskController, TaskHandle};
+use nelix_event::{AsyncHook, TaskController, TaskHandle, register_hook};
 use nelix_stdx::rope::RopeSliceExt as _;
 use parking_lot::RwLock;
 use tokio::{sync::mpsc, time::Instant};
 
 use crate::{
-    events::{ConfigDidChange, DocumentDidChange, DocumentDidClose, DocumentDidOpen},
     DocumentId,
+    events::{ConfigDidChange, DocumentDidChange, DocumentDidClose, DocumentDidOpen},
 };
 
 use super::Handlers;
@@ -167,7 +167,7 @@ const MAX_WORD_LEN: usize = 50;
 /// Number of words to index between checks of the cancellation handle.
 const CANCEL_CHECK_INTERVAL: usize = 4096;
 
-type Word = kstring::KString;
+type Word = nelix_core::Tendril;
 
 #[derive(Debug, Default)]
 struct WordIndexInner {
@@ -190,8 +190,8 @@ impl WordIndexInner {
             *rc = rc.saturating_add(1);
         } else {
             let word = match word {
-                Cow::Owned(s) => Word::from_string(s),
-                Cow::Borrowed(s) => Word::from_ref(s),
+                Cow::Owned(s) => Word::from(s),
+                Cow::Borrowed(s) => Word::from(s),
             };
             self.words.insert(word, 1);
         }
@@ -396,40 +396,44 @@ fn changed_windows<'a>(
     let mut operations = changes.changes().iter().peekable();
     let mut old_pos = 0;
     let mut new_pos = 0;
-    iter::from_fn(move || loop {
-        let operation = operations.next()?;
-        let old_start = old_pos;
-        let new_start = new_pos;
-        let len = operation.len_chars();
-        match operation {
-            Retain(_) => {
-                old_pos += len;
-                new_pos += len;
-                continue;
-            }
-            Insert(_) => new_pos += len,
-            Delete(_) => old_pos += len,
-        }
-
-        // Scan ahead until a `Retain` is found which would end a window.
-        while let Some(o) = operations.next_if(|op| !matches!(op, Retain(n) if *n > MAX_WORD_LEN)) {
-            let len = o.len_chars();
-            match o {
+    iter::from_fn(move || {
+        loop {
+            let operation = operations.next()?;
+            let old_start = old_pos;
+            let new_start = new_pos;
+            let len = operation.len_chars();
+            match operation {
                 Retain(_) => {
                     old_pos += len;
                     new_pos += len;
+                    continue;
                 }
-                Delete(_) => old_pos += len,
                 Insert(_) => new_pos += len,
+                Delete(_) => old_pos += len,
             }
+
+            // Scan ahead until a `Retain` is found which would end a window.
+            while let Some(o) =
+                operations.next_if(|op| !matches!(op, Retain(n) if *n > MAX_WORD_LEN))
+            {
+                let len = o.len_chars();
+                match o {
+                    Retain(_) => {
+                        old_pos += len;
+                        new_pos += len;
+                    }
+                    Delete(_) => old_pos += len,
+                    Insert(_) => new_pos += len,
+                }
+            }
+
+            let old_window = old_start.saturating_sub(MAX_WORD_LEN)
+                ..(old_pos + MAX_WORD_LEN).min(old_text.len_chars());
+            let new_window = new_start.saturating_sub(MAX_WORD_LEN)
+                ..(new_pos + MAX_WORD_LEN).min(new_text.len_chars());
+
+            return Some((old_text.slice(old_window), new_text.slice(new_window)));
         }
-
-        let old_window = old_start.saturating_sub(MAX_WORD_LEN)
-            ..(old_pos + MAX_WORD_LEN).min(old_text.len_chars());
-        let new_window = new_start.saturating_sub(MAX_WORD_LEN)
-            ..(new_pos + MAX_WORD_LEN).min(new_text.len_chars());
-
-        return Some((old_text.slice(old_window), new_text.slice(new_window)));
     })
 }
 

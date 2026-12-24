@@ -7,12 +7,12 @@ use std::{
 use nelix_stdx::rope::RopeSliceExt;
 
 use crate::{
+    RopeSlice,
     chars::char_is_line_ending,
     doc_formatter::{DocumentFormatter, TextFormat},
     graphemes::{ensure_grapheme_boundary_prev, grapheme_width},
     line_ending::line_end_char_index,
     text_annotations::TextAnnotations,
-    RopeSlice,
 };
 
 /// Represents a single point in a text buffer. Zero indexed.
@@ -92,7 +92,7 @@ impl From<(usize, usize)> for Position {
 /// Convert a character index to (line, column) coordinates.
 ///
 /// column in `char` count which can be used for row:column display in
-/// status line. See [`visual_coords_at_pos`] for a visual one.
+/// status line. See [`column_at_pos`] for one in terminal cells.
 pub fn coords_at_pos(text: RopeSlice, pos: usize) -> Position {
     let line = text.char_to_line(pos);
 
@@ -103,19 +103,12 @@ pub fn coords_at_pos(text: RopeSlice, pos: usize) -> Position {
     Position::new(line, col)
 }
 
-/// Convert a character index to (line, column) coordinates visually.
+/// The column of `pos` in its line, counted in terminal cells.
 ///
-/// Takes \t, double-width characters (CJK) into account as well as text
-/// not in the document in the future.
-/// See [`coords_at_pos`] for an "objective" one.
-///
-/// This function should be used very rarely. Usually `visual_offset_from_anchor`
-/// or `visual_offset_from_block` is preferable. However when you want to compute the
-/// actual visual row/column in the text (not what is actually shown on screen)
-/// then you should use this function. For example aligning text should ignore virtual
-/// text and softwrap.
-#[deprecated = "Doesn't account for softwrap or decorations, use visual_offset_from_anchor instead"]
-pub fn visual_coords_at_pos(text: RopeSlice, pos: usize, tab_width: usize) -> Position {
+/// This is about the text itself, such as for aligning it or measuring indentation. Soft wrap,
+/// scrolling and virtual text are ignored, so it isn't where the character is on the screen. Use
+/// [`visual_offset_from_anchor`] or [`visual_offset_from_block`] for that.
+pub fn column_at_pos(text: RopeSlice, pos: usize, tab_width: usize) -> usize {
     let line = text.char_to_line(pos);
 
     let line_start = text.line_to_char(line);
@@ -132,7 +125,7 @@ pub fn visual_coords_at_pos(text: RopeSlice, pos: usize, tab_width: usize) -> Po
         }
     }
 
-    Position::new(line, col)
+    col
 }
 
 /// Returns the visual offset from the start of the first visual line
@@ -158,11 +151,13 @@ pub fn visual_offset_from_block(
         DocumentFormatter::new_at_prev_checkpoint(text, text_fmt, annotations, anchor);
     let block_start = formatter.next_char_pos();
 
+    formatter.skip_plain_text(pos, usize::MAX);
     while let Some(grapheme) = formatter.next() {
         last_pos = grapheme.visual_pos;
         if formatter.next_char_pos() > pos {
             return (grapheme.visual_pos, block_start);
         }
+        formatter.skip_plain_text(pos, usize::MAX);
     }
 
     (last_pos, block_start)
@@ -206,7 +201,19 @@ pub fn visual_offset_from_anchor(
         return Err(VisualOffsetError::PosBeforeAnchorRow);
     }
 
-    while let Some(grapheme) = formatter.next() {
+    // Both `anchor` and `pos` have to be seen, whichever comes first.
+    let next_target = |next_char_pos: usize| {
+        if next_char_pos <= anchor.min(pos) {
+            anchor.min(pos)
+        } else {
+            anchor.max(pos)
+        }
+    };
+    loop {
+        formatter.skip_plain_text(next_target(formatter.next_char_pos()), usize::MAX);
+        let Some(grapheme) = formatter.next() else {
+            break;
+        };
         last_pos = grapheme.visual_pos;
 
         if formatter.next_char_pos() > pos {
@@ -230,10 +237,10 @@ pub fn visual_offset_from_anchor(
             }
         }
 
-        if let Some(anchor_line) = anchor_line {
-            if grapheme.visual_pos.row >= anchor_line + max_rows {
-                return Err(VisualOffsetError::PosAfterMaxRow);
-            }
+        if let Some(anchor_line) = anchor_line
+            && grapheme.visual_pos.row >= anchor_line + max_rows
+        {
+            return Err(VisualOffsetError::PosAfterMaxRow);
         }
     }
 
@@ -289,24 +296,15 @@ pub fn pos_at_coords(text: RopeSlice, coords: Position, limit_before_line_ending
     line_start + col_char_offset
 }
 
-/// Convert visual (line, column) coordinates to a character index.
+/// The character at a column of a line, counted in terminal cells. The opposite of
+/// [`column_at_pos`].
 ///
-/// If the `line` coordinate is beyond the end of the file, the EOF
-/// position will be returned.
-///
-/// If the `column` coordinate is past the end of the given line, the
-/// line-end position (in this case, just before the line ending
-/// character) will be returned.
-/// This function should be used very rarely. Usually `char_idx_at_visual_offset` is preferable.
-/// However when you want to compute a char position from the visual row/column in the text
-/// (not what is actually shown on screen) then you should use this function.
-/// For example aligning text should ignore virtual text and softwrap.
-#[deprecated = "Doesn't account for softwrap or decorations, use char_idx_at_visual_offset instead"]
-pub fn pos_at_visual_coords(text: RopeSlice, coords: Position, tab_width: usize) -> usize {
-    let Position { mut row, col } = coords;
-    row = row.min(text.len_lines() - 1);
-    let line_start = text.line_to_char(row);
-    let line_end = line_end_char_index(&text, row);
+/// If the line is shorter this is its end, before the line ending, and if there is no such line
+/// the last one is used.
+pub fn pos_at_column(text: RopeSlice, line: usize, col: usize, tab_width: usize) -> usize {
+    let line = line.min(text.len_lines() - 1);
+    let line_start = text.line_to_char(line);
+    let line_end = line_end_char_index(&text, line);
 
     let mut col_char_offset = 0;
     let mut cols_remaining = col;
@@ -421,7 +419,19 @@ pub fn char_idx_at_visual_block_offset(
     let mut last_char_idx = formatter.next_char_pos();
     let mut found_non_virtual_on_row = false;
     let mut last_row = 0;
-    for grapheme in &mut formatter {
+    loop {
+        let next_row = formatter.next_visual_pos().row;
+        if next_row <= row {
+            let end_col = if next_row == row { column } else { usize::MAX };
+            if formatter.skip_plain_text(usize::MAX, end_col) {
+                last_char_idx = formatter.next_char_pos() - 1;
+                last_row = next_row;
+                found_non_virtual_on_row = next_row == row;
+            }
+        }
+        let Some(grapheme) = formatter.next() else {
+            break;
+        };
         match grapheme.visual_pos.row.cmp(&row) {
             Ordering::Equal => {
                 if grapheme.visual_pos.col + grapheme.width() > column {
@@ -452,8 +462,8 @@ pub fn char_idx_at_visual_block_offset(
 #[cfg(test)]
 mod test {
     use super::*;
-    use crate::text_annotations::InlineAnnotation;
     use crate::Rope;
+    use crate::text_annotations::InlineAnnotation;
 
     #[test]
     fn test_ordering() {
@@ -509,52 +519,50 @@ mod test {
     }
 
     #[test]
-    #[allow(deprecated)]
-    fn test_visual_coords_at_pos() {
+    fn test_column_at_pos() {
         let text = Rope::from("ḧëḷḷö\nẅöṛḷḋ");
         let slice = text.slice(..);
-        assert_eq!(visual_coords_at_pos(slice, 0, 8), (0, 0).into());
-        assert_eq!(visual_coords_at_pos(slice, 5, 8), (0, 5).into()); // position on \n
-        assert_eq!(visual_coords_at_pos(slice, 6, 8), (1, 0).into()); // position on w
-        assert_eq!(visual_coords_at_pos(slice, 7, 8), (1, 1).into()); // position on o
-        assert_eq!(visual_coords_at_pos(slice, 10, 8), (1, 4).into()); // position on d
+        assert_eq!(column_at_pos(slice, 0, 8), 0);
+        assert_eq!(column_at_pos(slice, 5, 8), 5); // position on \n
+        assert_eq!(column_at_pos(slice, 6, 8), 0); // position on w
+        assert_eq!(column_at_pos(slice, 7, 8), 1); // position on o
+        assert_eq!(column_at_pos(slice, 10, 8), 4); // position on d
 
         // Test with wide characters.
         let text = Rope::from("今日はいい\n");
         let slice = text.slice(..);
-        assert_eq!(visual_coords_at_pos(slice, 0, 8), (0, 0).into());
-        assert_eq!(visual_coords_at_pos(slice, 1, 8), (0, 2).into());
-        assert_eq!(visual_coords_at_pos(slice, 2, 8), (0, 4).into());
-        assert_eq!(visual_coords_at_pos(slice, 3, 8), (0, 6).into());
-        assert_eq!(visual_coords_at_pos(slice, 4, 8), (0, 8).into());
-        assert_eq!(visual_coords_at_pos(slice, 5, 8), (0, 10).into());
-        assert_eq!(visual_coords_at_pos(slice, 6, 8), (1, 0).into());
+        assert_eq!(column_at_pos(slice, 0, 8), 0);
+        assert_eq!(column_at_pos(slice, 1, 8), 2);
+        assert_eq!(column_at_pos(slice, 2, 8), 4);
+        assert_eq!(column_at_pos(slice, 3, 8), 6);
+        assert_eq!(column_at_pos(slice, 4, 8), 8);
+        assert_eq!(column_at_pos(slice, 5, 8), 10);
+        assert_eq!(column_at_pos(slice, 6, 8), 0);
 
         // Test with grapheme clusters.
         let text = Rope::from("a̐éö̲\r\n");
         let slice = text.slice(..);
-        assert_eq!(visual_coords_at_pos(slice, 0, 8), (0, 0).into());
-        assert_eq!(visual_coords_at_pos(slice, 2, 8), (0, 1).into());
-        assert_eq!(visual_coords_at_pos(slice, 4, 8), (0, 2).into());
-        assert_eq!(visual_coords_at_pos(slice, 7, 8), (0, 3).into());
-        assert_eq!(visual_coords_at_pos(slice, 9, 8), (1, 0).into());
+        assert_eq!(column_at_pos(slice, 0, 8), 0);
+        assert_eq!(column_at_pos(slice, 2, 8), 1);
+        assert_eq!(column_at_pos(slice, 4, 8), 2);
+        assert_eq!(column_at_pos(slice, 7, 8), 3);
+        assert_eq!(column_at_pos(slice, 9, 8), 0);
 
         // Test with wide-character grapheme clusters.
-        // TODO: account for cluster.
         let text = Rope::from("किमपि\n");
         let slice = text.slice(..);
-        assert_eq!(visual_coords_at_pos(slice, 0, 8), (0, 0).into());
-        assert_eq!(visual_coords_at_pos(slice, 2, 8), (0, 2).into());
-        assert_eq!(visual_coords_at_pos(slice, 3, 8), (0, 3).into());
-        assert_eq!(visual_coords_at_pos(slice, 5, 8), (0, 5).into());
-        assert_eq!(visual_coords_at_pos(slice, 6, 8), (1, 0).into());
+        assert_eq!(column_at_pos(slice, 0, 8), 0);
+        assert_eq!(column_at_pos(slice, 2, 8), 2);
+        assert_eq!(column_at_pos(slice, 3, 8), 3);
+        assert_eq!(column_at_pos(slice, 5, 8), 5);
+        assert_eq!(column_at_pos(slice, 6, 8), 0);
 
         // Test with tabs.
         let text = Rope::from("\tHello\n");
         let slice = text.slice(..);
-        assert_eq!(visual_coords_at_pos(slice, 0, 8), (0, 0).into());
-        assert_eq!(visual_coords_at_pos(slice, 1, 8), (0, 8).into());
-        assert_eq!(visual_coords_at_pos(slice, 2, 8), (0, 9).into());
+        assert_eq!(column_at_pos(slice, 0, 8), 0);
+        assert_eq!(column_at_pos(slice, 1, 8), 8);
+        assert_eq!(column_at_pos(slice, 2, 8), 9);
     }
 
     #[test]
@@ -641,7 +649,6 @@ mod test {
         );
 
         // Test with wide-character grapheme clusters.
-        // TODO: account for cluster.
         let text = Rope::from("किमपि\n");
         let slice = text.slice(..);
         assert_eq!(
@@ -694,7 +701,6 @@ mod test {
         assert_eq!(pos_at_coords(slice, (1, 4).into(), false), 10); // position on d
 
         // Test with wide characters.
-        // TODO: account for character width.
         let text = Rope::from("今日はいい\n");
         let slice = text.slice(..);
         assert_eq!(pos_at_coords(slice, (0, 0).into(), false), 0);
@@ -719,10 +725,8 @@ mod test {
         assert_eq!(pos_at_coords(slice, (1, 0).into(), false), 9);
 
         // Test with wide-character grapheme clusters.
-        // TODO: account for character width.
         let text = Rope::from("किमपि");
         // 2 - 1 - 2 codepoints
-        // TODO: delete handling as per https://news.ycombinator.com/item?id=20058454
         let slice = text.slice(..);
         assert_eq!(pos_at_coords(slice, (0, 0).into(), false), 0);
         assert_eq!(pos_at_coords(slice, (0, 1).into(), false), 2);
@@ -747,70 +751,66 @@ mod test {
     }
 
     #[test]
-    #[allow(deprecated)]
-    fn test_pos_at_visual_coords() {
+    fn test_pos_at_column() {
         let text = Rope::from("ḧëḷḷö\nẅöṛḷḋ");
         let slice = text.slice(..);
-        assert_eq!(pos_at_visual_coords(slice, (0, 0).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 5).into(), 4), 5); // position on \n
-        assert_eq!(pos_at_visual_coords(slice, (0, 6).into(), 4), 5); // position after \n
-        assert_eq!(pos_at_visual_coords(slice, (1, 0).into(), 4), 6); // position on w
-        assert_eq!(pos_at_visual_coords(slice, (1, 1).into(), 4), 7); // position on o
-        assert_eq!(pos_at_visual_coords(slice, (1, 4).into(), 4), 10); // position on d
+        assert_eq!(pos_at_column(slice, 0, 0, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 5, 4), 5); // position on \n
+        assert_eq!(pos_at_column(slice, 0, 6, 4), 5); // position after \n
+        assert_eq!(pos_at_column(slice, 1, 0, 4), 6); // position on w
+        assert_eq!(pos_at_column(slice, 1, 1, 4), 7); // position on o
+        assert_eq!(pos_at_column(slice, 1, 4, 4), 10); // position on d
 
         // Test with wide characters.
         let text = Rope::from("今日はいい\n");
         let slice = text.slice(..);
-        assert_eq!(pos_at_visual_coords(slice, (0, 0).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 1).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 2).into(), 4), 1);
-        assert_eq!(pos_at_visual_coords(slice, (0, 3).into(), 4), 1);
-        assert_eq!(pos_at_visual_coords(slice, (0, 4).into(), 4), 2);
-        assert_eq!(pos_at_visual_coords(slice, (0, 5).into(), 4), 2);
-        assert_eq!(pos_at_visual_coords(slice, (0, 6).into(), 4), 3);
-        assert_eq!(pos_at_visual_coords(slice, (0, 7).into(), 4), 3);
-        assert_eq!(pos_at_visual_coords(slice, (0, 8).into(), 4), 4);
-        assert_eq!(pos_at_visual_coords(slice, (0, 9).into(), 4), 4);
-        // assert_eq!(pos_at_visual_coords(slice, (0, 10).into(), 4, false), 5);
-        // assert_eq!(pos_at_visual_coords(slice, (0, 10).into(), 4, true), 5);
-        assert_eq!(pos_at_visual_coords(slice, (1, 0).into(), 4), 6);
+        assert_eq!(pos_at_column(slice, 0, 0, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 1, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 2, 4), 1);
+        assert_eq!(pos_at_column(slice, 0, 3, 4), 1);
+        assert_eq!(pos_at_column(slice, 0, 4, 4), 2);
+        assert_eq!(pos_at_column(slice, 0, 5, 4), 2);
+        assert_eq!(pos_at_column(slice, 0, 6, 4), 3);
+        assert_eq!(pos_at_column(slice, 0, 7, 4), 3);
+        assert_eq!(pos_at_column(slice, 0, 8, 4), 4);
+        assert_eq!(pos_at_column(slice, 0, 9, 4), 4);
+        assert_eq!(pos_at_column(slice, 1, 0, 4), 6);
 
         // Test with grapheme clusters.
         let text = Rope::from("a̐éö̲\r\n");
         let slice = text.slice(..);
-        assert_eq!(pos_at_visual_coords(slice, (0, 0).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 1).into(), 4), 2);
-        assert_eq!(pos_at_visual_coords(slice, (0, 2).into(), 4), 4);
-        assert_eq!(pos_at_visual_coords(slice, (0, 3).into(), 4), 7); // \r\n is one char here
-        assert_eq!(pos_at_visual_coords(slice, (0, 4).into(), 4), 7);
-        assert_eq!(pos_at_visual_coords(slice, (1, 0).into(), 4), 9);
+        assert_eq!(pos_at_column(slice, 0, 0, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 1, 4), 2);
+        assert_eq!(pos_at_column(slice, 0, 2, 4), 4);
+        assert_eq!(pos_at_column(slice, 0, 3, 4), 7); // \r\n is one char here
+        assert_eq!(pos_at_column(slice, 0, 4, 4), 7);
+        assert_eq!(pos_at_column(slice, 1, 0, 4), 9);
 
         // Test with wide-character grapheme clusters.
         let text = Rope::from("किमपि");
         // 2 - 1 - 2 codepoints
-        // TODO: delete handling as per https://news.ycombinator.com/item?id=20058454
         let slice = text.slice(..);
-        assert_eq!(pos_at_visual_coords(slice, (0, 0).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 1).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 2).into(), 4), 2);
-        assert_eq!(pos_at_visual_coords(slice, (0, 3).into(), 4), 3);
+        assert_eq!(pos_at_column(slice, 0, 0, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 1, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 2, 4), 2);
+        assert_eq!(pos_at_column(slice, 0, 3, 4), 3);
 
         // Test with tabs.
         let text = Rope::from("\tHello\n");
         let slice = text.slice(..);
-        assert_eq!(pos_at_visual_coords(slice, (0, 0).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 1).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 2).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 3).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 4).into(), 4), 1);
-        assert_eq!(pos_at_visual_coords(slice, (0, 5).into(), 4), 2);
+        assert_eq!(pos_at_column(slice, 0, 0, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 1, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 2, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 3, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 4, 4), 1);
+        assert_eq!(pos_at_column(slice, 0, 5, 4), 2);
 
         // Test out of bounds.
         let text = Rope::new();
         let slice = text.slice(..);
-        assert_eq!(pos_at_visual_coords(slice, (10, 0).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (0, 10).into(), 4), 0);
-        assert_eq!(pos_at_visual_coords(slice, (10, 10).into(), 4), 0);
+        assert_eq!(pos_at_column(slice, 10, 0, 4), 0);
+        assert_eq!(pos_at_column(slice, 0, 10, 4), 0);
+        assert_eq!(pos_at_column(slice, 10, 10, 4), 0);
     }
 
     #[test]
