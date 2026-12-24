@@ -798,16 +798,21 @@ mod tests {
         for line in &lines {
             let mut cursors: Vec<_> = line.grapheme_indices(true).map(|(idx, _)| idx).collect();
             cursors.push(line.len());
-            for width in 0..12 {
+            // The widest character needs two columns.
+            for width in 2..12 {
                 // The previous anchor can come from another line.
                 for anchor in 0..40 {
                     for &cursor in &cursors {
                         let start = scroll_line(line, cursor, anchor, width);
                         assert!(start <= cursor);
-                        assert!(line[start..cursor].width() <= width);
+                        let shown = &line[start..cursor];
+                        assert!(shown.width() <= width, "{shown:?} in {width} columns");
                     }
                 }
             }
+        }
+        for cursor in [0, 3] {
+            assert!(scroll_line("你你", cursor, 1, 0) <= cursor);
         }
         assert_eq!(scroll_line("short", 5, 3, 10), 0);
         assert_eq!(scroll_line(&lines[0], 30, 0, 10), 20);

@@ -26,7 +26,9 @@ mod test {
     mod command_line;
     mod commands;
     mod completion;
+    mod crashes;
     mod language_server;
+    mod mappings;
     mod movement;
     mod scrolling;
     mod splits;
