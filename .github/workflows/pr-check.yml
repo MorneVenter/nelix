@@ -105,3 +105,19 @@ jobs:
             echo "::error::Run 'cargo xtask docgen', commit the changes and push again"
             exit 1
           }
+
+  dependencies:
+    name: Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Check security advisories, licenses and sources
+        run: cargo deny --locked check
