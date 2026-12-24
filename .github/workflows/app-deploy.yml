@@ -1,0 +1,123 @@
+# Releases are paused until M6 of ROADMAP.md is done, so this only runs by hand and only
+# stores the packages on the workflow run. It doesn't publish anything.
+name: App deploy
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Package (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false # don't cancel other platforms if one fails
+      matrix:
+        include:
+          # The Linux packages need at least the glibc version of the runner they are built
+          # on, so use the oldest one available.
+          - platform: x86_64-linux
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - platform: aarch64-linux
+            os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - platform: x86_64-macos
+            os: macos-latest
+            target: x86_64-apple-darwin
+          - platform: aarch64-macos
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - platform: x86_64-windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - platform: aarch64-windows
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    env:
+      BUILD_DIR: target/${{ matrix.target }}/opt
+      PLATFORM: ${{ matrix.platform }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust-setup
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --locked --profile opt --target "$TARGET"
+
+      - name: Create the archive
+        run: |
+          rm -rf runtime/grammars/sources
+          name=nelix-${GITHUB_REF_NAME//\//-}-$PLATFORM
+          mkdir -p dist "$name/contrib"
+          cp -r LICENSE README.md runtime "$name"
+          cp -r contrib/completion "$name/contrib"
+          if [[ $RUNNER_OS == Windows ]]; then
+            cp "$BUILD_DIR/nlx.exe" "$name"
+            7z a "dist/$name.zip" "$name"
+          else
+            cp "$BUILD_DIR/nlx" "$name"
+            tar cJf "dist/$name.tar.xz" "$name"
+          fi
+
+      - name: Create the Debian package
+        if: matrix.platform == 'x86_64-linux'
+        run: |
+          # The prebuilt binary needs a newer glibc than the runner has.
+          cargo install cargo-deb@3.7.0 --locked
+          cargo deb --no-build --profile opt --target "$TARGET" --output dist/
+
+      - name: Create the AppImage
+        if: matrix.platform == 'x86_64-linux'
+        run: contrib/build-appimage.sh "$BUILD_DIR/nlx" "dist/nelix-${GITHUB_REF_NAME//\//-}-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nelix-${{ matrix.platform }}
+          path: dist
+          if-no-files-found: error
+
+  source:
+    name: Package (source)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust-setup
+
+      - name: Fetch grammars
+        run: cargo run --locked --package nelix-loader --bin nlx-loader
+
+      # Includes the grammar sources, so that Nelix can be built offline.
+      - name: Create the archive
+        run: |
+          name=nelix-${GITHUB_REF_NAME//\//-}-source
+          mkdir -p dist "$name/runtime/grammars"
+          git archive HEAD | tar x -C "$name"
+          mv runtime/grammars/sources "$name/runtime/grammars"
+          tar cJf "dist/$name.tar.xz" "$name"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nelix-source
+          path: dist
+          if-no-files-found: error

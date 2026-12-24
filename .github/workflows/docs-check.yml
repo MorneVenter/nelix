@@ -1,0 +1,29 @@
+name: Docs check
+
+on:
+  pull_request:
+    paths: ['book/**', '.github/workflows/docs-*.yml']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: mdbook@0.5.3
+
+      - name: Build the docs
+        run: mdbook build book

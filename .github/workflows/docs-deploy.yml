@@ -1,0 +1,53 @@
+# Needs "GitHub Actions" as the source in the repository's Pages settings.
+name: Docs deploy
+
+on:
+  push:
+    branches: [master]
+    paths: ['book/**', '.github/workflows/docs-deploy.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.repository == 'MorneVenter/nelix' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write # publish the site
+      id-token: write # prove to Pages that the site comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: mdbook@0.5.3
+
+      - name: Build the docs
+        run: mdbook build book
+
+      # Until there is a release, the site root serves the same docs as /master.
+      - name: Assemble the site
+        run: |
+          cp -r book/book site
+          cp -r book/book site/master
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - uses: actions/deploy-pages@v5
+        id: deploy

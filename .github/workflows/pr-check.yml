@@ -1,8 +1,8 @@
-name: Build
+name: PR check
 
 on:
   pull_request:
-  push:
+  push: # also check master after a merge, which fills the caches that pull requests read
     branches: [master]
   workflow_dispatch:
 
@@ -14,18 +14,18 @@ permissions:
   contents: read
 
 jobs:
-  lints:
-    name: Lints
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      NELIX_DISABLE_AUTO_GRAMMAR_BUILD: 1 # linting doesn't need grammars
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/rust-setup
-        with:
-          cache-key: build
 
       - name: Check formatting
         run: cargo fmt --all --check
@@ -60,7 +60,6 @@ jobs:
 
       - uses: ./.github/actions/rust-setup
         with:
-          cache-key: build
           cache-grammars: 'true'
 
       - name: Run unit and doc tests
@@ -80,7 +79,6 @@ jobs:
 
       - uses: ./.github/actions/rust-setup
         with:
-          cache-key: build
           cache-grammars: 'true'
 
       # Run every check even if an earlier one fails, so one run reports all problems.
@@ -103,5 +101,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cargo xtask docgen
-          git diff --exit-code \
-            || (echo "::error::Run 'cargo xtask docgen', commit the changes and push again" && exit 1)
+          git diff --exit-code || {
+            echo "::error::Run 'cargo xtask docgen', commit the changes and push again"
+            exit 1
+          }
