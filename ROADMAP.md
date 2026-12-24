@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** draft. Work starts once the [decisions](#decisions) are answered.
+**Status:** ready to start. The [decisions](#decisions) for M1 to M5 are made. D25 to D27 are needed before M6 and M7.
 **Last updated:** 2026-12-24
 
 | Milestone | Outcome | Depends on | Status |
@@ -12,8 +12,12 @@ order, and how we will know each part is finished.
 | [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Not started |
 | [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Not started |
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Not started |
-| [M5: Settings and language tools](#m5-settings-and-language-tools) | Everything configured from inside the editor, with no hand-written config | M1 | Not started |
-| [M6: To be decided](#m6-to-be-decided) | See [D1](#general) | None | Blocked on D1 |
+| [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Not started |
+| [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Not started |
+| [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Not started |
+
+Nothing is released until all seven milestones are done. The
+[first release](#first-release) follows them.
 
 ## How to use this document
 
@@ -43,64 +47,72 @@ Every step must also meet these standards before it is ticked:
 ## Decisions
 
 Each question has a recommendation. Write the choice in the **Answer** column;
-"Yes" accepts the recommendation. The milestone steps below assume the
-recommendations, so a different answer means updating the steps it affects.
+"Yes" accepts the recommendation. If an answer changes later, update the steps it
+affects.
 
-**Answer first:** D1, D2 and D3. D1 decides what M6 is, and D2 and D3 hold up M1.
+**Still open:** D25, D26 and D27.
 
 ### General
 
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| D1 | Code folding was listed as both M2 and M6. What should M6 be? | Keep folding as M2 and make M6 **session persistence**: reopen files, splits, cursor positions and folds where you left off. The other candidates are side-by-side diffs and an integrated terminal. | |
-| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | |
+| D1 | Code folding was listed as both M2 and M6. What should M6 be? | Keep folding as M2 and make M6 **session persistence**: reopen files, splits, cursor positions and folds where you left off. The other candidates are side-by-side diffs and an integrated terminal. | No. M6 is new release pipelines and M7 is a new documentation site. |
+| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | No. Release only after every milestone is done. |
 
 ### M1 decisions
 
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| D3 | `CONTRIBUTING.md` keeps the minimum Rust version low by following Firefox, which conflicts with using the latest tooling. Which wins? | Follow the latest stable Rust and change the policy. The cost is that distributions with an older Rust can't build Nelix from their own packages. | |
-| D4 | Should we move to `ropey` 2.0, the library that stores text, while it is still in beta? | No. Stay on 1.6 and revisit when 2.0 is stable. It touches almost every crate. | |
-| D5 | May M1 change how the editor behaves? | Only to fix bugs. Default keys, commands and config stay the same. | |
-| D6 | What counts as fast enough? | On an ordinary laptop: opens in under 50 ms, 99% of key presses drawn within 16 ms, and a 200 MB file stays editable. Confirm once 1.1.2 has real measurements. | |
+| D3 | `CONTRIBUTING.md` keeps the minimum Rust version low by following Firefox, which conflicts with using the latest tooling. Which wins? | Follow the latest stable Rust and change the policy. The cost is that distributions with an older Rust can't build Nelix from their own packages. | Yes |
+| D4 | Should we move to `ropey` 2.0, the library that stores text, while it is still in beta? | No. Stay on 1.6 and revisit when 2.0 is stable. It touches almost every crate. | Yes |
+| D5 | May M1 change how the editor behaves? | Only to fix bugs. Default keys, commands and config stay the same. | Yes |
+| D6 | What counts as fast enough? | On an ordinary laptop: opens in under 50 ms, 99% of key presses drawn within 16 ms, and a 200 MB file stays editable. Confirm once 1.1.1 has real measurements. | Yes |
 
 ### M2 decisions
 
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| D7 | What decides where code can fold? | Tree-sitter queries, falling back to indentation for languages without one. Leave out language server folding, so folds are the same with or without a server. | |
-| D8 | Which keys? | Under the existing `z` view menu, where these are free: `zf` toggle, `zF` fold all, `zO` open all. | |
-| D9 | What happens when a cursor, search result or jump lands inside a fold? | The fold opens. Moving up or down steps over a closed fold, and editing a selection that spans one affects the hidden text too. | |
+| D7 | What decides where code can fold? | Tree-sitter queries, falling back to indentation for languages without one. Leave out language server folding, so folds are the same with or without a server. | Yes |
+| D8 | Which keys? | Under the existing `z` view menu, where these are free: `zf` toggle, `zF` fold all, `zO` open all. | Yes |
+| D9 | What happens when a cursor, search result or jump lands inside a fold? | The fold opens. Moving up or down steps over a closed fold, and editing a selection that spans one affects the hidden text too. | Yes |
 
 ### M3 decisions
 
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| D10 | What happens when a file changes on disk and the buffer has unsaved edits? | Never overwrite the edits. Mark the buffer as conflicted and offer: reload from disk, keep mine, or compare. | |
-| D11 | Should automatic reload be a setting? | No. It is always on, because it never discards edits and a reload can be undone. | |
-| D12 | What happens when an open file is deleted on disk? | Keep the buffer open and mark it as deleted. Saving recreates the file. | |
+| D10 | What happens when a file changes on disk and the buffer has unsaved edits? | Never overwrite the edits. Mark the buffer as conflicted and offer: reload from disk, keep mine, or compare. | Yes |
+| D11 | Should automatic reload be a setting? | No. It is always on, because it never discards edits and a reload can be undone. | Yes |
+| D12 | What happens when an open file is deleted on disk? | Keep the buffer open and mark it as deleted. Saving recreates the file. | Yes |
 
 ### M4 decisions
 
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| D13 | `Space e` already opens a picker-style file explorer. What happens to it? | `Space e` opens the tree instead. The picker stays on `Space .`, which opens it at the current file's folder. | |
-| D14 | Does deleting a file move it to the trash or remove it permanently? | Trash by default, with a separate key and confirmation for permanent deletion. Where there is no trash, such as over SSH, ask before deleting permanently. | |
-| D15 | What does the tree show? | One root, the workspace, on the left. Hidden and git-ignored files are dimmed, with a key to hide them. | |
+| D13 | `Space e` already opens a picker-style file explorer. What happens to it? | `Space e` opens the tree instead. The picker stays on `Space .`, which opens it at the current file's folder. | Yes |
+| D14 | Does deleting a file move it to the trash or remove it permanently? | Trash by default, with a separate key and confirmation for permanent deletion. Where there is no trash, such as over SSH, ask before deleting permanently. | Yes |
+| D15 | What does the tree show? | One root, the workspace, on the left. Hidden and git-ignored files are dimmed, with a key to hide them. | Yes |
 
 ### M5 decisions
 
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| D16 | Does "all settings" include themes and key bindings? | Yes to both. Otherwise people still have to edit files by hand. | |
-| D17 | Where are settings stored? | In the current `config.toml` and `languages.toml`. The menu writes them and keeps comments and hand edits, so existing setups and dotfiles keep working. | |
-| D18 | Where do downloaded tools go? | Nelix's data folder, `~/.local/share/nelix/tools` on Linux, rather than a new dot folder in the home directory. It shouldn't be a cache folder, because cleanup programs would delete installed tools. | |
-| D19 | Many servers need another program to run, such as Node.js, Python or Java. Who provides it? | Nelix downloads its own private Node.js and Python when a tool needs them. Language toolchains such as Rust, Go, Java and .NET must already be installed, and the menu says so if one is missing. | |
-| D20 | Which languages are supported at launch? Nelix configures servers for 186, and each needs tested install steps on every platform. | Start with 15: Rust, Python, TypeScript, JavaScript, Go, C, C++, Java, C#, Lua, Bash, HTML, CSS, JSON and YAML. Add more in batches. The others keep working as they do today. | |
-| D21 | Where does the list of installable tools come from? | A list we maintain in this repository, with a fixed version and checksum per platform. It updates with each Nelix release. | |
-| D22 | Nelix has no way to run linters that aren't language servers. Do we build one? | Not at first. Support linters that act as language servers, such as Ruff, Biome and golangci-lint through its wrapper. | |
-| D23 | When may Nelix download something? | Only after the person activates a language or accepts an update. Opening a file may offer to set up its language, but never downloads on its own. | |
-| D24 | Which copy runs if a tool is also installed on the system? | A command set by the user, then the copy Nelix installed, then the system's. | |
+| D16 | Does "all settings" include themes and key bindings? | Yes to both. Otherwise people still have to edit files by hand. | Yes |
+| D17 | Where are settings stored? | In the current `config.toml` and `languages.toml`. The menu writes them and keeps comments and hand edits, so existing setups and dotfiles keep working. | Yes |
+| D18 | Where do downloaded tools go? | Nelix's data folder, `~/.local/share/nelix/tools` on Linux, rather than a new dot folder in the home directory. It shouldn't be a cache folder, because cleanup programs would delete installed tools. | Yes |
+| D19 | Many servers need another program to run, such as Node.js, Python or Java. Who provides it? | Nelix downloads its own private Node.js and Python when a tool needs them. Language toolchains such as Rust, Go, Java and .NET must already be installed, and the menu says so if one is missing. | Yes |
+| D20 | Which languages are supported at launch? Nelix configures servers for 186, and each needs tested install steps on every platform. | Start with 15: Rust, Python, TypeScript, JavaScript, Go, C, C++, Java, C#, Lua, Bash, HTML, CSS, JSON and YAML. Add more in batches. The others keep working as they do today. | Yes. Other languages keep manual configuration as the fallback. |
+| D21 | Where does the list of installable tools come from? | A list we maintain in this repository, with a fixed version and checksum per platform. It updates with each Nelix release. | Yes |
+| D22 | Nelix has no way to run linters that aren't language servers. Do we build one? | Not at first. Support linters that act as language servers, such as Ruff, Biome and golangci-lint through its wrapper. | Yes |
+| D23 | When may Nelix download something? | Only after the person activates a language or accepts an update. Opening a file may offer to set up its language, but never downloads on its own. | Yes |
+| D24 | Which copy runs if a tool is also installed on the system? | A command set by the user, then the copy Nelix installed, then the system's. | Yes |
+
+### M6 and M7 decisions
+
+| ID | Question | Recommendation | Answer |
+| --- | --- | --- | --- |
+| D25 | Do we pay to sign the macOS and Windows builds? Without it, people who download Nelix in a browser see a security warning. It needs a paid Apple developer account and a Windows signing certificate. | Not for the first release. Publish checksums and signed build records, which are free, and add paid signing if the warnings put people off. | |
+| D26 | Where do we publish? | GitHub Releases with an install script, Homebrew, winget and a Debian package. Leave other package managers to volunteers. | |
+| D27 | Do we keep mdBook for the documentation site? | Yes, with our own design. The generated pages already work with it, and it needs no extra toolchain. A different site generator gives more design freedom, but adds one to maintain. | |
 
 ## Risks
 
@@ -135,22 +147,21 @@ very large files. `commands.rs` alone is over 7,000 lines.
 
 ### 1.1 Baseline and triage
 
-- [ ] **1.1.1** Release `26.12` (D2).
-- [ ] **1.1.2** Measure startup, typing latency, scrolling, large files, very long lines and memory use. Record the results in `docs/performance.md`.
-- [ ] **1.1.3** Review every `TODO` and `FIXME`. Fix it, open an issue for it or delete it.
-- [ ] **1.1.4** Review the most common open bugs in Helix, check which affect Nelix, and open an issue for each.
-- [ ] **1.1.5** Label the issues found above as M1 or later, so M1 has a fixed scope.
+- [ ] **1.1.1** Measure startup, typing latency, scrolling, large files, very long lines and memory use. Record the results in `docs/performance.md`.
+- [ ] **1.1.2** Review every `TODO` and `FIXME`. Fix it, open an issue for it or delete it.
+- [ ] **1.1.3** Review the most common open bugs in Helix, check which affect Nelix, and open an issue for each.
+- [ ] **1.1.4** Label the issues found above as M1 or later, so M1 has a fixed scope.
 
 ### 1.2 Tests and CI
 
 - [ ] **1.2.1** Add integration tests for the areas later milestones change: scrolling, soft wrap, splits, reload and config loading.
-- [ ] **1.2.2** Add benchmarks for the 1.1.2 measurements and report regressions in CI.
+- [ ] **1.2.2** Add benchmarks for the 1.1.1 measurements and report regressions in CI.
 - [ ] **1.2.3** Fix unreliable tests and CI jobs, including the four write tests that fail when run as root.
 - [ ] **1.2.4** Check dependencies for security advisories and license problems in CI.
 
 ### 1.3 Toolchain and dependencies
 
-- [ ] **1.3.1** Move to the latest stable Rust and update the version policy in `CONTRIBUTING.md` (D3).
+- [ ] **1.3.1** Move to the latest stable Rust and keep `rust-toolchain.toml` and `Cargo.toml` in step (D3).
 - [ ] **1.3.2** Move every crate to the latest stable Rust edition.
 - [ ] **1.3.3** Update all compatible dependencies.
 - [ ] **1.3.4** Update `gix`, `termina` and `crossterm`, one pull request each.
@@ -160,7 +171,7 @@ very large files. `commands.rs` alone is over 7,000 lines.
 
 ### 1.4 Known bugs
 
-These were found by reading the code while writing this roadmap. 1.1.3 and 1.1.4 will add more.
+These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3 will add more.
 
 - [ ] **1.4.1** Renaming a folder leaves open files inside it pointing at their old paths.
 - [ ] **1.4.2** `:reload-all` replaces unsaved changes without warning.
@@ -168,7 +179,7 @@ These were found by reading the code while writing this roadmap. 1.1.3 and 1.1.4
 - [ ] **1.4.4** Creating, renaming or deleting a file can freeze the editor while a language server replies.
 - [ ] **1.4.5** Selecting a bracket pair from its opening character has a known failure, noted in the movement tests.
 - [ ] **1.4.6** Remove avoidable crashes: replace `unwrap()` calls that bad input, files or servers could trigger.
-- [ ] **1.4.7** Fix every issue labeled M1 in 1.1.5.
+- [ ] **1.4.7** Fix every issue labeled M1 in 1.1.4.
 
 ### 1.5 Refactoring
 
@@ -181,7 +192,7 @@ These were found by reading the code while writing this roadmap. 1.1.3 and 1.1.4
 
 ### 1.6 Performance
 
-- [ ] **1.6.1** Profile the slowest results from 1.1.2 and list the causes.
+- [ ] **1.6.1** Profile the slowest results from 1.1.1 and list the causes.
 - [ ] **1.6.2** Make very long lines fast, such as minified JavaScript. They are currently processed as one block.
 - [ ] **1.6.3** Reuse git repository lookups instead of repeating them for each file.
 - [ ] **1.6.4** Fix the remaining causes from 1.6.1 until the D6 targets are met.
@@ -321,8 +332,8 @@ Proposed keys while the tree is focused:
 
 ## M5: Settings and language tools
 
-**Goal:** nobody needs to edit a config file. Settings are changed in a menu, and
-a language is set up by switching it on.
+**Goal:** settings are changed in a menu, and a supported language is set up by
+switching it on. Config files are needed only for languages outside the D20 list.
 
 **Where we are now:** settings live in `config.toml` and `languages.toml`.
 `:set-option` changes one until the editor closes, but nothing saves it. Nelix
@@ -367,8 +378,9 @@ it in the debug log.
 - [ ] **5.5.3** Choose tools from a dropdown where there are several, and switch format on save on or off.
 - [ ] **5.5.4** Offer to set up a language when one of its files is first opened, with a way to decline for good (D23).
 - [ ] **5.5.5** Support the D20 launch languages, each with tested defaults for server, formatter and linter.
-- [ ] **5.5.6** Explain failures in plain words with a fix, in the menu and in `nlx --health`.
-- [ ] **5.5.7** Rewrite the configuration and language chapters of the book around the menu.
+- [ ] **5.5.6** Keep manual configuration working for every other language, and link to instructions from its entry in the menu (D20).
+- [ ] **5.5.7** Explain failures in plain words with a fix, in the menu and in `nlx --health`.
+- [ ] **5.5.8** Rewrite the configuration and language chapters of the book around the menu.
 
 **Done when**
 
@@ -377,10 +389,91 @@ it in the debug log.
   diagnostics and formatting with one action, given the toolchains in D19.
 - An existing hand-written config keeps working, and saving from the menu changes only the edited settings.
 
-## M6: To be decided
+## M6: Release pipelines
 
-Folding was listed twice, so this place is open until [D1](#general) is answered.
-Its steps will be written then.
+**Goal:** pushing one version tag builds, tests and publishes Nelix for every
+supported platform, with no manual steps.
+
+**Where we are now:** releases are disabled. `release.yml` runs only by hand and
+stores its packages on the workflow run. It covers Linux, macOS and Windows on
+x86-64 and Arm, with an AppImage and a Debian package for x86-64 Linux only.
+Nelix isn't in any package manager.
+
+### 6.1 Building
+
+- [ ] **6.1.1** Replace `release.yml` with a new pipeline that shares its setup with the main CI.
+- [ ] **6.1.2** Build every platform from the same commit, locked dependencies and pinned toolchain.
+- [ ] **6.1.3** Build grammars once per platform and reuse them, to cut build time.
+- [ ] **6.1.4** Provide the AppImage and Debian package for Arm Linux too.
+- [ ] **6.1.5** Install and start every package on a clean machine before publishing it.
+
+### 6.2 Publishing
+
+- [ ] **6.2.1** Check that the tag, `Cargo.toml`, changelog and AppStream entry agree before building.
+- [ ] **6.2.2** Publish to GitHub Releases, with notes taken from the changelog.
+- [ ] **6.2.3** Publish checksums and signed build records for every file (D25).
+- [ ] **6.2.4** Publish to the other D26 channels from the same run.
+- [ ] **6.2.5** Require one approval before anything becomes public.
+- [ ] **6.2.6** Publish all files or none, and make a failed release safe to run again.
+
+### 6.3 Practice
+
+- [ ] **6.3.1** Add a dry run that does everything except publish, and run it weekly.
+- [ ] **6.3.2** Rewrite `docs/releases.md`, including how to withdraw a bad release.
+
+**Done when**
+
+- A dry run passes for every platform and channel, started by a single action.
+- Someone who has never released Nelix can do it from `docs/releases.md` alone.
+
+## M7: Documentation site
+
+**Goal:** a documentation site written and designed for Nelix, where a new user
+can find what they need and everything on it is correct.
+
+**Where we are now:** the site is an mdBook with our logo and colors, but its
+structure and most of its roughly 20,000 words are inherited from Helix. It has
+unfinished sections marked `TODO`, and it links to releases that don't exist yet.
+
+### 7.1 Plan
+
+- [ ] **7.1.1** Review every page against the editor and mark it keep, rewrite, merge or delete.
+- [ ] **7.1.2** Define the new structure around what readers want to do: install, learn, configure, look up, contribute.
+- [ ] **7.1.3** Write a short style guide covering voice, terms, key notation and examples.
+
+### 7.2 Design
+
+- [ ] **7.2.1** Design a home page that shows what Nelix is, with screenshots or recordings and install steps.
+- [ ] **7.2.2** Replace the inherited theme with our own light and dark styles (D27).
+- [ ] **7.2.3** Make it work well on phones, with a keyboard and with screen readers.
+
+### 7.3 Content
+
+- [ ] **7.3.1** Rewrite installation and a first-hour guide for people new to modal editing.
+- [ ] **7.3.2** Rewrite the usage chapters, including folding, reload, the file tree and settings.
+- [ ] **7.3.3** Rewrite the Vim migration guide and add one for Helix users.
+- [ ] **7.3.4** Rewrite the reference pages, generating keys, commands, settings and languages from the code.
+- [ ] **7.3.5** Rewrite the contributor guides and the `:tutor` text to match.
+
+### 7.4 Publishing
+
+- [ ] **7.4.1** Check links, spelling and code examples in CI.
+- [ ] **7.4.2** Show the docs for the latest release by default, with the development version one click away.
+- [ ] **7.4.3** Redirect old page addresses that moved.
+
+**Done when**
+
+- Every page has been rewritten or deliberately kept, and no `TODO` is left.
+- Helix is mentioned only for credit, licensing, the `helix` theme and the migration guide.
+- Someone new to Nelix can install it and make a first edit using only the site.
+
+## First release
+
+Starts when M1 to M7 are done.
+
+- [ ] **R.1** Set the version to the release month. `Cargo.toml` and the changelog currently say `26.12`.
+- [ ] **R.2** Run a release candidate through the M6 pipeline and use it daily for two weeks.
+- [ ] **R.3** Fix what that finds, then publish.
 
 ## Out of scope
 
