@@ -3265,6 +3265,8 @@ dependencies = [
  "nelix-term",
  "nelix-view",
  "ropey",
+ "rustix",
+ "tempfile",
  "toml",
 ]
 

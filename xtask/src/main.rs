@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod bench;
 mod docgen;
 mod helpers;
 mod path;
@@ -456,10 +458,10 @@ pub mod tasks {
             loop {
                 let off = hl.next_event_offset();
                 let cur = if off == u32::MAX { len } else { off };
-                if cur > start {
-                    if let Some(idx) = active.last() {
-                        out.push((start as usize, cur as usize, scopes[*idx as usize].clone()));
-                    }
+                if cur > start
+                    && let Some(idx) = active.last()
+                {
+                    out.push((start as usize, cur as usize, scopes[*idx as usize].clone()));
                 }
                 if off == u32::MAX {
                     break;
@@ -660,6 +662,8 @@ Usage: Run with `cargo xtask <task>`, eg. `cargo xtask docgen`.
                                    winning capture per span for an arbitrary input file.
         theme-check [themes]       Check that the theme files in runtime/themes/ are valid for the
                                    given themes, or all themes if none are specified.
+        bench <nlx> [<baseline>]   Measure startup, latency and memory of an nlx binary. With a
+                                   baseline binary, fail if the first is much slower (Linux only).
 "
         );
     }
@@ -676,6 +680,8 @@ fn main() -> Result<(), DynError> {
             "indent-check" => tasks::indentcheck(args)?,
             "highlight-check" => tasks::highlightcheck(args)?,
             "theme-check" => tasks::themecheck(args)?,
+            #[cfg(target_os = "linux")]
+            "bench" => bench::run(args)?,
             invalid => return Err(format!("Invalid task name: {}", invalid).into()),
         },
     };
