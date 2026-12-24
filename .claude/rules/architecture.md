@@ -26,7 +26,7 @@ Write the logic as a pure function over `RopeSlice`, `Range` or `Selection` that
 ## Keep modules focused
 
 - One topic per module, named after the topic. No `utils` or `helpers` modules outside tests.
-- `commands.rs`, `commands/typed.rs`, `document.rs` and `editor.rs` are already too large, and roadmap step 1.5.5 splits them. Put a new group of related commands or state in its own submodule, such as `commands/<topic>.rs`, and leave only the registration in the large file.
+- `commands.rs`, `commands/typed.rs`, `document.rs` and `editor.rs` are still too large. Put a new group of related commands or state in its own submodule, such as `commands/<topic>.rs`, and leave only the registration in the large file.
 - Use `foo.rs` with a `foo/` directory for submodules. `ui/mod.rs` is a leftover, not a pattern to copy.
 - Start with private items. Widen to `pub(super)`, `pub(crate)`, then `pub`, only when a caller needs it.
 - Keep fields private when they must change together, and expose a method that preserves the invariant.

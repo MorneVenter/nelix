@@ -13,6 +13,8 @@ Key handling, commands, hooks and rendering all run on it.
 
 - Don't wait there for a language server, a process, the network or slow disk access. Existing `block_on` calls are debt, not precedent.
 - From a command, run a future with `cx.jobs.callback(...)` and apply the result in the callback. From a background task, return to the main loop with `job::dispatch(...)`, or `job::dispatch_blocking(...)` in synchronous code such as `finish_debounce`.
+- Create, copy, move and delete files with `FileOperation`, which already does this and keeps documents and language servers up to date.
+- `Document::syntax` waits for the background parser. When drawing, use `Document::recent_syntax`.
 - Send to a handler's channel with `nelix_event::send_blocking`, not tokio's `blocking_send`.
 
 ## State may have changed when a result arrives

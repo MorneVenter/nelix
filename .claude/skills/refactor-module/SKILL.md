@@ -24,7 +24,7 @@ Use a separate commit for each step, so that reviewers can check moves with `git
 
 Compile after each step. Update callers to the new path rather than leaving re-exports behind.
 
-For `commands.rs`: move the functions to `commands/<topic>.rs` as `pub(super)`, import them in `commands.rs`, and leave their entries in `static_commands!`, which needs the names in scope. `commands/syntax.rs` and `commands/lsp.rs` already work this way. Renaming a command breaks users' key bindings, so don't.
+For `commands.rs`: move the functions to `commands/<topic>.rs` as `pub(super)`, import them in `commands.rs`, and leave their entries in `static_commands!`, which needs the names in scope. `commands/motion.rs` and the modules beside it already work this way. Renaming a command breaks users' key bindings, so don't.
 
 ## 3. Check
 

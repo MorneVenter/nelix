@@ -47,8 +47,8 @@ Return `Err` for failures; the prompt shows the message. If it would discard uns
 
 ## 3. Register it
 
-- Static: add `name, "Short description",` to `static_commands!` in `commands.rs`, near related commands.
-- Typable: add a `TypableCommand` to `TYPABLE_COMMAND_LIST` in `commands/typed.rs`, with its aliases, `completer` and a `Signature` that states how many arguments and which flags it accepts.
+- Static: add `name, "Short description",` to `static_commands!` in `commands.rs`, near related commands, with the function in the `commands/<topic>.rs` it belongs to.
+- Typable: add a `TypableCommand` to `TYPABLE_COMMAND_LIST` in `commands/typed/list.rs`, with its aliases, `completer` and a `Signature` that states how many arguments and which flags it accepts.
 
 The description appears in the command palette, the key hints and the book.
 

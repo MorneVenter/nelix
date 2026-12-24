@@ -34,6 +34,8 @@ cargo integration-test --locked
 | Indent queries | `cargo xtask indent-check` |
 | Themes | `cargo xtask theme-check` |
 | `book/` | `mdbook build book` |
+| `Cargo.toml` or `Cargo.lock` | `cargo deny check` |
+| Startup, drawing or typing | `cargo xtask bench <nlx> <baseline nlx>`, against a build of `master` |
 
 A change to documentation only needs none of the Rust checks. CI also runs on macOS and Windows, so look again at paths, line endings and `cfg` blocks.
 
