@@ -5,12 +5,11 @@ use dap::requests::DisconnectArguments;
 use dap::requests::ThreadsArguments;
 use futures_util::{FutureExt, future::join_all};
 use log::{error, warn};
-use nelix_core::{Selection, syntax::config::DebugAdapterConfig};
+use nelix_core::{Selection, line_ending::line_end_char_index, syntax::config::DebugAdapterConfig};
 use nelix_dap::{
     self as dap, Client, ConnectionType, Epoch, Payload, Request, SourceBreakpoint, ThreadId,
     registry::DebugAdapterId,
 };
-use nelix_lsp::{OffsetEncoding, lsp, util::lsp_pos_to_pos};
 use serde_json::{Value, json};
 use std::{
     fmt::{self, Write},
@@ -37,12 +36,15 @@ pub fn dap_pos_to_pos(doc: &nelix_core::Rope, line: usize, column: usize) -> Opt
     if line > doc.len_lines() {
         return None;
     }
-    // Like language servers by default, debuggers count columns in UTF-16 code units.
-    let position = lsp::Position {
-        line: u32::try_from(line).ok()?,
-        character: u32::try_from(column.saturating_sub(1)).unwrap_or(u32::MAX),
-    };
-    lsp_pos_to_pos(doc, position, OffsetEncoding::Utf16)
+    if line == doc.len_lines() {
+        return Some(doc.len_chars());
+    }
+    // Like language servers by default, debuggers count columns in UTF-16 code units. Lines are
+    // the ones that the editor shows, because breakpoints are sent that way too.
+    let line_start = doc.char_to_utf16_cu(doc.line_to_char(line));
+    let line_end = doc.char_to_utf16_cu(line_end_char_index(&doc.slice(..), line));
+    let pos = line_start.saturating_add(column.saturating_sub(1));
+    doc.try_utf16_cu_to_char(pos.min(line_end)).ok()
 }
 
 /// Applies the reply to a request that was made to a debug adapter.

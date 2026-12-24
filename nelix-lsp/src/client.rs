@@ -2,6 +2,7 @@ use crate::{
     Call, Error, LanguageServerId, OffsetEncoding, Result,
     file_operations::FileOperationsInterest,
     find_lsp_workspace, jsonrpc,
+    lines::Lines,
     transport::{Payload, Transport},
 };
 use log::info;
@@ -984,6 +985,8 @@ impl Client {
         changeset: &ChangeSet,
         offset_encoding: OffsetEncoding,
     ) -> Vec<lsp::TextDocumentContentChangeEvent> {
+        Lines::follow_edit(old_text, new_text, changeset);
+
         let mut iter = changeset.changes().iter().peekable();
         let mut old_pos = 0;
         let mut new_pos = 0;
@@ -999,10 +1002,9 @@ impl Client {
         //
         // Calculation is therefore a bunch trickier.
 
-        use nelix_core::RopeSlice;
         fn traverse(
             pos: lsp::Position,
-            text: RopeSlice,
+            text: impl Iterator<Item = char>,
             offset_encoding: OffsetEncoding,
         ) -> lsp::Position {
             let lsp::Position {
@@ -1010,7 +1012,7 @@ impl Client {
                 mut character,
             } = pos;
 
-            let mut chars = text.chars().peekable();
+            let mut chars = text.peekable();
             while let Some(ch) = chars.next() {
                 // LSP only considers \n, \r or \r\n as line endings
                 if ch == '\n' || ch == '\r' {
@@ -1031,7 +1033,45 @@ impl Client {
             lsp::Position { line, character }
         }
 
-        let old_text = old_text.slice(..);
+        // Replaces a part of the old text that starts where `new_pos` characters are up to date.
+        // The server's text is made of these and the old text from there on.
+        let replace = |new_pos: usize, removed: std::ops::Range<usize>, inserted: &str| {
+            let mut text = inserted.to_owned();
+            let mut start = pos_to_lsp_pos(new_text, new_pos, offset_encoding);
+            // No position is between `\r` and `\n`, so an edit there has to replace both.
+            let mut splits_start = false;
+            let after_cr = new_pos > 0 && new_text.char(new_pos - 1) == '\r';
+            if after_cr {
+                start = pos_to_lsp_pos(new_text, new_pos - 1, offset_encoding);
+                splits_start = old_text.get_char(removed.start) == Some('\n');
+                if splits_start {
+                    text.insert(0, '\r');
+                } else {
+                    start = lsp::Position::new(start.line + 1, 0);
+                }
+            }
+            let ends_after_cr = if removed.is_empty() {
+                after_cr
+            } else {
+                old_text.char(removed.end - 1) == '\r'
+            };
+            let splits_end = ends_after_cr && old_text.get_char(removed.end) == Some('\n');
+            if splits_end {
+                text.push('\n');
+            }
+
+            let removed = splits_start
+                .then_some('\r')
+                .into_iter()
+                .chain(old_text.slice(removed).chars())
+                .chain(splits_end.then_some('\n'));
+            let end = traverse(start, removed, offset_encoding);
+            lsp::TextDocumentContentChangeEvent {
+                range: Some(lsp::Range::new(start, end)),
+                text,
+                range_length: None,
+            }
+        };
 
         while let Some(change) = iter.next() {
             let len = match change {
@@ -1044,42 +1084,15 @@ impl Client {
                 Retain(i) => {
                     new_pos += i;
                 }
-                Delete(_) => {
-                    let start = pos_to_lsp_pos(new_text, new_pos, offset_encoding);
-                    let end = traverse(start, old_text.slice(old_pos..old_end), offset_encoding);
-
-                    // deletion
-                    changes.push(lsp::TextDocumentContentChangeEvent {
-                        range: Some(lsp::Range::new(start, end)),
-                        text: "".to_string(),
-                        range_length: None,
-                    });
-                }
+                Delete(_) => changes.push(replace(new_pos, old_pos..old_end, "")),
                 Insert(s) => {
-                    let start = pos_to_lsp_pos(new_text, new_pos, offset_encoding);
-
-                    new_pos += s.chars().count();
-
                     // a subsequent delete means a replace, consume it
-                    let end = if let Some(Delete(len)) = iter.peek() {
+                    if let Some(Delete(len)) = iter.peek() {
                         old_end = old_pos + len;
-                        let end =
-                            traverse(start, old_text.slice(old_pos..old_end), offset_encoding);
-
                         iter.next();
-
-                        // replacement
-                        end
-                    } else {
-                        // insert
-                        start
-                    };
-
-                    changes.push(lsp::TextDocumentContentChangeEvent {
-                        range: Some(lsp::Range::new(start, end)),
-                        text: s.to_string(),
-                        range_length: None,
-                    });
+                    }
+                    changes.push(replace(new_pos, old_pos..old_end, s));
+                    new_pos += s.chars().count();
                 }
             }
             old_pos = old_end;
@@ -1826,5 +1839,78 @@ impl Client {
         self.notify::<lsp::notification::DidChangeWatchedFiles>(lsp::DidChangeWatchedFilesParams {
             changes,
         })
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use nelix_core::Transaction;
+
+    /// Applies changes in the way that a server does.
+    fn apply(text: &str, changes: Vec<lsp::TextDocumentContentChangeEvent>) -> String {
+        changes.into_iter().fold(text.to_owned(), |text, change| {
+            let position = |position: lsp::Position| {
+                let (mut line, mut character) = (0, 0);
+                for (idx, c) in text.char_indices() {
+                    if (line, character) == (position.line, position.character) {
+                        return idx;
+                    }
+                    if c == '\n' || c == '\r' && !text[idx + 1..].starts_with('\n') {
+                        assert!(line < position.line, "{position:?} is not in {text:?}");
+                        (line, character) = (line + 1, 0);
+                    } else {
+                        character += c.len_utf16() as u32;
+                    }
+                }
+                assert_eq!((line, character), (position.line, position.character));
+                text.len()
+            };
+            let range = change.range.unwrap();
+            let (start, end) = (position(range.start), position(range.end));
+            let is_split = |idx| text[..idx].ends_with('\r') && text[idx..].starts_with('\n');
+            assert!(!is_split(start) && !is_split(end));
+            format!("{}{}{}", &text[..start], change.text, &text[end..])
+        })
+    }
+
+    #[test]
+    fn servers_stay_in_step_with_all_line_endings() {
+        let texts = ["\r\n", "a\rb", "a\r\nb\r\rc\n\r", "\r\r\n\n\u{2028}\r"];
+        let inserts = [
+            None,
+            Some("x"),
+            Some("\r"),
+            Some("\n"),
+            Some("\r\n"),
+            Some("🎄\ry"),
+        ];
+        for text in texts {
+            let old = Rope::from(text);
+            let len = old.len_chars();
+            let ranges = || (0..=len).flat_map(|from| (from..=len).map(move |to| (from, to)));
+            for (from, to) in ranges() {
+                for (from2, to2) in ranges().filter(|&(from, _)| from > to) {
+                    for (i, insert) in inserts.iter().enumerate() {
+                        let insert2 = inserts[(i + 2) % inserts.len()];
+                        let edits = [(from, to, *insert), (from2, to2, insert2)];
+                        let edits = edits.map(|(from, to, text)| (from, to, text.map(Into::into)));
+                        let edit = Transaction::change(&old, edits.into_iter());
+                        let mut new = old.clone();
+                        assert!(edit.apply(&mut new));
+                        // Edits usually follow a text that was looked at before.
+                        Lines::new(&old);
+                        let changes = Client::changeset_to_changes(
+                            &old,
+                            &new,
+                            edit.changes(),
+                            OffsetEncoding::Utf16,
+                        );
+                        crate::lines::test::assert_up_to_date(&new);
+                        assert_eq!(apply(text, changes), new, "{text:?} {edit:?}");
+                    }
+                }
+            }
+        }
     }
 }
