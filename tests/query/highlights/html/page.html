@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!--      ^ @constant -->
+    <div class="box" hidden>
+<!-- ^ @tag -->
+<!--     ^ @attribute -->
+<!--          ^ @punctuation.delimiter -->
+<!--            ^ @string -->
+<!--                 ^ @attribute -->
+  <a href="https://example.com">Link &amp; more</a>
+<!--^ @attribute -->
+<!--       ^ @markup.link.url -->
+<!--                            ^ @markup.link.label -->
+<!--                                 ^ @string.special.symbol -->
+<!--                                           ^ @punctuation.bracket -->
+    <b>bold</b> <em>italic</em> <del>gone</del>
+<!--   ^ @markup.bold -->
+<!--                ^ @markup.italic -->
+<!--                                 ^ @markup.strikethrough -->
+    </div>
+    <script>const b = "x";</script><style>p { color: red; }</style>
+<!--        ^ @keyword.storage.modifier -->
+<!--                  ^ @string -->
+<!--                                          ^ @variable.other.member -->
+<!--                                                 ^ @constant -->

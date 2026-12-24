@@ -1,0 +1,15 @@
+{
+    "name": "a\nb",
+//  ^ @variable.other.member
+//        ^ @punctuation.delimiter
+//          ^ @string
+//            ^ @constant.character.escape
+    "list": [1, -2.5, true, null],
+//          ^ @punctuation.bracket
+//           ^ @constant.numeric
+//              ^ @constant.numeric
+//                    ^ @constant.builtin.boolean
+//                          ^ @constant.builtin
+    "exponent": 1e+10
+//               ^ @constant.numeric
+}

@@ -1,0 +1,12 @@
+fix(core)!: stop the crash
+#^ @keyword
+#  ^ @punctuation.delimiter
+#   ^ @variable.parameter
+#        ^ @punctuation.special
+#           ^ @markup.heading
+
+BREAKING CHANGE: it moved
+#^ @special
+Reviewed-by: Someone
+#^ @variable.other.member
+#            ^ @string

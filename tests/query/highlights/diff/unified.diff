@@ -1,0 +1,24 @@
+diff --git a/x.rs b/x.rs
+#^ @markup.bold
+similarity index 95%
+#                ^ @constant.numeric
+dissimilarity index 80%
+#                   ^ @constant.numeric
+index 1234567..89abcde 100644
+#     ^ @constant
+#              ^ @constant
+--- a/x.rs
+#^ @diff.minus
++++ b/x.rs
+#^ @diff.plus
+@@ -1,3 +1,3 @@ fn main
+#^ @attribute
+ context
+-old
+#^ @diff.minus
++new
+#^ @diff.plus
+!changed
+#^ @diff.delta
+\ No newline at end of file
+# ^ @comment

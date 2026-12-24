@@ -1,0 +1,38 @@
+  @import url("a.css");
+/*^ @keyword */
+/*        ^ @function */
+/*            ^ @string */
+  @media (min-width: 100px) and (max-width: 2em) {
+/*^ @keyword */
+/*        ^ @variable.other.member */
+/*                   ^ @constant.numeric.integer */
+/*                      ^ @keyword */
+/*                          ^ @keyword.operator */
+    a.link:hover, #main > p::before {
+/*  ^ @tag */
+/*    ^ @label */
+/*         ^ @attribute */
+/*                 ^ @label */
+/*                      ^ @operator */
+/*                        ^ @tag */
+/*                           ^ @attribute */
+      color: #ff0000 !important;
+/*    ^ @variable.other.member */
+/*            ^ @string.special */
+/*                   ^ @keyword */
+      --gap: 1.5rem;
+/*    ^ @variable */
+/*           ^ @constant.numeric.float */
+/*              ^ @keyword */
+      margin: calc(var(--gap) * 2) auto;
+/*            ^ @function */
+/*                 ^ @function */
+/*                     ^ @variable */
+/*                            ^ @operator */
+/*                                 ^ @constant */
+    }
+  }
+  [data-x="1"] { display: none; }
+/* ^ @attribute */
+/*        ^ @string */
+/*                        ^ @constant */
