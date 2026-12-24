@@ -171,7 +171,9 @@ impl Client {
         port_format: &str,
         id: DebugAdapterId,
     ) -> Result<(Self, UnboundedReceiver<(DebugAdapterId, Payload)>)> {
-        let port = Self::get_port().await.unwrap();
+        let port = Self::get_port()
+            .await
+            .ok_or_else(|| Error::Other(anyhow::anyhow!("no free port")))?;
 
         let process = Command::new(cmd)
             .args(args)
@@ -211,18 +213,9 @@ impl Client {
         client_tx: UnboundedSender<(DebugAdapterId, Payload)>,
     ) {
         while let Some(msg) = server_rx.recv().await {
-            match msg {
-                Payload::Event(ev) => {
-                    client_tx
-                        .send((id, Payload::Event(ev)))
-                        .expect("Failed to send");
-                }
-                Payload::Response(_) => unreachable!(),
-                Payload::Request(req) => {
-                    client_tx
-                        .send((id, Payload::Request(req)))
-                        .expect("Failed to send");
-                }
+            // This fails once the editor has dropped the client.
+            if client_tx.send((id, msg)).is_err() {
+                return;
             }
         }
     }

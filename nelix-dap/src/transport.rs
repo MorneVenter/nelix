@@ -230,13 +230,11 @@ impl Transport {
                 ..
             }) => {
                 info!("[{}] <- DAP request {} #{}", self.id, command, seq);
-                client_tx.send(msg).expect("Failed to send");
-                Ok(())
+                client_tx.send(msg).map_err(|_| Error::StreamClosed)
             }
             Payload::Event(ref event) => {
                 info!("[{}] <- DAP event {:?}", self.id, event);
-                client_tx.send(msg).expect("Failed to send");
-                Ok(())
+                client_tx.send(msg).map_err(|_| Error::StreamClosed)
             }
         }
     }

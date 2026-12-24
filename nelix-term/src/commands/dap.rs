@@ -668,8 +668,14 @@ pub fn dap_edit_condition(cx: &mut Context) {
                             return;
                         }
 
-                        let breakpoints = &mut cx.editor.breakpoints.get_mut(&path).unwrap();
-                        breakpoints[pos].condition = match input {
+                        let Some(breakpoints) = cx.editor.breakpoints.get_mut(&path) else {
+                            return;
+                        };
+                        // It may have been removed while the prompt was open.
+                        let Some(breakpoint) = breakpoints.get_mut(pos) else {
+                            return;
+                        };
+                        breakpoint.condition = match input {
                             "" => None,
                             input => Some(input.to_owned()),
                         };
@@ -709,8 +715,13 @@ pub fn dap_edit_log(cx: &mut Context) {
                             return;
                         }
 
-                        let breakpoints = &mut cx.editor.breakpoints.get_mut(&path).unwrap();
-                        breakpoints[pos].log_message = match input {
+                        let Some(breakpoints) = cx.editor.breakpoints.get_mut(&path) else {
+                            return;
+                        };
+                        let Some(breakpoint) = breakpoints.get_mut(pos) else {
+                            return;
+                        };
+                        breakpoint.log_message = match input {
                             "" => None,
                             input => Some(input.to_owned()),
                         };

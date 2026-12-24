@@ -1130,7 +1130,10 @@ impl Client {
                 Self::changeset_to_changes(old_text, new_text, changes, self.offset_encoding())
             }
             lsp::TextDocumentSyncKind::NONE => return None,
-            kind => unimplemented!("{:?}", kind),
+            kind => {
+                log::error!("{} asked for unknown document sync {kind:?}", self.name());
+                return None;
+            }
         };
 
         self.notify::<lsp::notification::DidChangeTextDocument>(lsp::DidChangeTextDocumentParams {
