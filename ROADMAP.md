@@ -128,9 +128,9 @@ affects.
 
 **Goal:** a clean, stable, current and well-tested base for the milestones that follow.
 
-**Where we are now**
+**Where we started**
 
-| Item | Current | Latest stable |
+| Item | At the start | Latest stable, December 2026 |
 | --- | --- | --- |
 | Rust | 1.90 | 1.100.1 |
 | Rust edition | 2021 (`nelix-lsp-types` uses 2018) | 2024 or newer |
@@ -140,8 +140,12 @@ affects.
 | `unicode-width` (character widths) | Pinned to 0.1.12 | 0.2.3 |
 | `ropey` (text storage) | 1.6.1 | 1.6.1 (2.0 is in beta) |
 
-The code also has about 190 `TODO` and `FIXME` notes, one benchmark, and a few
-very large files. `commands.rs` alone is over 7,000 lines.
+The code also had about 190 `TODO` and `FIXME` notes, one benchmark, and a few
+very large files. `commands.rs` alone was over 7,000 lines.
+
+**What is left:** the unticked steps below. Those with notes explain what is
+already known, so they can be picked up without reading #6. 1.4.8 to 1.4.10,
+1.2.5, 1.2.6, 1.6.5 and 1.6.6 were found while working on the others.
 
 ### 1.1 Baseline and triage
 
@@ -149,7 +153,9 @@ very large files. `commands.rs` alone is over 7,000 lines.
   - Completed: 2026-12-24 in #6
   - Notes: `cargo xtask bench` takes the measurements.
 - [ ] **1.1.2** Review every `TODO` and `FIXME`. Fix it, open an issue for it or delete it.
+  - Notes: 173 are left; list them with `grep -rnE 'TODO|FIXME' --include='*.rs' nelix-* xtask`. Most are in `selection.rs` (10), the two `dap.rs` files (16), `ui/completion.rs` and `commands.rs` (8 each).
 - [ ] **1.1.3** Review the most common open bugs in Helix, check which affect Nelix, and open an issue for each.
+  - Notes: Not started. On 2026-12-24 upstream had no commits after the one Nelix split from, so there were no fixes to port. This is about open issues only.
 - [ ] **1.1.4** Label the issues found above as M1 or later, so M1 has a fixed scope.
 
 ### 1.2 Tests and CI
@@ -165,6 +171,11 @@ very large files. `commands.rs` alone is over 7,000 lines.
 - [x] **1.2.4** Check dependencies for security advisories and license problems in CI.
   - Completed: 2026-12-24 in #6
   - Notes: `cargo deny check`, set up in `deny.toml`.
+- [ ] **1.2.5** Make test failures easier to see and to understand.
+  - Notes: `cargo test` stops at the first crate that fails, and CI then skips the integration tests. In #6 one failing git test hid every later Windows result. Use `--no-fail-fast`, and run the integration tests even if the unit tests failed.
+  - Notes: In `nelix-term/tests/test/helpers.rs`, `test_key_sequences` waits forever for a step without keys (`None`), because the editor never becomes idle. Its final `:q!` closes only one split; tests with several have to end with `:qa!` and `should_exit`. The field `TestCase::line_feed_handling` is never read.
+- [ ] **1.2.6** Run clippy on the Windows code in CI.
+  - Notes: The lint job runs on Linux, so it skips `cfg(windows)` code. Known warnings: `nelix-stdx/src/faccess.rs:281`, `nelix-tui/src/backend/crossterm.rs:325` and `:463`, `nelix-stdx/tests/path.rs:100` and `:117`. From Linux, install `gcc-mingw-w64-x86-64` and add `--target x86_64-pc-windows-gnu`.
 
 ### 1.3 Toolchain and dependencies
 
@@ -185,7 +196,9 @@ very large files. `commands.rs` alone is over 7,000 lines.
   - Completed: 2026-12-24 in #6
   - Notes: `jiff` replaces `chrono`.
 - [ ] **1.3.7** Update tree-sitter grammars, GitHub Actions, the Nix flake and mdBook.
-  - Notes: GitHub Actions, the Nix flake and mdBook are done in #6. 176 of 303 grammars have updates.
+  - Notes: GitHub Actions, the Nix flake and mdBook are done in #6. The grammars are left: on 2026-12-24, 176 of 303 had newer commits than the `rev` in `languages.toml` (compare with `git ls-remote <git> HEAD`).
+  - Notes: A newer grammar can rename nodes, which breaks its queries, or change highlighting without an error. `cargo xtask query-check` finds the first kind. Only 66 languages have highlight tests in `tests/query/highlights`, so update in small groups, look at a sample file, and add a test for the common languages. Grammars are native code that runs in the editor, so read what changed.
+  - Notes: The flake was only evaluated (its development shell). Build the package with `nix build` once.
 
 ### 1.4 Known bugs
 
@@ -206,6 +219,13 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
   - Completed: 2026-12-24 in #6
   - Notes: Covers what servers, debug adapters, the environment and the working directory can trigger. New finds are ordinary bugs.
 - [ ] **1.4.7** Fix every issue labeled M1 in 1.1.4.
+- [ ] **1.4.8** Large files lose highlighting for good when one parse is slow.
+  - Notes: `PARSE_TIMEOUT` in `nelix-core/src/syntax.rs` is 500 ms, for the first parse and for every update. After a timeout the tree is `None`, and `DocumentSyntax::update` in `nelix-view/src/document/parsing.rs` never tries again. Commands that need the tree then stop working too.
+  - Notes: The limit dates from when parsing blocked the editor. It now runs in the background, so it can be longer, and a failed update can be followed by a full parse. Commands use `Document::syntax`, which waits for the result, so give that wait its own limit. The 1 MB line in `cargo xtask bench` is close to the limit; this is the likely reason that its results jump between runs.
+- [ ] **1.4.9** Waiting for a language server still freezes the editor in some commands.
+  - Notes: Each of these calls `block_on` on the main thread: renaming a symbol (`rename_symbol` in `nelix-term/src/commands/lsp.rs`), accepting a completion (`resolve_completion_item` in `nelix-term/src/ui/completion.rs`) and running a code action (`nelix-view/src/action.rs`). Send the request, then apply the result in a callback if the document version is unchanged. `run_operation` in `nelix-term/src/commands/files.rs` is an example.
+- [ ] **1.4.10** Shell commands and the debugger freeze the editor while they run.
+  - Notes: `shell_impl` in `nelix-term/src/commands/shell.rs` blocks for `|`, `!`, `:pipe` and similar, so a slow program can't be interrupted. The debugger blocks in `commands/dap.rs` (switching threads, variables), `:debug-eval` in `commands/typed.rs`, `nelix-view/src/handlers/dap.rs` (breakpoints) and `nelix-dap/src/registry.rs` (starting). Later keys must still act on the changed text, so decide how input behaves while a pipe runs.
 
 ### 1.5 Refactoring
 
@@ -213,12 +233,14 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
   - Completed: 2026-12-24 in #6
   - Notes: The interface is `position.rs` in `nelix-core`, with `View` on top.
 - [ ] **1.5.2** Let the layout reserve space for a sidebar beside the editor splits. *Needed for M4.*
+  - Notes: Not started, because nothing uses it before M4. `Tree` in `nelix-view/src/tree.rs` lays out the splits within one `area`, set by `Tree::resize`. `EditorView` in `nelix-term/src/ui/editor.rs` already takes a row from it for the buffer line, which is the pattern to follow.
 - [x] **1.5.3** Move file create, copy, move and delete into one non-blocking module. *Needed for M4.*
   - Completed: 2026-12-24 in #6
   - Notes: `FileOperation` in `nelix-view`.
 - [ ] **1.5.4** Describe every setting in one place: name, type, default, limits and help text. *Needed for M5.*
+  - Notes: Not started. Today a setting is a field of `Config` in `nelix-view/src/editor.rs`, its text is written by hand in `book/src/editor.md`, and `:get`, `:set` and `:toggle` find it by path in the config turned into JSON (`commands/typed.rs`). Nothing checks that these agree.
 - [ ] **1.5.5** Split the largest files, starting with `commands.rs` and `typed.rs`, by topic.
-  - Notes: `commands.rs` and `typed.rs` are done in #6. `document.rs` and `editor.rs` are next.
+  - Notes: The commands are split in #6, which left 2,900 lines in `commands.rs` and 2,200 in `typed.rs`. `document.rs` (2,900) and `editor.rs` (2,500) in `nelix-view` are next. Follow the `refactor-module` skill.
 - [x] **1.5.6** Bring `docs/architecture.md` up to date.
   - Completed: 2026-12-24 in #6
 
@@ -235,6 +257,12 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
 - [x] **1.6.4** Fix the remaining causes from 1.6.1 until the D6 targets are met.
   - Completed: 2026-12-24 in #6
   - Notes: By parsing in the background. `docs/performance.md` lists the remaining limits.
+- [ ] **1.6.5** Don't make common keys wait for the exact syntax tree.
+  - Notes: Enter waits about 50 ms in a 10,000 line file, over the 16 ms target, because `insert_newline` in `nelix-term/src/commands/insert.rs` computes the indentation from `Document::syntax`. The benchmark only types a letter, so it doesn't show this; add Enter to `xtask/src/bench.rs` first.
+  - Notes: `Document::recent_syntax` doesn't wait, but its tree can be older than the text, so positions have to be mapped and the indentation can be wrong. Updating only the changed part before asking may be better.
+- [ ] **1.6.6** Reduce what background parsing costs.
+  - Notes: The colors of a 10,000 line file appear at 164 ms instead of 130 ms on GitHub's runner, and memory grew by 9 MB. The cause isn't profiled. An older tree is kept while a new one is made (`earlier` in `parsing.rs`), and parsing now runs beside the first frame.
+  - Notes: Typing in a 1 MB line takes 40 to 135 ms. It isn't profiled since 1.6.2.
 
 **Done when**
 
