@@ -388,6 +388,11 @@ impl ChangeSet {
     pub fn update_positions<'a>(&self, positions: impl Iterator<Item = (&'a mut usize, Assoc)>) {
         use Operation::*;
 
+        // No operations means no changes, not an empty document.
+        if self.changes.is_empty() {
+            return;
+        }
+
         let mut positions = positions.peekable();
 
         let mut old_pos = 0;
@@ -989,6 +994,13 @@ mod test {
         // applying a revert gives us back the original
         revert.apply(&mut doc2);
         assert_eq!(doc, doc2);
+    }
+
+    #[test]
+    fn positions_stay_without_changes() {
+        let doc = Rope::from("text");
+        let changes = ChangeSet::new(doc.slice(..));
+        assert_eq!(changes.map_pos(3, Assoc::Before), 3);
     }
 
     #[test]
