@@ -189,8 +189,11 @@ fn render_text(
         last_line_end = grapheme.visual_pos.col + grapheme_width;
     }
 
-    renderer.draw_indent_guides(last_line_indent_level, last_line_pos.visual_line);
-    decorations.render_virtual_lines(renderer, last_line_pos, last_line_end)
+    // A view without any rows draws no line.
+    if last_line_pos.doc_line != usize::MAX {
+        renderer.draw_indent_guides(last_line_indent_level, last_line_pos.visual_line);
+        decorations.render_virtual_lines(renderer, last_line_pos, last_line_end)
+    }
 }
 
 #[derive(Debug)]
@@ -401,7 +404,7 @@ impl<'a> TextRenderer<'a> {
             let rect = Rect::new(
                 self.viewport.x,
                 self.viewport.y + position.row as u16,
-                (width - cut_off_start) as u16,
+                ((width - cut_off_start) as u16).min(self.viewport.width),
                 1,
             );
             self.surface.set_style(rect, style);
