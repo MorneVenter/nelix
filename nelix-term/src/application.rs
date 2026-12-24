@@ -1,5 +1,5 @@
 use arc_swap::{ArcSwap, access::Map};
-use futures_util::Stream;
+use futures_util::{FutureExt, Stream, StreamExt};
 use nelix_core::{Range, Selection, diagnostic::Severity, pos_at_coords, syntax};
 use nelix_lsp::{
     LanguageServerId, LspProgressMap,
@@ -318,8 +318,6 @@ impl Application {
             if self.editor.should_close() {
                 return false;
             }
-
-            use futures_util::StreamExt;
 
             tokio::select! {
                 biased;
@@ -1414,6 +1412,10 @@ impl Application {
         self.event_loop(input_stream).await;
 
         let close_errs = self.close().await;
+
+        // Closing can take a while. The shell would print what the terminal sent since then, like
+        // mouse reports.
+        while let Some(Some(Ok(_))) = input_stream.next().now_or_never() {}
 
         self.restore_term()?;
 
