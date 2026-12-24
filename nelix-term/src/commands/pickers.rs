@@ -1,6 +1,14 @@
 //! The pickers for files, buffers, jumps, changes and commands.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use nelix_core::Position;
+use nelix_view::graphics::{CursorKind, Rect};
+use tui::buffer::Buffer as Surface;
+
 use super::*;
+use crate::compositor::{Event, EventResult};
 
 pub(super) fn file_picker(cx: &mut Context) {
     let root = find_workspace().0;
@@ -409,6 +417,90 @@ pub(super) fn changed_file_picker(cx: &mut Context) {
     cx.push_layer(Box::new(overlaid(picker)));
 }
 
+/// Runs the command chosen in its picker once the picker is closed, so that the command can open
+/// another picker or wait for a key like one bound to a key can.
+struct CommandPalette<T> {
+    picker: T,
+    chosen: Rc<RefCell<Option<MappableCommand>>>,
+    register: Option<char>,
+    count: Option<NonZeroUsize>,
+}
+
+impl<T: Component> Component for CommandPalette<T> {
+    fn handle_event(&mut self, event: &Event, cx: &mut compositor::Context) -> EventResult {
+        let result = self.picker.handle_event(event, cx);
+        let Some(command) = self.chosen.borrow_mut().take() else {
+            return result;
+        };
+        let (EventResult::Consumed(close) | EventResult::Ignored(close)) = result;
+        let (register, count) = (self.register, self.count);
+        EventResult::Consumed(Some(Box::new(move |compositor, cx| {
+            if let Some(close) = close {
+                close(compositor, cx);
+            }
+            execute_from_palette(&command, register, count, compositor, cx);
+        })))
+    }
+
+    fn render(&mut self, area: Rect, surface: &mut Surface, cx: &mut compositor::Context) {
+        self.picker.render(area, surface, cx)
+    }
+
+    fn cursor(&self, area: Rect, editor: &Editor) -> (Option<Position>, CursorKind) {
+        self.picker.cursor(area, editor)
+    }
+
+    fn required_size(&mut self, viewport: (u16, u16)) -> Option<(u16, u16)> {
+        self.picker.required_size(viewport)
+    }
+
+    fn id(&self) -> Option<&'static str> {
+        self.picker.id()
+    }
+}
+
+fn execute_from_palette(
+    command: &MappableCommand,
+    register: Option<char>,
+    count: Option<NonZeroUsize>,
+    compositor: &mut Compositor,
+    cx: &mut compositor::Context,
+) {
+    let mut ctx = Context {
+        register,
+        count,
+        editor: cx.editor,
+        callback: Vec::new(),
+        on_next_key_callback: None,
+        jobs: cx.jobs,
+    };
+    let focus = view!(ctx.editor).id;
+
+    command.execute(&mut ctx);
+
+    if ctx.editor.tree.contains(focus) {
+        let config = ctx.editor.config();
+        let mode = ctx.editor.mode();
+        let view = view_mut!(ctx.editor, focus);
+        let doc = doc_mut!(ctx.editor, &view.doc);
+
+        view.ensure_cursor_in_view(doc, config.scrolloff);
+
+        if mode != Mode::Insert {
+            doc.append_changes_to_history(view);
+        }
+    }
+
+    let on_next_key = ctx.on_next_key_callback.take();
+    let callbacks = std::mem::take(&mut ctx.callback);
+    if let Some(editor_view) = compositor.find::<ui::EditorView>() {
+        editor_view.set_on_next_key(on_next_key);
+    }
+    for callback in callbacks {
+        callback(compositor, cx);
+    }
+}
+
 pub fn command_palette(cx: &mut Context) {
     let register = cx.register;
     let count = cx.count;
@@ -460,33 +552,19 @@ pub fn command_palette(cx: &mut Context) {
                 ui::PickerColumn::new("doc", |item: &MappableCommand, _| item.doc().into()),
             ];
 
-            let picker = Picker::new(columns, 0, commands, keymap, move |cx, command, _action| {
-                let mut ctx = Context {
-                    register,
-                    count,
-                    editor: cx.editor,
-                    callback: Vec::new(),
-                    on_next_key_callback: None,
-                    jobs: cx.jobs,
-                };
-                let focus = view!(ctx.editor).id;
-
-                command.execute(&mut ctx);
-
-                if ctx.editor.tree.contains(focus) {
-                    let config = ctx.editor.config();
-                    let mode = ctx.editor.mode();
-                    let view = view_mut!(ctx.editor, focus);
-                    let doc = doc_mut!(ctx.editor, &view.doc);
-
-                    view.ensure_cursor_in_view(doc, config.scrolloff);
-
-                    if mode != Mode::Insert {
-                        doc.append_changes_to_history(view);
-                    }
+            let chosen = Rc::new(RefCell::new(None));
+            let picker = Picker::new(columns, 0, commands, keymap, {
+                let chosen = chosen.clone();
+                move |_cx, command, _action| {
+                    chosen.borrow_mut().replace(command.clone());
                 }
             });
-            compositor.push(Box::new(overlaid(picker)));
+            compositor.push(Box::new(CommandPalette {
+                picker: overlaid(picker),
+                chosen,
+                register,
+                count,
+            }));
         },
     ));
 }

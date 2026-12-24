@@ -1217,6 +1217,11 @@ impl EditorView {
         Some(area)
     }
 
+    /// Lets the next key complete a command that was started outside of this view.
+    pub(crate) fn set_on_next_key(&mut self, callback: Option<(OnKeyCallback, OnKeyCallbackKind)>) {
+        self.on_next_key = callback;
+    }
+
     pub fn clear_completion(&mut self, editor: &mut Editor) -> Option<OnKeyCallback> {
         self.completion = None;
         for callback in take(&mut self.after_completion) {
