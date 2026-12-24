@@ -58,7 +58,7 @@ use nelix_core::{
     indent::{self, IndentStyle},
     line_ending::{get_line_ending_of_str, line_end_char_index},
     match_brackets,
-    movement::{self, Direction, move_vertically_visual},
+    movement::{self, Direction, move_by_rows},
     object, pos_at_column, pos_at_coords,
     regex::{self, Regex},
     search::{self},

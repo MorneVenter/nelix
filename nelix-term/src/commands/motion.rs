@@ -27,7 +27,7 @@ pub(super) fn move_impl(cx: &mut Context, move_fn: MoveFn, dir: Direction, behav
     doc.set_selection(view.id, selection);
 }
 
-use nelix_core::movement::{move_horizontally, move_vertically};
+use nelix_core::movement::{move_horizontally, move_vertically, move_vertically_visual};
 
 pub(super) fn move_char_left(cx: &mut Context) {
     move_impl(cx, move_horizontally, Direction::Backward, Movement::Move)

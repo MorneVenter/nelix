@@ -454,6 +454,21 @@ impl View {
         doc: &'a Document,
         theme: Option<&Theme>,
     ) -> TextAnnotations<'a> {
+        self.text_annotations_impl(doc, theme, true)
+    }
+
+    /// The text annotations if the cursor were on none of the lines, for finding out where it can
+    /// go. The line of the cursor can show more diagnostics, which move away with it.
+    pub fn text_annotations_without_cursor<'a>(&self, doc: &'a Document) -> TextAnnotations<'a> {
+        self.text_annotations_impl(doc, None, false)
+    }
+
+    fn text_annotations_impl<'a>(
+        &self,
+        doc: &'a Document,
+        theme: Option<&Theme>,
+        has_cursor: bool,
+    ) -> TextAnnotations<'a> {
         let mut text_annotations = TextAnnotations::default();
 
         if let Some(labels) = doc.jump_labels.get(&self.id) {
@@ -503,15 +518,19 @@ impl View {
         }
 
         let width = self.inner_width(doc);
-        let enable_cursor_line = self
-            .diagnostics_handler
-            .show_cursorline_diagnostics(doc, self.id);
+        let enable_cursor_line = has_cursor
+            && self
+                .diagnostics_handler
+                .show_cursorline_diagnostics(doc, self.id);
         let config = config.inline_diagnostics.prepare(width, enable_cursor_line);
         if !config.disabled() {
-            let cursor = doc
-                .selection(self.id)
-                .primary()
-                .cursor(doc.text().slice(..));
+            let cursor = if has_cursor {
+                let selection = doc.selection(self.id);
+                selection.primary().cursor(doc.text().slice(..))
+            } else {
+                // No character has this index.
+                usize::MAX
+            };
             text_annotations.add_line_annotation(InlineDiagnostics::new(
                 doc,
                 cursor,

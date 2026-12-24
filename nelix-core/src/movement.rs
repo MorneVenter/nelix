@@ -65,6 +65,20 @@ pub fn move_vertically_visual(
         return move_vertically(slice, range, dir, count, behaviour, text_fmt, annotations);
     }
     annotations.clear_line_annotations();
+    move_by_rows(slice, range, dir, count, behaviour, text_fmt, annotations)
+}
+
+/// Moves by rows on the screen, and counts virtual lines too. A range that would end on a virtual
+/// line goes on to the next line of text in that direction.
+pub fn move_by_rows(
+    slice: RopeSlice,
+    range: Range,
+    dir: Direction,
+    count: usize,
+    behaviour: Movement,
+    text_fmt: &TextFormat,
+    annotations: &TextAnnotations,
+) -> Range {
     let pos = range.cursor(slice);
 
     // Compute the current position's 2d coordinates.
@@ -91,6 +105,11 @@ pub fn move_vertically_visual(
     );
     if dir == Direction::Forward && virtual_rows != 0 {
         new_pos = next_grapheme_boundary(slice, new_pos);
+    }
+    if virtual_rows != 0 || new_pos == slice.len_chars() {
+        // Not the row that was asked for, so the column still has to be found.
+        (new_pos, _) =
+            char_idx_at_visual_offset(slice, new_pos, 0, new_col as usize, text_fmt, annotations);
     }
 
     // Special-case to avoid moving to the end of the last non-empty line.
@@ -737,6 +756,48 @@ mod test {
             ),
             (1, 3).into()
         );
+    }
+
+    #[test]
+    fn moves_by_rows_count_virtual_lines() {
+        use crate::{Position, text_annotations::LineAnnotation};
+
+        /// Two virtual lines below every line.
+        struct TwoLines;
+        impl LineAnnotation for TwoLines {
+            fn insert_virtual_lines(&mut self, _: usize, _: Position, _: usize) -> Position {
+                Position::new(2, 0)
+            }
+        }
+
+        let text = Rope::from("abcd\nefgh\nijkl\nmnop");
+        let slice = text.slice(..);
+        let mut annotations = TextAnnotations::default();
+        annotations.add_line_annotation(Box::new(TwoLines));
+        let from = |coords: (usize, usize)| Range::point(pos_at_coords(slice, coords.into(), true));
+        for (start, dir, count, expected) in [
+            ((0, 2), Direction::Forward, 3, (1, 2)),
+            ((0, 2), Direction::Forward, 6, (2, 2)),
+            ((3, 2), Direction::Backward, 6, (1, 2)),
+            // On to the next line of text from a virtual one.
+            ((0, 2), Direction::Forward, 4, (2, 2)),
+            ((3, 2), Direction::Backward, 4, (1, 2)),
+            // Not past the ends.
+            ((0, 2), Direction::Forward, 100, (3, 2)),
+            ((3, 2), Direction::Backward, 100, (0, 2)),
+        ] {
+            let range = move_by_rows(
+                slice,
+                from(start),
+                dir,
+                count,
+                Movement::Move,
+                &TextFormat::default(),
+                &annotations,
+            );
+            let found = coords_at_pos(slice, range.cursor(slice));
+            assert_eq!(found, expected.into(), "{start:?} {dir:?} {count}");
+        }
     }
 
     #[test]

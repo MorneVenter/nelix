@@ -23,19 +23,20 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
     let doc_text = doc.text().slice(..);
     let viewport = view.inner_area(doc);
     let text_fmt = doc.text_format(viewport.width, None);
+    // If the cursor moves along, the view and the cursor have to count the same rows.
+    let annotations = if sync_cursor {
+        view.text_annotations_without_cursor(doc)
+    } else {
+        view.text_annotations(doc, None)
+    };
     (view_offset.anchor, view_offset.vertical_offset) = char_idx_at_visual_offset(
         doc_text,
         view_offset.anchor,
         view_offset.vertical_offset as isize + offset,
         0,
         &text_fmt,
-        // &annotations,
-        &view.text_annotations(&*doc, None),
+        &annotations,
     );
-    doc.set_view_offset(view.id, view_offset);
-
-    let doc_text = doc.text().slice(..);
-    let mut annotations = view.text_annotations(&*doc, None);
 
     if sync_cursor {
         let movement = match cx.editor.mode {
@@ -43,22 +44,26 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
             _ => Movement::Move,
         };
         let selection = doc.selection(view.id).clone().transform(|range| {
-            move_vertically_visual(
+            move_by_rows(
                 doc_text,
                 range,
                 direction,
                 offset.unsigned_abs(),
                 movement,
                 &text_fmt,
-                &mut annotations,
+                &annotations,
             )
         });
         drop(annotations);
+        doc.set_view_offset(view.id, view_offset);
         doc.set_selection(view.id, selection);
         return;
     }
 
-    let view_offset = doc.view_offset(view.id);
+    drop(annotations);
+    doc.set_view_offset(view.id, view_offset);
+    let doc_text = doc.text().slice(..);
+    let annotations = view.text_annotations(&*doc, None);
 
     let mut head;
     match direction {
