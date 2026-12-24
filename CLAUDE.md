@@ -31,7 +31,7 @@ cargo test -p nelix-core <name>           # a single unit test
 cargo integration-test                    # end-to-end editor tests
 cargo integration-test <name>             # a single integration test
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --features integration -- -D warnings
 ```
 
 Clippy skips code for other platforms. On Linux, check `cfg(windows)` code by adding `--target x86_64-pc-windows-gnu`, which needs the `gcc-mingw-w64-x86-64` package and `rustup target add x86_64-pc-windows-gnu`.

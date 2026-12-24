@@ -20,7 +20,7 @@ For Rust changes:
 ```sh
 cargo fmt --all --check
 cargo check --locked
-cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo clippy --locked --workspace --all-targets --features integration -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --workspace --document-private-items
 cargo test --locked --workspace
 cargo integration-test --locked
