@@ -437,7 +437,7 @@ pub mod completers {
     use nelix_core::syntax::config::LanguageServerFeature;
     use nelix_view::document::SCRATCH_BUFFER_NAME;
     use nelix_view::theme;
-    use nelix_view::{Editor, editor::Config};
+    use nelix_view::{Editor, editor::settings::SETTINGS};
     use std::borrow::Cow;
     use std::collections::BTreeSet;
     use std::sync::LazyLock;
@@ -478,22 +478,6 @@ pub mod completers {
             .collect()
     }
 
-    /// Recursive function to get all keys from this value and add them to vec
-    fn get_keys(value: &serde_json::Value, vec: &mut Vec<String>, scope: Option<&str>) {
-        if let Some(map) = value.as_object() {
-            for (key, value) in map.iter() {
-                let key = match scope {
-                    Some(scope) => format!("{}.{}", scope, key),
-                    None => key.clone(),
-                };
-                get_keys(value, vec, Some(&key));
-                if !value.is_object() {
-                    vec.push(key);
-                }
-            }
-        }
-    }
-
     /// Completes names of language servers which are running for the current document.
     pub fn active_language_servers(editor: &Editor, input: &str) -> Vec<Completion> {
         let language_servers = doc!(editor).language_servers().map(|ls| ls.name());
@@ -520,14 +504,13 @@ pub mod completers {
     }
 
     pub fn setting(_editor: &Editor, input: &str) -> Vec<Completion> {
-        static KEYS: LazyLock<Vec<String>> = LazyLock::new(|| {
-            let mut keys = Vec::new();
-            let json = serde_json::json!(Config::default());
-            get_keys(&json, &mut keys, None);
-            keys
+        static NAMES: LazyLock<Vec<&str>> = LazyLock::new(|| {
+            let mut names: Vec<_> = SETTINGS.iter().map(|setting| setting.name).collect();
+            names.sort_unstable();
+            names
         });
 
-        fuzzy_match(input, &*KEYS, false)
+        fuzzy_match(input, NAMES.iter().copied(), false)
             .into_iter()
             .map(|(name, _)| ((0..), Span::raw(name)))
             .collect()
