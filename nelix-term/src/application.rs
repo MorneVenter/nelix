@@ -726,10 +726,14 @@ impl Application {
                 nelix_event::request_redraw();
             }
             EditorEvent::DebuggerEvent((id, payload)) => {
-                let needs_render = self.editor.handle_debugger_message(id, payload).await;
+                let needs_render = self.editor.handle_debugger_message(id, payload);
                 if needs_render {
                     self.render().await;
                 }
+            }
+            EditorEvent::DebuggerReply(reply) => {
+                reply.apply(&mut self.editor);
+                self.render().await;
             }
             EditorEvent::Redraw => {
                 self.render().await;

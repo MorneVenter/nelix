@@ -5,7 +5,7 @@ use crate::{
     },
     events::{DocumentDidClose, DocumentDidOpen, DocumentFocusLost},
     graphics::{CursorKind, Rect},
-    handlers::Handlers,
+    handlers::{Handlers, dap::DebuggerReply},
     info::Info,
     input::KeyEvent,
     register::Registers,
@@ -133,6 +133,11 @@ pub struct Editor {
     pub exit_code: i32,
 
     pub config_events: (UnboundedSender<ConfigEvent>, UnboundedReceiver<ConfigEvent>),
+    /// Replies from debug adapters that are ready to be applied.
+    pub debugger_replies: (
+        UnboundedSender<DebuggerReply>,
+        UnboundedReceiver<DebuggerReply>,
+    ),
     pub needs_redraw: bool,
     /// Cached position of the cursor calculated during rendering.
     /// The content of `cursor_cache` is returned by `Editor::cursor` if
@@ -161,6 +166,7 @@ pub enum EditorEvent {
     ConfigEvent(ConfigEvent),
     LanguageServerMessage((LanguageServerId, Call)),
     DebuggerEvent((DebugAdapterId, dap::Payload)),
+    DebuggerReply(DebuggerReply),
     IdleTimer,
     Redraw,
 }
@@ -270,6 +276,7 @@ impl Editor {
             auto_pairs,
             exit_code: 0,
             config_events: unbounded_channel(),
+            debugger_replies: unbounded_channel(),
             needs_redraw: false,
             handlers,
             mouse_down_range: None,
@@ -1146,6 +1153,9 @@ impl Editor {
                 }
                 Some(event) = self.debug_adapters.incoming.next() => {
                     return EditorEvent::DebuggerEvent(event)
+                }
+                Some(reply) = self.debugger_replies.1.recv() => {
+                    return EditorEvent::DebuggerReply(reply)
                 }
 
                 _ = nelix_event::redraw_requested() => {

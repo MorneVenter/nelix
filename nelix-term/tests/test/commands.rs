@@ -2,6 +2,7 @@ use nelix_term::application::Application;
 
 use super::*;
 
+mod debugger;
 mod files;
 mod insert;
 mod movement;

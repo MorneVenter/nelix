@@ -1246,8 +1246,13 @@ fn debug_eval(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
         else {
             bail!("No stack frame {frame} for thread {thread_id}");
         };
-        let response = nelix_lsp::block_on(debugger.eval(args.join(" "), Some(frame_id)))?;
-        cx.editor.set_status(response.result);
+        let epoch = debugger.thread_epoch(thread_id);
+        let reply = debugger.eval(args.join(" "), Some(frame_id));
+        cx.editor
+            .on_debugger_reply(epoch, reply, |editor, reply| match reply {
+                Ok(response) => editor.set_status(response.result),
+                Err(err) => editor.set_error(format!("'debug-eval': {err}")),
+            });
     }
     Ok(())
 }

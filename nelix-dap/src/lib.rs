@@ -2,7 +2,7 @@ mod client;
 pub mod registry;
 mod transport;
 
-pub use client::Client;
+pub use client::{Client, Epoch};
 pub use nelix_dap_types::*;
 pub use transport::{Payload, Response, Transport};
 

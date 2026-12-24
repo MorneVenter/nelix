@@ -1,17 +1,18 @@
 use super::{Context, Editor};
 use crate::{
     compositor::{self, Compositor},
-    job::{Callback, Jobs},
+    job::{self, Callback},
     ui::{self, Picker, Popup, Prompt, PromptEvent, Text, overlay::overlaid},
 };
 use dap::{StackFrame, Thread, ThreadStates};
 use nelix_core::syntax::config::{DebugConfigCompletion, DebugTemplate};
-use nelix_dap::{self as dap, requests::TerminateArguments};
-use nelix_lsp::block_on;
-use nelix_view::editor::Breakpoint;
+use nelix_dap::{self as dap, Client, ConnectionType, Epoch, requests::TerminateArguments};
+use nelix_view::{Theme, editor::Breakpoint};
 
 use serde_json::{Value, to_value};
 use tui::text::Spans;
+
+use futures_util::future::join_all;
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -19,7 +20,9 @@ use std::path::PathBuf;
 
 use anyhow::{anyhow, bail};
 
-use nelix_view::handlers::dap::{breakpoints_changed, jump_to_stack_frame, select_thread_id};
+use nelix_view::handlers::dap::{
+    breakpoints_changed, connect, jump_to_stack_frame, select_thread_id,
+};
 
 fn thread_picker(
     cx: &mut Context,
@@ -29,7 +32,7 @@ fn thread_picker(
 
     let future = debugger.threads();
     dap_callback(
-        cx.jobs,
+        debugger.epoch(),
         future,
         move |editor, compositor, response: dap::requests::ThreadsResponse| {
             let threads = response.threads;
@@ -91,26 +94,55 @@ fn get_breakpoint_at_current_line(editor: &mut Editor) -> Option<(usize, Breakpo
 
 // -- DAP
 
+/// Calls `callback` with the reply to a request, unless `epoch` is over by then.
 fn dap_callback<T, F>(
-    jobs: &mut Jobs,
-    call: impl Future<Output = nelix_dap::Result<serde_json::Value>> + 'static + Send,
+    epoch: Epoch,
+    reply: impl Future<Output = nelix_dap::Result<serde_json::Value>> + 'static + Send,
     callback: F,
 ) where
     T: for<'de> serde::Deserialize<'de> + Send + 'static,
     F: FnOnce(&mut Editor, &mut Compositor, T) + Send + 'static,
 {
-    let callback = Box::pin(async move {
-        let json = call.await?;
-        let response = serde_json::from_value(json)?;
-        let call: Callback = Callback::EditorCompositor(Box::new(
-            move |editor: &mut Editor, compositor: &mut Compositor| {
-                callback(editor, compositor, response)
-            },
-        ));
-        Ok(call)
+    tokio::spawn(async move {
+        let reply = match reply.await {
+            Ok(json) => serde_json::from_value(json).map_err(dap::Error::from),
+            Err(err) => Err(err),
+        };
+        job::dispatch(move |editor, compositor| {
+            if editor.debug_adapters.client_in(&epoch).is_none() {
+                return;
+            }
+            match reply {
+                Ok(reply) => callback(editor, compositor, reply),
+                Err(err) => editor.set_error(format!("Debugger request failed: {err}")),
+            }
+        })
+        .await;
     });
+}
 
-    jobs.callback(callback);
+/// Asks the debugger to let the current thread run on.
+fn resume<T, R>(cx: &mut Context, request: impl FnOnce(&Client, dap::ThreadId) -> R)
+where
+    T: for<'de> serde::Deserialize<'de> + Send + 'static,
+    R: Future<Output = nelix_dap::Result<Value>> + Send + 'static,
+{
+    let debugger = debugger!(cx.editor);
+    let Some(thread_id) = debugger.thread_id else {
+        cx.editor
+            .set_error("Currently active thread is not stopped. Switch the thread.");
+        return;
+    };
+    // The thread may already have stopped again when the reply is handled.
+    let epoch = debugger.thread_epoch(thread_id);
+    let reply = request(debugger, thread_id);
+    dap_callback(epoch, reply, move |editor, _compositor, _reply: T| {
+        if let Some(debugger) = editor.debug_adapters.client_in(&epoch)
+            && debugger.thread_id == Some(thread_id)
+        {
+            debugger.resume_application();
+        }
+    });
 }
 
 pub fn dap_start_impl(
@@ -136,11 +168,9 @@ pub fn dap_start_impl(
         .and_then(|config| config.debugger.as_ref())
         .ok_or_else(|| anyhow!("No debug adapter available for language"))?;
 
-    let id = cx
-        .editor
-        .debug_adapters
-        .start_client(socket, config)
-        .map_err(|e| anyhow!("Failed to start debug client: {}", e))?;
+    if cx.editor.debug_adapters.is_starting() {
+        bail!("Debugger is already starting");
+    }
 
     // TODO: avoid refetching all of this... pass a config in
     let template = match name {
@@ -168,30 +198,34 @@ pub fn dap_start_impl(
 
     let args = to_value(args).unwrap();
 
-    let callback = |_editor: &mut Editor, _compositor: &mut Compositor, _response: Value| {
-        // if let Err(e) = result {
-        //     editor.set_error(format!("Failed {} target: {}", template.request, e));
-        // }
-    };
-
-    let debugger = match cx.editor.debug_adapters.get_client_mut(id) {
-        Some(child) => child,
-        None => {
-            bail!("Failed to get child debugger.");
-        }
-    };
-
-    match &template.request[..] {
-        "launch" => {
-            let call = debugger.launch(args);
-            dap_callback(cx.jobs, call, callback);
-        }
-        "attach" => {
-            let call = debugger.attach(args);
-            dap_callback(cx.jobs, call, callback);
-        }
+    let connection_type = match &template.request[..] {
+        "launch" => ConnectionType::Launch,
+        "attach" => ConnectionType::Attach,
         request => bail!("Unsupported request '{}'", request),
     };
+
+    let config = config.clone();
+    cx.editor.set_status("Starting debugger...");
+    cx.editor
+        .start_debugger(socket, config, move |editor, started| {
+            let id = match started {
+                Ok(id) => id,
+                Err(err) => {
+                    editor.set_error(format!("Failed to start debug client: {err}"));
+                    return;
+                }
+            };
+            let Some(debugger) = editor.debug_adapters.get_client_mut(id) else {
+                return;
+            };
+            let epoch = debugger.epoch();
+            let reply = connect(debugger, connection_type, args);
+            editor.on_debugger_reply(epoch, reply, |editor, reply| {
+                if let Err(err) = reply {
+                    editor.set_error(format!("Failed to start debugging: {err}"));
+                }
+            });
+        });
 
     // TODO: either await "initialized" or buffer commands until event is received
     Ok(())
@@ -321,7 +355,7 @@ pub fn dap_restart(cx: &mut Context) {
     }
 
     dap_callback(
-        cx.jobs,
+        debugger.epoch(),
         debugger.restart(),
         |editor, _compositor, _resp: ()| editor.set_status("Debugging session restarted"),
     );
@@ -430,85 +464,44 @@ pub fn dap_toggle_breakpoint_impl(cx: &mut Context, path: PathBuf, line: usize) 
         });
     }
 
-    let debugger = debugger!(cx.editor);
+    send_breakpoints(cx.editor, path);
+}
 
-    if let Err(e) = breakpoints_changed(debugger, path, breakpoints) {
-        cx.editor
-            .set_error(format!("Failed to set breakpoints: {}", e));
+/// Tells the debugger, if one is running, that the breakpoints in the file at `path` changed.
+fn send_breakpoints(editor: &mut Editor, path: PathBuf) {
+    let client = debugger!(editor).id();
+    if let Err(e) = breakpoints_changed(editor, client, path) {
+        editor.set_error(format!("Failed to set breakpoints: {}", e));
     }
 }
 
 pub fn dap_continue(cx: &mut Context) {
-    let debugger = debugger!(cx.editor);
-
-    if let Some(thread_id) = debugger.thread_id {
-        let request = debugger.continue_thread(thread_id);
-
-        dap_callback(
-            cx.jobs,
-            request,
-            |editor, _compositor, _response: dap::requests::ContinueResponse| {
-                debugger!(editor).resume_application();
-            },
-        );
-    } else {
-        cx.editor
-            .set_error("Currently active thread is not stopped. Switch the thread.");
-    }
+    resume::<dap::requests::ContinueResponse, _>(cx, Client::continue_thread);
 }
 
 pub fn dap_pause(cx: &mut Context) {
     thread_picker(cx, |editor, thread| {
         let debugger = debugger!(editor);
-        let request = debugger.pause(thread.id);
+        let (epoch, reply) = (debugger.epoch(), debugger.pause(thread.id));
         // NOTE: we don't need to set active thread id here because DAP will emit a "stopped" event
-        if let Err(e) = block_on(request) {
-            editor.set_error(format!("Failed to pause: {}", e));
-        }
+        editor.on_debugger_reply(epoch, reply, |editor, reply| {
+            if let Err(e) = reply {
+                editor.set_error(format!("Failed to pause: {}", e));
+            }
+        });
     })
 }
 
 pub fn dap_step_in(cx: &mut Context) {
-    let debugger = debugger!(cx.editor);
-
-    if let Some(thread_id) = debugger.thread_id {
-        let request = debugger.step_in(thread_id);
-
-        dap_callback(cx.jobs, request, |editor, _compositor, _response: ()| {
-            debugger!(editor).resume_application();
-        });
-    } else {
-        cx.editor
-            .set_error("Currently active thread is not stopped. Switch the thread.");
-    }
+    resume::<(), _>(cx, Client::step_in);
 }
 
 pub fn dap_step_out(cx: &mut Context) {
-    let debugger = debugger!(cx.editor);
-
-    if let Some(thread_id) = debugger.thread_id {
-        let request = debugger.step_out(thread_id);
-        dap_callback(cx.jobs, request, |editor, _compositor, _response: ()| {
-            debugger!(editor).resume_application();
-        });
-    } else {
-        cx.editor
-            .set_error("Currently active thread is not stopped. Switch the thread.");
-    }
+    resume::<(), _>(cx, Client::step_out);
 }
 
 pub fn dap_next(cx: &mut Context) {
-    let debugger = debugger!(cx.editor);
-
-    if let Some(thread_id) = debugger.thread_id {
-        let request = debugger.next(thread_id);
-        dap_callback(cx.jobs, request, |editor, _compositor, _response: ()| {
-            debugger!(editor).resume_application();
-        });
-    } else {
-        cx.editor
-            .set_error("Currently active thread is not stopped. Switch the thread.");
-    }
+    resume::<(), _>(cx, Client::next);
 }
 
 pub fn dap_variables(cx: &mut Context) {
@@ -547,55 +540,81 @@ pub fn dap_variables(cx: &mut Context) {
     };
 
     let frame_id = stack_frame.id;
-    let scopes = match block_on(debugger.scopes(frame_id)) {
-        Ok(s) => s,
-        Err(e) => {
-            cx.editor.set_error(format!("Failed to get scopes: {}", e));
-            return;
-        }
-    };
+    let epoch = debugger.thread_epoch(thread_id);
+    let reply = debugger.scopes(frame_id);
+    cx.editor
+        .on_debugger_reply(epoch, reply, move |editor, scopes| {
+            let scopes = match scopes {
+                Ok(scopes) => scopes,
+                Err(e) => {
+                    editor.set_error(format!("Failed to get scopes: {}", e));
+                    return;
+                }
+            };
+            let Some(debugger) = editor.debug_adapters.client_in(&epoch) else {
+                return;
+            };
+            let replies: Vec<_> = scopes
+                .iter()
+                .map(|scope| debugger.variables(scope.variables_reference))
+                .collect();
+            tokio::spawn(async move {
+                let variables = join_all(replies).await;
+                job::dispatch(move |editor, compositor| {
+                    if editor.debug_adapters.client_in(&epoch).is_none() {
+                        return;
+                    }
+                    let contents = variables_text(&editor.theme, scopes, variables);
+                    let popup = Popup::new("dap-variables", Text::from(contents));
+                    compositor.replace_or_push("dap-variables", popup);
+                })
+                .await;
+            });
+        });
+}
+
+fn variables_text(
+    theme: &Theme,
+    scopes: Vec<dap::Scope>,
+    replies: Vec<dap::Result<Vec<dap::Variable>>>,
+) -> tui::text::Text<'static> {
+    use tui::text::Span;
 
     // TODO: allow expanding variables into sub-fields
     let mut variables = Vec::new();
 
-    let theme = &cx.editor.theme;
     let scope_style = theme.get("ui.linenr.selected");
     let type_style = theme.get("ui.text");
     let text_style = theme.get("ui.text.focus");
 
-    for scope in scopes.iter() {
-        // use nelix_view::graphics::Style;
-        use tui::text::Span;
-        let response = block_on(debugger.variables(scope.variables_reference));
-
+    for (scope, reply) in scopes.into_iter().zip(replies) {
         variables.push(Spans::from(Span::styled(
             format!("▸ {}", scope.name),
             scope_style,
         )));
 
-        if let Ok(vars) = response {
-            variables.reserve(vars.len());
-            for var in vars {
-                let mut spans = Vec::with_capacity(5);
+        for var in reply.unwrap_or_default() {
+            let mut spans = Vec::with_capacity(5);
 
-                spans.push(Span::styled(var.name.to_owned(), text_style));
-                if let Some(ty) = var.ty {
-                    spans.push(Span::raw(": "));
-                    spans.push(Span::styled(ty.to_owned(), type_style));
-                }
-                spans.push(Span::raw(" = "));
-                spans.push(Span::styled(var.value.to_owned(), text_style));
-                variables.push(Spans::from(spans));
+            spans.push(Span::styled(var.name, text_style));
+            if let Some(ty) = var.ty {
+                spans.push(Span::raw(": "));
+                spans.push(Span::styled(ty, type_style));
             }
+            spans.push(Span::raw(" = "));
+            spans.push(Span::styled(var.value, text_style));
+            variables.push(Spans::from(spans));
         }
     }
 
-    let contents = Text::from(tui::text::Text::from(variables));
-    let popup = Popup::new("dap-variables", contents);
-    cx.replace_or_push_layer("dap-variables", popup);
+    tui::text::Text::from(variables)
 }
 
 pub fn dap_terminate(cx: &mut Context) {
+    if cx.editor.debug_adapters.cancel_starting() {
+        cx.editor.set_status("Cancelled starting the debugger");
+        return;
+    }
     cx.editor.set_status("Terminating debug session...");
     let debugger = debugger!(cx.editor);
 
@@ -608,10 +627,14 @@ pub fn dap_terminate(cx: &mut Context) {
             restart: Some(false),
         });
 
+        let epoch = debugger.epoch();
         let request = debugger.terminate(terminate_arguments);
-        dap_callback(cx.jobs, request, |editor, _compositor, _response: ()| {
-            // editor.set_error(format!("Failed to disconnect: {}", e));
-            editor.debug_adapters.unset_active_client();
+        dap_callback(epoch, request, move |editor, _compositor, _response: ()| {
+            // Another session may have started since.
+            let active = editor.debug_adapters.get_active_client();
+            if active.is_some_and(|active| active.id() == epoch.client) {
+                editor.debug_adapters.unset_active_client();
+            }
         });
     } else {
         cx.editor.debug_adapters.unset_active_client();
@@ -629,7 +652,7 @@ pub fn dap_enable_exceptions(cx: &mut Context) {
     let request = debugger.set_exception_breakpoints(filters);
 
     dap_callback(
-        cx.jobs,
+        debugger.epoch(),
         request,
         |_editor, _compositor, _response: dap::requests::SetExceptionBreakpointsResponse| {
             // editor.set_error(format!("Failed to set up exception breakpoints: {}", e));
@@ -643,7 +666,7 @@ pub fn dap_disable_exceptions(cx: &mut Context) {
     let request = debugger.set_exception_breakpoints(Vec::new());
 
     dap_callback(
-        cx.jobs,
+        debugger.epoch(),
         request,
         |_editor, _compositor, _response: dap::requests::SetExceptionBreakpointsResponse| {
             // editor.set_error(format!("Failed to set up exception breakpoints: {}", e));
@@ -680,12 +703,7 @@ pub fn dap_edit_condition(cx: &mut Context) {
                             input => Some(input.to_owned()),
                         };
 
-                        let debugger = debugger!(cx.editor);
-
-                        if let Err(e) = breakpoints_changed(debugger, path.clone(), breakpoints) {
-                            cx.editor
-                                .set_error(format!("Failed to set breakpoints: {}", e));
-                        }
+                        send_breakpoints(cx.editor, path.clone());
                     },
                 );
                 if let Some(condition) = breakpoint.condition {
@@ -726,11 +744,7 @@ pub fn dap_edit_log(cx: &mut Context) {
                             input => Some(input.to_owned()),
                         };
 
-                        let debugger = debugger!(cx.editor);
-                        if let Err(e) = breakpoints_changed(debugger, path.clone(), breakpoints) {
-                            cx.editor
-                                .set_error(format!("Failed to set breakpoints: {}", e));
-                        }
+                        send_breakpoints(cx.editor, path.clone());
                     },
                 );
                 if let Some(log_message) = breakpoint.log_message {
@@ -746,7 +760,8 @@ pub fn dap_edit_log(cx: &mut Context) {
 
 pub fn dap_switch_thread(cx: &mut Context) {
     thread_picker(cx, |editor, thread| {
-        block_on(select_thread_id(editor, thread.id, true));
+        let client = debugger!(editor).id();
+        select_thread_id(editor, client, thread.id, true);
     })
 }
 pub fn dap_switch_stack_frame(cx: &mut Context) {
