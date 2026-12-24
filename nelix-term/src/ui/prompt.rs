@@ -23,6 +23,8 @@ use nelix_view::{
 
 type PromptCharHandler = Box<dyn Fn(&mut Prompt, char, &Context)>;
 
+/// The text of a completion, and where it starts. It replaces the word up to the cursor and the rest
+/// of that word after it.
 pub type Completion = (RangeFrom<usize>, Span<'static>);
 type CompletionFn = Box<dyn FnMut(&Editor, &str) -> Vec<Completion>>;
 type CallbackFn = Box<dyn FnMut(&mut Context, &str, PromptEvent)>;
@@ -39,6 +41,8 @@ pub struct Prompt {
     truncate_end: bool,
     // ---
     completion: Vec<Completion>,
+    /// The line and cursor that the completions are for.
+    completed_line: (String, usize),
     selection: Option<usize>,
     history_register: Option<char>,
     history_pos: Option<usize>,
@@ -106,6 +110,30 @@ fn scroll_line(line: &str, cursor: usize, anchor: usize, width: usize) -> usize 
         .unwrap_or(anchor)
 }
 
+/// Puts a completion that starts at `start` in place of the word at `cursor`. Returns the new line
+/// and cursor.
+fn complete_line(line: &str, cursor: usize, start: usize, completion: &str) -> (String, usize) {
+    let is_in_word = |grapheme: &&str| {
+        let c = grapheme.chars().next();
+        c.is_some_and(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    };
+    let after = &line[cursor..];
+    let word_end: usize = after
+        .graphemes(true)
+        .take_while(is_in_word)
+        .map(str::len)
+        .sum();
+    let mut after = &after[word_end..];
+    if completion.ends_with(std::path::MAIN_SEPARATOR) {
+        after = after
+            .strip_prefix(std::path::MAIN_SEPARATOR)
+            .unwrap_or(after);
+    }
+    let before = &line[..start];
+    let cursor = before.len() + completion.len();
+    (format!("{before}{completion}{after}"), cursor)
+}
+
 fn is_word_sep(c: char) -> bool {
     c == std::path::MAIN_SEPARATOR || c.is_whitespace()
 }
@@ -126,6 +154,7 @@ impl Prompt {
             truncate_start: false,
             truncate_end: false,
             completion: Vec::new(),
+            completed_line: (String::new(), 0),
             selection: None,
             history_register,
             history_pos: None,
@@ -187,7 +216,8 @@ impl Prompt {
 
     pub fn recalculate_completion(&mut self, editor: &Editor) {
         self.exit_selection();
-        self.completion = (self.completion_fn)(editor, &self.line);
+        self.completion = (self.completion_fn)(editor, &self.line[..self.cursor]);
+        self.completed_line = (self.line.clone(), self.cursor);
     }
 
     /// Compute the cursor position after applying movement
@@ -305,17 +335,17 @@ impl Prompt {
         self.recalculate_completion(editor);
     }
 
-    pub fn move_cursor(&mut self, movement: Movement) {
+    pub fn move_cursor(&mut self, movement: Movement, editor: &Editor) {
         let pos = self.eval_movement(movement);
-        self.cursor = pos
+        if pos != self.cursor {
+            self.cursor = pos;
+            self.recalculate_completion(editor);
+        }
     }
 
-    pub fn move_start(&mut self) {
-        self.cursor = 0;
-    }
-
-    pub fn move_end(&mut self) {
-        self.cursor = self.line.len();
+    /// Whether the text before the cursor is a folder, so that its contents can be completed.
+    fn is_after_separator(&self) -> bool {
+        self.line[..self.cursor].ends_with(std::path::MAIN_SEPARATOR)
     }
 
     pub fn delete_char_backwards(&mut self, editor: &Editor) {
@@ -398,7 +428,7 @@ impl Prompt {
 
         self.history_pos = Some(index);
 
-        self.move_end();
+        self.cursor = self.line.len();
         (self.callback_fn)(cx, &self.line, PromptEvent::Update);
         self.recalculate_completion(cx.editor);
     }
@@ -419,9 +449,8 @@ impl Prompt {
 
         let (range, item) = &self.completion[index];
 
-        self.line.replace_range(range.clone(), &item.content);
-
-        self.move_end();
+        let (line, cursor) = &self.completed_line;
+        (self.line, self.cursor) = complete_line(line, *cursor, range.start, &item.content);
     }
 
     pub fn exit_selection(&mut self) {
@@ -618,12 +647,12 @@ impl Component for Prompt {
                 (self.callback_fn)(cx, &self.line, PromptEvent::Abort);
                 return close_fn;
             }
-            alt!('b') | ctrl!(Left) => self.move_cursor(Movement::BackwardWord(1)),
-            alt!('f') | ctrl!(Right) => self.move_cursor(Movement::ForwardWord(1)),
-            ctrl!('b') | key!(Left) => self.move_cursor(Movement::BackwardChar(1)),
-            ctrl!('f') | key!(Right) => self.move_cursor(Movement::ForwardChar(1)),
-            ctrl!('e') | key!(End) => self.move_end(),
-            ctrl!('a') | key!(Home) => self.move_start(),
+            alt!('b') | ctrl!(Left) => self.move_cursor(Movement::BackwardWord(1), cx.editor),
+            alt!('f') | ctrl!(Right) => self.move_cursor(Movement::ForwardWord(1), cx.editor),
+            ctrl!('b') | key!(Left) => self.move_cursor(Movement::BackwardChar(1), cx.editor),
+            ctrl!('f') | key!(Right) => self.move_cursor(Movement::ForwardChar(1), cx.editor),
+            ctrl!('e') | key!(End) => self.move_cursor(Movement::EndOfLine, cx.editor),
+            ctrl!('a') | key!(Home) => self.move_cursor(Movement::StartOfLine, cx.editor),
             ctrl!('w') | alt!(Backspace) | ctrl!(Backspace) => {
                 self.delete_word_backwards(cx.editor);
                 (self.callback_fn)(cx, &self.line, PromptEvent::Update);
@@ -667,7 +696,7 @@ impl Component for Prompt {
                 }
             }
             key!(Enter) => {
-                if self.selection.is_some() && self.line.ends_with(std::path::MAIN_SEPARATOR) {
+                if self.selection.is_some() && self.is_after_separator() {
                     self.recalculate_completion(cx.editor);
                 } else {
                     let last_item = self
@@ -710,7 +739,7 @@ impl Component for Prompt {
             key!(Tab) => {
                 self.change_completion_selection(CompletionDirection::Forward);
                 // if single completion candidate is a directory list content in completion
-                if self.completion.len() == 1 && self.line.ends_with(std::path::MAIN_SEPARATOR) {
+                if self.completion.len() == 1 && self.is_after_separator() {
                     self.recalculate_completion(cx.editor);
                 }
                 (self.callback_fn)(cx, &self.line, PromptEvent::Update)
@@ -721,6 +750,7 @@ impl Component for Prompt {
             }
             ctrl!('q') => self.exit_selection(),
             ctrl!('r') => {
+                self.completed_line = (self.line.clone(), self.cursor);
                 self.completion = cx
                     .editor
                     .registers
@@ -791,6 +821,32 @@ impl Component for Prompt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_completion_replaces_the_word_at_the_cursor() {
+        let complete = |line: &str, start, completion| {
+            let cursor = line.find('|').unwrap();
+            let (mut line, cursor) =
+                complete_line(&line.replace('|', ""), cursor, start, completion);
+            line.insert(cursor, '|');
+            line
+        };
+        assert_eq!(complete("|", 0, "open"), "open|");
+        assert_eq!(complete("op|", 0, "open"), "open|");
+        assert_eq!(complete("op| file", 0, "open"), "open| file");
+        assert_eq!(complete("o|pe file", 0, "open"), "open| file");
+        assert_eq!(complete("open ma|.rs b", 5, "main.rs"), "open main.rs| b");
+        assert_eq!(complete("open 'é|e\u{301}'", 6, "éa"), "open 'éa|'");
+        assert_eq!(
+            complete("echo %{cur|}", 7, "cursor_line"),
+            "echo %{cursor_line|}"
+        );
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(
+            complete(&format!("open s|r{sep}a"), 5, &format!("src{sep}")),
+            format!("open src{sep}|a")
+        );
+    }
 
     #[test]
     fn scrolled_line_shows_the_cursor() {
