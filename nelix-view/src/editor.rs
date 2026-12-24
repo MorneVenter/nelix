@@ -27,6 +27,7 @@ use std::{
     cell::Cell,
     collections::{BTreeMap, HashMap, VecDeque},
     io::stdin,
+    iter,
     num::NonZeroUsize,
     path::{Path, PathBuf},
     pin::Pin,
@@ -1179,6 +1180,22 @@ impl Editor {
         }
     }
 
+    /// The config with the updates that the application hasn't applied yet, like those of the
+    /// previous `:set` in a mapping with several commands.
+    pub fn pending_config(&mut self) -> Config {
+        let (tx, rx) = &mut self.config_events;
+        let events: Vec<_> = iter::from_fn(|| rx.try_recv().ok()).collect();
+        let mut config = None;
+        for event in events {
+            if let ConfigEvent::Update(update) = &event {
+                config = Some((**update).clone());
+            }
+            let _ = tx.send(event);
+        }
+        config.unwrap_or_else(|| self.config().clone())
+    }
+
+    /// Waits for all writes and returns the first error, if any.
     pub async fn flush_writes(&mut self) -> anyhow::Result<()> {
         let mut result = Ok(());
         while self.write_count > 0 {

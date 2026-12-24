@@ -1403,7 +1403,7 @@ fn set_option(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
     let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
     let field_error = |_| anyhow::anyhow!("Could not parse field `{}`", arg);
 
-    let old_config = cx.editor.config();
+    let old_config = cx.editor.pending_config();
     let current = old_config.setting(key).ok_or_else(key_error)?;
 
     let value = match Setting::find(key) {
@@ -1440,7 +1440,7 @@ fn toggle_option(
 
     let key_error = || anyhow::anyhow!("Unknown key `{}`", key);
 
-    let old_config = cx.editor.config();
+    let old_config = cx.editor.pending_config();
     let current = old_config.setting(key).ok_or_else(key_error)?;
 
     let value = match &current {
