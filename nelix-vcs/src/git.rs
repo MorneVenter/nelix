@@ -1,9 +1,12 @@
 use anyhow::{Context, Result, bail};
 use arc_swap::ArcSwap;
 use gix::filter::plumbing::{driver::apply::Delay, pipeline::convert::to_worktree};
+use parking_lot::Mutex;
+use std::collections::HashMap;
 use std::io::Read;
-use std::path::Path;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock};
+use std::time::SystemTime;
 
 use gix::bstr::ByteSlice;
 use gix::diff::Rewrites;
@@ -30,8 +33,6 @@ pub fn get_diff_base(file: &Path, trust_full: bool) -> Result<Vec<u8>> {
     debug_assert!(!file.exists() || file.is_file());
     debug_assert!(file.is_absolute());
     let file = gix::path::realpath(file).context("resolve symlinks")?;
-
-    // TODO cache repository lookup
 
     let repo_dir = get_repo_dir(&file)?;
     let repo = open_repo(repo_dir, trust_full)
@@ -106,14 +107,31 @@ fn open_repo(path: &Path, trust_full: bool) -> Result<ThreadSafeRepository> {
     // gate. Worse, the GIT_DIR-environment branch of that discovery panics because it never sets a
     // trust level at all. So we split discovery from opening: find the repository path ourselves,
     // then open it with `with_enforced_trust(trust)`, which skips gix's ownership check. Don't use
-    // `with_trust`: `safe.directory` could still raise the level that sets. Under `Trust::Reduced`, gix then refuses to honor untrusted repository-local config
-    // such as `filter.*` smudge/clean drivers.
+    // `with_trust`: `safe.directory` could still raise the level that sets. Under
+    // `Trust::Reduced`, gix then refuses to honor untrusted repository-local config such as
+    // `filter.*` smudge/clean drivers.
 
     let trust = if trust_full {
         gix::sec::Trust::Full
     } else {
         gix::sec::Trust::Reduced
     };
+
+    let discover_options = gix::discover::upwards::Options {
+        dot_git_only: true,
+        ..Default::default()
+    };
+    let (repo_path, _trust_from_ownership) = gix::discover::upwards_opts(path, discover_options)
+        .context("failed to discover git repo")?;
+    let (git_dir, _work_dir) = repo_path.into_repository_and_work_tree_directories();
+
+    // A repository opened with one trust level must never be returned for the other.
+    let key = (git_dir, trust_full);
+    if let Some(open) = OPEN_REPOS.lock().get(&key)
+        && open.config == ConfigVersion::of(&open.repo)
+    {
+        return Ok(open.repo.clone());
+    }
 
     // On Windows various configuration options are bundled as part of the git installation. The
     // lookup is expensive; only do it there.
@@ -131,14 +149,6 @@ fn open_repo(path: &Path, trust_full: bool) -> Result<ThreadSafeRepository> {
         ..gix::open::Permissions::default_for_level(trust)
     };
 
-    let discover_options = gix::discover::upwards::Options {
-        dot_git_only: true,
-        ..Default::default()
-    };
-    let (repo_path, _trust_from_ownership) = gix::discover::upwards_opts(path, discover_options)
-        .context("failed to discover git repo")?;
-    let (git_dir, _work_dir) = repo_path.into_repository_and_work_tree_directories();
-
     let options = gix::open::Options::default()
         .permissions(permissions)
         // `git_dir` is the discovered `.git` directory (or a linked-worktree git dir), so open it
@@ -146,7 +156,36 @@ fn open_repo(path: &Path, trust_full: bool) -> Result<ThreadSafeRepository> {
         .open_path_as_is(true)
         .with_enforced_trust(trust);
 
-    Ok(ThreadSafeRepository::open_opts(git_dir, options)?)
+    let repo = ThreadSafeRepository::open_opts(&key.0, options)?;
+    let open = OpenRepo {
+        config: ConfigVersion::of(&repo),
+        repo: repo.clone(),
+    };
+    OPEN_REPOS.lock().insert(key, open);
+    Ok(repo)
+}
+
+/// Repositories by git directory and whether they are trusted. Opening one reads all of its
+/// configuration, which is slow to repeat for every file. Commits and branches are always read
+/// from disk, so only a changed configuration makes an entry outdated.
+static OPEN_REPOS: LazyLock<Mutex<HashMap<(PathBuf, bool), OpenRepo>>> =
+    LazyLock::new(Mutex::default);
+
+struct OpenRepo {
+    repo: ThreadSafeRepository,
+    config: ConfigVersion,
+}
+
+/// Tells whether a repository's own configuration file has changed.
+#[derive(PartialEq)]
+struct ConfigVersion(Option<(SystemTime, u64)>);
+
+impl ConfigVersion {
+    fn of(repo: &ThreadSafeRepository) -> Self {
+        let version = std::fs::metadata(repo.to_thread_local().common_dir().join("config"))
+            .and_then(|metadata| Ok((metadata.modified()?, metadata.len())));
+        Self(version.ok())
+    }
 }
 
 /// Emulates the result of running `git status` from the command line.
