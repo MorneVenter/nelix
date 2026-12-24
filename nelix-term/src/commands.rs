@@ -1373,9 +1373,6 @@ fn insert_with_indent(cx: &mut Context, cursor_fallback: IndentFallbackPos) {
 
 // Creates an LspCallback that waits for formatting changes to be computed. When they're done,
 // it applies them, but only if the doc hasn't changed.
-//
-// TODO: provide some way to cancel this, probably as part of a more general job cancellation
-// scheme
 async fn make_format_callback(
     doc_id: DocumentId,
     doc_version: i32,
@@ -2089,7 +2086,6 @@ fn format_selections(cx: &mut Context) {
     let view_id = view.id;
 
     // via lsp if available
-    // TODO: else via tree-sitter indentation calculations
 
     if doc.selection(view_id).len() != 1 {
         cx.editor
@@ -2097,8 +2093,6 @@ fn format_selections(cx: &mut Context) {
         return;
     }
 
-    // TODO extra LanguageServerFeature::FormatSelections?
-    // maybe such that LanguageServerFeature::Format contains it as well
     let Some(language_server) = doc
         .language_servers_with_feature(LanguageServerFeature::Format)
         .find(|ls| {
@@ -2320,7 +2314,6 @@ fn remove_selections(cx: &mut Context) {
 
 fn keep_primary_selection(cx: &mut Context) {
     let (view, doc) = current!(cx.editor);
-    // TODO: handle count
 
     let range = doc.selection(view.id).primary();
     doc.set_selection(view.id, Selection::single(range.anchor, range.head));
@@ -2328,7 +2321,6 @@ fn keep_primary_selection(cx: &mut Context) {
 
 fn remove_primary_selection(cx: &mut Context) {
     let (view, doc) = current!(cx.editor);
-    // TODO: handle count
 
     let selection = doc.selection(view.id);
     if selection.len() == 1 {
@@ -2530,8 +2522,7 @@ fn select_register(cx: &mut Context) {
 }
 
 fn insert_register(cx: &mut Context) {
-    // TODO: count is reset to 1 before next key so we move it into the closure here.
-    // Would be nice to carry over.
+    // The count is reset before the next key, so read it here.
     let count = cx.count();
     cx.editor.autoinfo = Some(Info::from_registers(
         "Insert register",

@@ -37,7 +37,6 @@ use crate::{
 
 use std::{
     collections::{BTreeSet, HashMap, HashSet, VecDeque},
-    fmt::Display,
     future::Future,
     path::Path,
     sync::Arc,
@@ -152,7 +151,6 @@ fn jump_to_position(
         }
     };
     let view = view_mut!(editor);
-    // TODO: convert inside server
     let new_range = if let Some(new_range) = lsp_range_to_range(doc.text(), range, offset_encoding)
     {
         new_range
@@ -752,7 +750,6 @@ pub(crate) fn code_actions_for_range(
 
     doc.language_servers_with_feature(LanguageServerFeature::CodeAction)
         .filter(|ls| seen_language_servers.insert(ls.id()))
-        // TODO this should probably already been filtered in something like "language_servers_with_feature"
         .filter_map(|language_server| {
             let offset_encoding = language_server.offset_encoding();
             let language_server_id = language_server.id();
@@ -923,33 +920,6 @@ fn merge_workspace_edits(edits: Vec<lsp::WorkspaceEdit>) -> lsp::WorkspaceEdit {
     lsp::WorkspaceEdit {
         changes: Some(changes),
         ..Default::default()
-    }
-}
-
-#[derive(Debug)]
-pub struct ApplyEditError {
-    pub kind: ApplyEditErrorKind,
-    pub failed_change_idx: usize,
-}
-
-#[derive(Debug)]
-pub enum ApplyEditErrorKind {
-    DocumentChanged,
-    FileNotFound,
-    UnknownURISchema,
-    IoError(std::io::Error),
-    // TODO: check edits before applying and propagate failure
-    // InvalidEdit,
-}
-
-impl Display for ApplyEditErrorKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ApplyEditErrorKind::DocumentChanged => f.write_str("document has changed"),
-            ApplyEditErrorKind::FileNotFound => f.write_str("file not found"),
-            ApplyEditErrorKind::UnknownURISchema => f.write_str("URI schema not supported"),
-            ApplyEditErrorKind::IoError(err) => f.write_str(&format!("{err}")),
-        }
     }
 }
 
@@ -1166,7 +1136,6 @@ pub fn hover(cx: &mut Context) {
         .filter(|ls| seen_language_servers.insert(ls.id()))
         .map(|language_server| {
             let server_name = language_server.name().to_string();
-            // TODO: factor out a doc.position_identifier() that returns lsp::TextDocumentPositionIdentifier
             let pos = doc.position(view.id, language_server.offset_encoding());
             let request = language_server
                 .text_document_hover(doc.identifier(), pos, None)

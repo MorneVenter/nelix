@@ -57,8 +57,6 @@ pub enum ApplyEditErrorKind {
     FileNotFound,
     InvalidUrl(nelix_core::uri::UrlConversionError),
     IoError(std::io::Error),
-    // TODO: check edits before applying and propagate failure
-    // InvalidEdit,
 }
 
 /// Whether a create/rename may replace its existing target. Without `overwrite` or
@@ -219,7 +217,6 @@ impl Editor {
         Ok(())
     }
 
-    // TODO make this transactional (and set failureMode to transactional)
     pub fn apply_workspace_edit(
         &mut self,
         offset_encoding: OffsetEncoding,

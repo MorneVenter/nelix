@@ -26,9 +26,6 @@ struct RenderInfo {
     is_menu: bool,
 }
 
-// TODO: share logic with Menu, it's essentially Popup(render_fn), but render fn needs to return
-// a width/height hint. maybe Popup(Box<Component>)
-
 pub struct Popup<T: Component> {
     contents: T,
     position: Option<Position>,
@@ -264,7 +261,6 @@ impl<T: Component> Component for Popup<T> {
             Event::Key(event) => *event,
             Event::Mouse(event) => return self.handle_mouse_event(event),
             Event::Resize(_, _) => {
-                // TODO: calculate inner area, call component's handle_event with that area
                 return EventResult::Ignored(None);
             }
             _ => return EventResult::Ignored(None),
@@ -325,7 +321,6 @@ impl<T: Component> Component for Popup<T> {
 
         // clear area
         let background = if is_menu {
-            // TODO: consistently style menu
             cx.editor
                 .theme
                 .try_get("ui.menu")

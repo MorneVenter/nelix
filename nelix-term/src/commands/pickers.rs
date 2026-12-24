@@ -570,7 +570,6 @@ pub fn command_palette(cx: &mut Context) {
 }
 
 pub(super) fn last_picker(cx: &mut Context) {
-    // TODO: last picker does not seem to work well with buffer_picker
     cx.callback.push(Box::new(|compositor, cx| {
         if let Some(picker) = compositor.last_picker.take() {
             compositor.push(picker);

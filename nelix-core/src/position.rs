@@ -63,10 +63,8 @@ impl Position {
         self.row == 0 && self.col == 0
     }
 
-    // TODO: generalize
     pub fn traverse(self, text: &crate::Tendril) -> Self {
         let Self { mut row, mut col } = self;
-        // TODO: there should be a better way here
         let mut chars = text.chars().peekable();
         while let Some(ch) = chars.next() {
             if char_is_line_ending(ch) && !(ch == '\r' && chars.peek() == Some(&'\n')) {

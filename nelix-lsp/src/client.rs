@@ -114,13 +114,8 @@ impl Client {
         let Some(capabilities) = self.capabilities.get() else {
             let client = Arc::clone(self);
             // initialization hasn't finished yet, deal with this new root later
-            // TODO: In the edgecase that a **new root** is added
-            // for an LSP that **doesn't support workspace_folders** before initaliation is finished
-            // the new roots are ignored.
-            // That particular edgecase would require retroactively spawning new LSP
-            // clients and therefore also require us to retroactively update the corresponding
-            // documents LSP client handle. It's doable but a pretty weird edgecase so let's
-            // wait and see if anyone ever runs into it.
+            // If the server turns out not to support workspace folders, the new root is
+            // ignored (#10).
             tokio::spawn(async move {
                 client.initialize_notify.notified().await;
                 if let Some(workspace_folders_caps) = client
@@ -239,7 +234,6 @@ impl Client {
 
         let mut process = process?;
 
-        // TODO: do we need bufreader/writer here? or do we use async wrappers on unblock?
         let writer = BufWriter::new(process.stdin.take().expect("Failed to open stdin"));
         let reader = BufReader::new(process.stdout.take().expect("Failed to open stdout"));
         let stderr = BufReader::new(process.stderr.take().expect("Failed to open stderr"));
@@ -493,7 +487,6 @@ impl Client {
         async move {
             use std::time::Duration;
             use tokio::time::timeout;
-            // TODO: delay other calls until initialize success
             timeout(Duration::from_secs(timeout_secs), rx?.recv())
                 .await
                 .map_err(|_| Error::Timeout(id))? // return Timeout
@@ -785,7 +778,7 @@ impl Client {
                 name: String::from("nelix"),
                 version: Some(String::from(VERSION_AND_GIT_HASH)),
             }),
-            locale: None, // TODO
+            locale: None,
             work_done_progress_params: lsp::WorkDoneProgressParams::default(),
         };
 
@@ -1198,7 +1191,6 @@ impl Client {
                 position,
             },
             context: Some(context),
-            // TODO: support these tokens by async receiving and updating the choice list
             work_done_progress_params: lsp::WorkDoneProgressParams { work_done_token },
             partial_result_params: lsp::PartialResultParams {
                 partial_result_token: None,

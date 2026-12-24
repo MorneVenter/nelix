@@ -181,15 +181,6 @@ impl ActiveSnippet {
             parent = self[tabstop].parent;
         }
         true
-        // TODO: if the user removes the selection(s) in one snippet (but
-        // there are still other cursors in other snippets) and jumps to the
-        // next tabstop the selection in that tabstop is restored (at the
-        // next tabstop). This could be annoying since its not possible to
-        // remove a snippet cursor until the snippet is complete. On the other
-        // hand it may be useful since the user may just have meant to edit
-        // a subselection (like with s) of the tabstops and so the selection
-        // removal was just temporary. Potentially this could have some sort of
-        // separate keymap
     }
 
     pub fn tabstop_selection(&self, primary_idx: usize, direction: Direction) -> Selection {

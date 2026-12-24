@@ -408,7 +408,7 @@ impl Tree {
                 Content::View(view) => {
                     // debug!!("setting view area {:?}", area);
                     view.area = area;
-                } // TODO: call f()
+                }
                 Content::Container(container) => {
                     // debug!!("setting container area {:?}", area);
                     container.area = area;
@@ -710,7 +710,7 @@ impl Tree {
 #[derive(Debug)]
 pub struct Traverse<'a> {
     tree: &'a Tree,
-    stack: Vec<ViewId>, // TODO: reuse the one we use on update
+    stack: Vec<ViewId>,
 }
 
 impl<'a> Traverse<'a> {

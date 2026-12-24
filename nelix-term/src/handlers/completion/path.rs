@@ -67,7 +67,6 @@ pub(crate) fn path_completion(
         return None;
     }
 
-    // TODO: handle properly in the future
     const PRIORITY: i8 = 1;
     let future = move || {
         let Ok(read_dir) = std::fs::read_dir(&dir_path) else {
@@ -163,9 +162,6 @@ fn path_documentation(md: &fs::Metadata, full_path: &Path, kind: &str) -> String
         acc
     });
 
-    // TODO it would be great to be able to individually color the documentation,
-    // but this will likely require a custom doc implementation (i.e. not `lsp::Documentation`)
-    // and/or different rendering in completion.rs
     format!(
         "type: `{kind}`\n\
          permissions: `[{perms}]`\n\

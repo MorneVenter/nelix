@@ -8,7 +8,6 @@ use std::{borrow::Cow, iter::once};
 pub type Change = (usize, usize, Option<Tendril>);
 pub type Deletion = (usize, usize);
 
-// TODO: pub(crate)
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operation {
     /// Move cursor by n characters.
@@ -96,8 +95,6 @@ impl ChangeSet {
         }
     }
 
-    // TODO: from iter
-
     #[doc(hidden)] // used by lsp to convert to LSP changes
     pub fn changes(&self) -> &[Operation] {
         &self.changes
@@ -180,7 +177,7 @@ impl ChangeSet {
         let mut head_a = changes_a.next();
         let mut head_b = changes_b.next();
 
-        let mut changes = Self::with_capacity(len); // TODO: max(a, b), shrink_to_fit() afterwards
+        let mut changes = Self::with_capacity(len);
 
         loop {
             use Operation::*;
@@ -1048,8 +1045,6 @@ mod test {
         assert_eq!(cs.map_pos(4, Assoc::Before), 4); // before a delete
         assert_eq!(cs.map_pos(5, Assoc::Before), 4); // inside a delete
         assert_eq!(cs.map_pos(5, Assoc::After), 4); // inside a delete
-
-        // TODO: delete tracking
 
         // stays inbetween replacements
         let cs = ChangeSet {

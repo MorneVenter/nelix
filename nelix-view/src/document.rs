@@ -834,7 +834,6 @@ impl Document {
         Self::from(text, None, config, syn_loader)
     }
 
-    // TODO: async fn?
     /// Create a new document from `path`. Encoding is auto-detected, but it can be manually
     /// overwritten with the `encoding` parameter.
     pub fn open(
@@ -1138,16 +1137,15 @@ impl Document {
             if encoding_with_bom_info.0.output_encoding() != encoding::UTF_8 {
                 to_writer(&mut tokio::io::sink(), encoding_with_bom_info, &text).await?;
             }
-            if let Some(parent) = path.parent() {
-                // TODO: display a prompt asking the user if the directories should be created
-                if !parent.exists() {
-                    if force {
-                        std::fs::DirBuilder::new().recursive(true).create(parent)?;
-                    } else {
-                        bail!(
-                            "can't save file, parent directory does not exist (use :w! to create it)"
-                        );
-                    }
+            if let Some(parent) = path.parent()
+                && !parent.exists()
+            {
+                if force {
+                    std::fs::DirBuilder::new().recursive(true).create(parent)?;
+                } else {
+                    bail!(
+                        "can't save file, parent directory does not exist (use :w! to create it)"
+                    );
                 }
             }
 
@@ -1504,7 +1502,6 @@ impl Document {
 
     /// Select text within the [`Document`].
     pub fn set_selection(&mut self, view_id: ViewId, selection: Selection) {
-        // TODO: use a transaction?
         self.selections
             .insert(view_id, selection.ensure_invariants(self.text().slice(..)));
         nelix_event::dispatch(SelectionDidChange {
@@ -1626,7 +1623,6 @@ impl Document {
             syntax.update(&old_doc, &self.text, transaction.changes(), loader);
         }
 
-        // TODO: all of that should likely just be hooks
         // start computing the diff in parallel
         if let Some(diff_handle) = &self.diff_handle {
             diff_handle.update_document(self.text.clone(), false);
@@ -2303,7 +2299,6 @@ impl Document {
     ) -> Option<Diagnostic> {
         use nelix_core::diagnostic::{Range, Severity::*};
 
-        // TODO: convert inside server
         let start =
             if let Some(start) = lsp_pos_to_pos(text, diagnostic.range.start, offset_encoding) {
                 start
@@ -2463,7 +2458,6 @@ impl Document {
 
     pub fn snippet_ctx(&self) -> SnippetRenderCtx {
         SnippetRenderCtx {
-            // TODO snippet variable resolution
             resolve_var: Box::new(|_| None),
             tab_width: self.tab_width(),
             indent_style: self.indent_style,

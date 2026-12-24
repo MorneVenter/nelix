@@ -18,7 +18,6 @@ impl FileOperationFilter {
         let mut dir_globs = GlobSet::builder();
         let mut file_globs = GlobSet::builder();
         for filter in &cap.filters {
-            // TODO: support other url schemes
             let is_non_file_schema = filter
                 .scheme
                 .as_ref()

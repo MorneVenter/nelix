@@ -28,7 +28,6 @@ pub enum Direction {
 /// Describes requirements of a [Rect] to be split
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Constraint {
-    // TODO: enforce range 0 - 100
     Percentage(u16),
     Ratio(u32, u32),
     Length(u16),
@@ -177,7 +176,6 @@ impl Layout {
     /// );
     /// ```
     pub fn split(&self, area: Rect) -> Vec<Rect> {
-        // TODO: Maybe use a fixed size cache ?
         LAYOUT_CACHE.with(|c| {
             c.borrow_mut()
                 .entry((area, self.clone()))

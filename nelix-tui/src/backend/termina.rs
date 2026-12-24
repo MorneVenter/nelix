@@ -148,7 +148,6 @@ impl TerminaBackend {
                 Event::Csi(Csi::Device(csi::Device::DeviceAttributes(_)))
             )
         };
-        // TODO: tune this poll constant? Does it need to be longer when on an SSH connection?
         let poll_duration = Duration::from_millis(100);
         if terminal.poll(device_attributes, Some(poll_duration))? {
             while terminal.poll(Event::is_escape, Some(Duration::ZERO))? {

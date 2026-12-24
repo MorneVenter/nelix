@@ -594,7 +594,6 @@ pub mod completers {
         Accept,
     }
 
-    // TODO: we could return an iter/lazy thing so it can fetch as many as it needs.
     fn filename_impl<F>(
         editor: &Editor,
         input: &str,
@@ -680,7 +679,7 @@ pub mod completers {
                         is_symlink,
                     })
                 })
-            }) // TODO: unwrap or skip
+            })
             .filter(|path| !path.path.is_empty());
 
         let directory_color = editor.theme.get("ui.text.directory");
@@ -703,8 +702,6 @@ pub mod completers {
                 .into_iter()
                 .map(|(name, _)| (range.clone(), style_from_file(name)))
                 .collect()
-
-            // TODO: complete to longest common match
         } else {
             let mut files: Vec<_> = files
                 .map(|file| (end.clone(), style_from_file(file)))

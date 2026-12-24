@@ -591,13 +591,10 @@ pub(super) fn find_char_line_ending_motion(
 }
 
 pub(super) fn find_char(cx: &mut Context, direction: Direction, inclusive: bool, extend: bool) {
-    // TODO: count is reset to 1 before next key so we move it into the closure here.
-    // Would be nice to carry over.
+    // The count is reset before the next key, so read it here.
     let count = cx.count();
 
     // need to wait for next key
-    // TODO: should this be done by grapheme rather than char?  For example,
-    // we can't properly handle the line-ending CRLF case here in terms of char.
     cx.on_next_key(move |cx, event| {
         let motion: Motion = if event.code == KeyCode::Enter {
             Box::new(move |editor: &mut Editor| {

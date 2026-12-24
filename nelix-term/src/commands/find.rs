@@ -113,7 +113,6 @@ pub(super) fn searcher(cx: &mut Context, direction: Direction) {
         Movement::Move
     };
 
-    // TODO: could probably share with select_on_matches?
     let completions = search_completions(cx, Some(reg));
 
     ui::regex_prompt(

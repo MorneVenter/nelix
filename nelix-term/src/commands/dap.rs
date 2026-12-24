@@ -172,7 +172,6 @@ pub fn dap_start_impl(
         bail!("Debugger is already starting");
     }
 
-    // TODO: avoid refetching all of this... pass a config in
     let template = match name {
         Some(name) => config.templates.iter().find(|t| t.name == name),
         None => config.templates.first(),
@@ -227,7 +226,6 @@ pub fn dap_start_impl(
             });
         });
 
-    // TODO: either await "initialized" or buffer commands until event is received
     Ok(())
 }
 
@@ -277,7 +275,6 @@ fn map_value(value: &Value, params: &[String]) -> Value {
 }
 
 pub fn dap_launch(cx: &mut Context) {
-    // TODO: Now that we support multiple Clients, we could run multiple debuggers at once but for now keep this as is
     if cx.editor.debug_adapters.get_active_client().is_some() {
         cx.editor.set_error("Debugger is already running");
         return;
@@ -447,11 +444,7 @@ pub fn dap_toggle_breakpoint(cx: &mut Context) {
 }
 
 pub fn dap_toggle_breakpoint_impl(cx: &mut Context, path: PathBuf, line: usize) {
-    // TODO: need to map breakpoints over edits and update them?
-    // we shouldn't really allow editing while debug is running though
-
     let breakpoints = cx.editor.breakpoints.entry(path.clone()).or_default();
-    // TODO: always keep breakpoints sorted and use binary search to determine insertion point
     if let Some(pos) = breakpoints
         .iter()
         .position(|breakpoint| breakpoint.line == line)
@@ -580,7 +573,6 @@ fn variables_text(
 ) -> tui::text::Text<'static> {
     use tui::text::Span;
 
-    // TODO: allow expanding variables into sub-fields
     let mut variables = Vec::new();
 
     let scope_style = theme.get("ui.linenr.selected");
@@ -674,7 +666,6 @@ pub fn dap_disable_exceptions(cx: &mut Context) {
     )
 }
 
-// TODO: both edit condition and edit log need to be stable: we might get new breakpoints from the debugger which can change offsets
 pub fn dap_edit_condition(cx: &mut Context) {
     if let Some((pos, breakpoint)) = get_breakpoint_at_current_line(cx.editor) {
         let Some(path) = doc!(cx.editor).path().map(ToOwned::to_owned) else {

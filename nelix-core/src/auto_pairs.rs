@@ -104,11 +104,6 @@ impl Default for AutoPairs {
     }
 }
 
-// [TODO]
-// * delete implementation where it erases the whole bracket (|) -> |
-// * change to multi character pairs to handle cases like placing the cursor in the
-//   middle of triple quotes, and more exotic pairs like Jinja's {% %}
-
 #[must_use]
 pub fn hook_insert(
     doc: &Rope,

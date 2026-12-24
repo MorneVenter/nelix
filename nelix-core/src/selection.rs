@@ -762,8 +762,6 @@ impl Iterator for LineRangeIter<'_> {
     }
 }
 
-// TODO: checkSelection -> check if valid for doc length && sorted
-
 pub fn keep_or_remove_matches(
     text: RopeSlice,
     selection: &Selection,
@@ -776,14 +774,12 @@ pub fn keep_or_remove_matches(
         .copied()
         .collect();
 
-    // TODO: figure out a new primary index
     if !result.is_empty() {
         return Some(Selection::new(result, 0));
     }
     None
 }
 
-// TODO: support to split on capture #N instead of whole match
 pub fn select_on_matches(
     text: RopeSlice,
     selection: &Selection,
@@ -793,8 +789,6 @@ pub fn select_on_matches(
 
     for sel in selection {
         for mat in regex.find_iter(text.regex_input_at(sel.from()..sel.to())) {
-            // TODO: retain range direction
-
             let start = text.byte_to_char(mat.start());
             let end = text.byte_to_char(mat.end());
 
@@ -807,7 +801,6 @@ pub fn select_on_matches(
         }
     }
 
-    // TODO: figure out a new primary index
     if !result.is_empty() {
         return Some(Selection::new(result, 0));
     }
@@ -835,7 +828,6 @@ pub fn split_on_newline(text: RopeSlice, selection: &Selection) -> Selection {
                 break;
             };
             let line_end = start + line.len_chars();
-            // TODO: retain range direction
             result.push(Range::new(start, line_end - line_ending.len_chars()));
             start = line_end;
         }
@@ -845,7 +837,6 @@ pub fn split_on_newline(text: RopeSlice, selection: &Selection) -> Selection {
         }
     }
 
-    // TODO: figure out a new primary index
     Selection::new(result, 0)
 }
 
@@ -864,7 +855,6 @@ pub fn split_on_matches(text: RopeSlice, selection: &Selection, regex: &rope::Re
         let mut start = sel_start;
 
         for mat in regex.find_iter(text.regex_input_at(sel_start..sel_end)) {
-            // TODO: retain range direction
             let end = text.byte_to_char(mat.start());
             result.push(Range::new(start, end));
             start = text.byte_to_char(mat.end());
@@ -875,7 +865,6 @@ pub fn split_on_matches(text: RopeSlice, selection: &Selection, regex: &rope::Re
         }
     }
 
-    // TODO: figure out a new primary index
     Selection::new(result, 0)
 }
 
@@ -1353,9 +1342,6 @@ mod test {
         assert_eq!(
             result.ranges(),
             &[
-                // TODO: rather than this behavior, maybe we want it
-                // to be based on which side is the anchor?
-                //
                 // We get a leading zero-width range when there's
                 // a leading match because ranges are inclusive on
                 // the left.  Imagine, for example, if the entire

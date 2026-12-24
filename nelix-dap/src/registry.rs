@@ -13,9 +13,6 @@ pub struct Registry {
     /// The clients, or `None` for those that are still starting.
     inner: SlotMap<DebugAdapterId, Option<Client>>,
     /// The active debugger client
-    ///
-    /// TODO: You can have multiple active debuggers, so the concept of a single active debugger
-    /// may need to be changed
     current_client_id: Option<DebugAdapterId>,
     /// A stream of incoming messages from all debuggers
     pub incoming: SelectAll<UnboundedReceiverStream<(DebugAdapterId, Payload)>>,

@@ -164,7 +164,6 @@ mod external {
                 Self::XClip
             } else if env_var_is_set("DISPLAY")
                 && binary_exists("xsel")
-                // FIXME: check performance of is_exit_success
                 && is_exit_success("xsel", &["-o", "-b"])
             {
                 Self::XSel
@@ -457,7 +456,6 @@ mod external {
                 .map_err(|_| ClipboardError::StdinWriteFailed)?;
         }
 
-        // TODO: add timer?
         let output = child.wait_with_output()?;
 
         if !output.status.success() {

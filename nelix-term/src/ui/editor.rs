@@ -739,7 +739,6 @@ impl EditorView {
             let mut text = String::with_capacity(width);
             let cursors = cursors.clone();
             let gutter_decoration = move |renderer: &mut TextRenderer, pos: LinePos| {
-                // TODO handle softwrap in gutters
                 let selected = cursors.contains(&pos.doc_line);
                 let x = viewport.x + offset;
                 let y = pos.visual_line;
@@ -840,7 +839,6 @@ impl EditorView {
     /// Apply the highlighting on the lines where a cursor is active
     pub fn cursorline(doc: &Document, view: &View, theme: &Theme) -> impl Decoration + use<> {
         let text = doc.text().slice(..);
-        // TODO only highlight the visual line that contains the cursor instead of the full visual line
         let primary_line = doc.selection(view.id).primary().cursor_line(text);
 
         // The secondary_lines do contain the primary_line, it doesn't matter
@@ -1189,9 +1187,6 @@ impl EditorView {
             _ => {
                 // set the count
                 cxt.count = cxt.editor.count;
-                // TODO: edge case: 0j -> reset to 1
-                // if this fails, count was Some(0)
-                // debug_assert!(cxt.count != 0);
 
                 // set the register
                 cxt.register = cxt.editor.selected_register.take();
@@ -1228,7 +1223,6 @@ impl EditorView {
         editor.last_completion = Some(CompleteAction::Triggered);
         self.last_insert.1.push(InsertEvent::TriggerCompletion);
 
-        // TODO : propagate required size on resize to completion too
         self.completion = Some(completion);
         Some(area)
     }

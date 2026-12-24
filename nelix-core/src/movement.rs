@@ -926,9 +926,6 @@ mod test {
         let position = pos_at_coords(slice, (0, 0).into(), true);
         let mut range = Range::point(position);
 
-        // FIXME: The behaviour captured in this test diverges from both Kakoune and Vim. These
-        // will attempt to preserve the horizontal position of the cursor, rather than
-        // placing it at the same character index.
         enum Axis {
             H,
             V,

@@ -123,7 +123,6 @@ pub struct Completion {
     #[allow(dead_code)]
     trigger_offset: usize,
     filter: String,
-    // TODO: move to nelix-view/central handler struct in the future
     resolve_handler: ResolveHandler,
 }
 
@@ -142,15 +141,10 @@ impl Completion {
 
             macro_rules! language_server {
                 ($item:expr) => {
-                    match editor
-                        .language_servers
-                        .get_by_id($item.provider)
-                    {
+                    match editor.language_servers.get_by_id($item.provider) {
                         Some(ls) => ls,
                         None => {
                             editor.set_error("completions are outdated");
-                            // TODO close the completion menu somehow,
-                            // currently there is no trivial way to access the EditorView to close the completion menu
                             return;
                         }
                     }
@@ -272,7 +266,6 @@ impl Completion {
                         placeholder,
                     });
 
-                    // TODO: add additional _edits to completion_changes?
                     if let Some((additional_edits, offset_encoding)) = additional_edits
                         && !additional_edits.is_empty()
                     {
@@ -280,7 +273,7 @@ impl Completion {
                         let edits = util::generate_transaction_from_edits(
                             &original,
                             additional_edits,
-                            offset_encoding, // TODO: should probably transcode in Client
+                            offset_encoding,
                         );
                         let changes = move_past_insertion(&edits, transaction.changes());
                         let transaction = Transaction::change(doc.text(), changes.into_iter());
@@ -321,8 +314,6 @@ impl Completion {
         let mut completion = Self {
             popup,
             trigger_offset,
-            // TODO: expand nucleo api to allow moving straight to a Utf32String here
-            // and avoid allocation during matching
             filter: String::from(fragment),
             resolve_handler: ResolveHandler::new(),
         };
@@ -492,19 +483,12 @@ impl Component for Completion {
                 | Some(lsp::Documentation::MarkupContent(lsp::MarkupContent {
                     kind: lsp::MarkupKind::PlainText,
                     value: contents,
-                })) => {
-                    // TODO: convert to wrapped text
-                    markdowned(language, option.item.detail.as_deref(), Some(contents))
-                }
+                })) => markdowned(language, option.item.detail.as_deref(), Some(contents)),
                 Some(lsp::Documentation::MarkupContent(lsp::MarkupContent {
                     kind: lsp::MarkupKind::Markdown,
                     value: contents,
-                })) => {
-                    // TODO: set language based on doc scope
-                    markdowned(language, option.item.detail.as_deref(), Some(contents))
-                }
+                })) => markdowned(language, option.item.detail.as_deref(), Some(contents)),
                 None if option.item.detail.is_some() => {
-                    // TODO: set language based on doc scope
                     markdowned(language, option.item.detail.as_deref(), None)
                 }
                 None => return,

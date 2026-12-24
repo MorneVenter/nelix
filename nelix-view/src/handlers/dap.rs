@@ -259,7 +259,7 @@ fn source_breakpoints(breakpoints: &[Breakpoint]) -> Vec<SourceBreakpoint> {
     breakpoints
         .iter()
         .map(|breakpoint| SourceBreakpoint {
-            line: breakpoint.line + 1, // convert from 0-indexing to 1-indexing (TODO: could set debugger to 0-indexing on init)
+            line: breakpoint.line + 1, // convert from 0-indexing to 1-indexing
             column: breakpoint.column,
             condition: breakpoint.condition.clone(),
             hit_condition: breakpoint.hit_condition.clone(),
@@ -286,14 +286,10 @@ fn update_breakpoints(
         breakpoint.id = dap_breakpoint.id;
         breakpoint.verified = dap_breakpoint.verified;
         breakpoint.message = dap_breakpoint.message;
-        // TODO: handle breakpoint.message
-        // TODO: verify source matches
         if let Some(line) = dap_breakpoint.line {
             breakpoint.line = line.saturating_sub(1); // convert to 0-indexing
         }
-        // TODO: no unwrap
         breakpoint.column = dap_breakpoint.column;
-        // TODO: verify end_linef/col instruction reference, offset
     }
 }
 
@@ -362,7 +358,7 @@ impl Editor {
                                 }
                             });
                         } else if let Some(thread_id) = thread_id {
-                            debugger.thread_states.insert(thread_id, reason.clone()); // TODO: dap uses "type" || "reason" here
+                            debugger.thread_states.insert(thread_id, reason.clone());
 
                             // whichever thread stops is made "current" (if no previously selected thread).
                             if !select_thread_id(self, id, thread_id, false) {
@@ -560,7 +556,6 @@ impl Editor {
                                 Err(err) => warn!("{err}"),
                             }
                         }
-                        // TODO: fetch breakpoints (in case we're attaching)
 
                         // Events that arrive before the configuration is done need this too.
                         let epoch = debugger.epoch();
