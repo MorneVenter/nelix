@@ -62,6 +62,15 @@ const BUF_SIZE: usize = 8192;
 const DEFAULT_INDENT: IndentStyle = IndentStyle::Tabs;
 const DEFAULT_TAB_WIDTH: usize = 4;
 
+/// Whether the file is in a directory for temporary files, where other programs hand over files
+/// to edit.
+fn is_temporary(path: &Path) -> bool {
+    path.starts_with(std::env::temp_dir())
+        || ["/tmp", "/private/tmp", "/var/tmp"]
+            .iter()
+            .any(|dir| path.starts_with(dir))
+}
+
 /// How long saving waits for the formatter. A hanging formatter must not keep the editor open.
 const AUTO_FORMAT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -1176,7 +1185,12 @@ impl Document {
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => false,
                 Err(err) => return Err(err.into()),
             };
-            let must_copy = is_hardlink || is_symlink;
+            // A new file would belong to the current user, and `crontab -e` and similar programs
+            // only accept their temporary file if it is edited in place.
+            let must_copy = is_hardlink
+                || is_symlink
+                || nelix_stdx::faccess::is_owned_by_other_user(&write_path)
+                || is_temporary(&write_path);
             let backup = if path.exists() && atomic_save {
                 let path_ = write_path.clone();
                 // hacks: we use tempfile to handle the complex task of creating

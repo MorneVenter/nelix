@@ -1089,3 +1089,46 @@ async fn test_write_then_open_does_not_panic_on_closed_scratch() -> anyhow::Resu
 
     Ok(())
 }
+
+/// Programs like `crontab -e` only see the change if their temporary file isn't replaced.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn test_temporary_file_is_written_in_place() -> anyhow::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+
+    let file = tempfile::NamedTempFile::new()?;
+    let inode = file.path().metadata()?.ino();
+    test_key_sequence(
+        &mut AppBuilder::new().with_file(file.path(), None).build()?,
+        Some("ihello<esc>:w<ret>"),
+        None,
+        false,
+    )
+    .await?;
+    assert_eq!(std::fs::read_to_string(file.path())?, "hello\n");
+    assert_eq!(file.path().metadata()?.ino(), inode);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread")]
+async fn test_write_keeps_the_owner() -> anyhow::Result<()> {
+    use std::os::unix::fs::{MetadataExt, chown};
+
+    let file = tempfile::NamedTempFile::new_in(env!("CARGO_TARGET_TMPDIR"))?;
+    let owner = file.path().metadata()?.uid() + 1;
+    if chown(file.path(), Some(owner), None).is_err() {
+        eprintln!("skipped, because only root can change the owner of a file");
+        return Ok(());
+    }
+    test_key_sequence(
+        &mut AppBuilder::new().with_file(file.path(), None).build()?,
+        Some("ihello<esc>:w<ret>"),
+        None,
+        false,
+    )
+    .await?;
+    assert_eq!(std::fs::read_to_string(file.path())?, "hello\n");
+    assert_eq!(file.path().metadata()?.uid(), owner);
+    Ok(())
+}
