@@ -1,14 +1,9 @@
-name: Release
+# Releases are disabled until the new pipelines in M6 of ROADMAP.md exist. This only runs
+# by hand, and only stores the packages on the workflow run. It can't publish anything.
+name: Release packages (manual)
+
 on:
-  push:
-    tags:
-    - '[0-9]+.[0-9]+'
-    - '[0-9]+.[0-9]+.[0-9]+'
-    branches:
-    - 'patch/ci-release-*'
-  pull_request:
-    paths:
-    - '.github/workflows/release.yml'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -17,13 +12,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Preview mode: Publishes the build output as a CI artifact instead of creating
-  # a release, allowing for manual inspection of the output. This mode is
-  # activated if the CI run was triggered by events other than pushed tags, or
-  # if the repository is a fork.
-  preview: ${{ !startsWith(github.ref, 'refs/tags/') || github.repository != 'MorneVenter/nelix' }}
-
 jobs:
   fetch-grammars:
     name: Fetch Grammars
@@ -31,13 +19,15 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install stable toolchain
-        uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
 
-      - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Fetch tree-sitter grammars
         run: cargo run --package=nelix-loader --bin=nlx-loader
@@ -93,6 +83,8 @@ jobs:
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Download grammars
         uses: actions/download-artifact@v8
@@ -114,14 +106,10 @@ jobs:
         run: rm rust-toolchain.toml
 
       - name: Install ${{ matrix.rust }} toolchain
-        uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: ${{ matrix.rust }}
           target: ${{ matrix.target }}
-
-      - name: Show command used for Cargo
-        run: |
-          echo "target flag is: ${{ env.TARGET_FLAGS }}"
 
       - name: Build release binary
         run: cargo build --profile opt --locked --target ${{ matrix.target }}
@@ -208,17 +196,15 @@ jobs:
           name: bins-${{ matrix.build }}
           path: dist
 
-  publish:
-    name: Publish
+  package:
+    name: Package
     needs: [dist]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # upload to GitHub release
-      id-token: write # sign provenance attestations
-      attestations: write # write provenance to the attestations API
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
 
@@ -267,25 +253,8 @@ jobs:
           tar cJf dist/nelix-$tag-source.tar.xz -C $source .
           mv dist $source/
 
-      - name: Attest release artifacts
-        uses: actions/attest-build-provenance@v4
-        if: env.preview == 'false'
-        with:
-          subject-path: 'dist/*'
-
-      - name: Upload binaries to release
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # 2.11.5
-        if: env.preview == 'false'
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: dist/*
-          file_glob: true
-          tag: ${{ github.ref_name }}
-          overwrite: true
-
-      - name: Upload binaries as artifact
+      - name: Upload packages
         uses: actions/upload-artifact@v7
-        if: env.preview == 'true'
         with:
           name: release
           path: dist/*

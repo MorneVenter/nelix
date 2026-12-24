@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> Releases are paused until every milestone in the [roadmap](../ROADMAP.md) is
+> done. Pushing a tag doesn't publish anything. M6 replaces the process below.
+
 ## Checklist
 
 Nelix releases are versioned in the Calendar Versioning scheme:
