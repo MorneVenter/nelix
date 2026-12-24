@@ -502,7 +502,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "elixir"
-source = { git = "https://github.com/elixir-lang/tree-sitter-elixir", rev = "7937d3b4d65fa574163cfa59394515d3c1cf16f4" }
+source = { git = "https://github.com/elixir-lang/tree-sitter-elixir", rev = "8361af680e6a25bd0cf2467f9134e452592fe841" }
 
 [[language]]
 name = "fennel"
@@ -1287,7 +1287,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "rshtml"
-source = { git = "https://github.com/rshtml/tree-sitter-rshtml", rev = "a1499c58d4692ec5bc0faed790b4e90ab0fb8996" }
+source = { git = "https://github.com/rshtml/tree-sitter-rshtml", rev = "5b87e030cb0effa914f35f2c211b9d2fb1276516" }
 
 [[language]]
 name = "bash"
@@ -1374,7 +1374,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "php"
-source = { git = "https://github.com/tree-sitter/tree-sitter-php", rev = "3f2465c217d0a966d41e584b42d75522f2a3149e", subpath = "php" }
+source = { git = "https://github.com/tree-sitter/tree-sitter-php", rev = "5c10d02ee7baab9c3dc3b269707bf8376b332b12", subpath = "php" }
 
 [[language]]
 name = "php-only"
@@ -1386,7 +1386,7 @@ roots = ["composer.json", "index.php"]
 
 [[grammar]]
 name = "php-only"
-source = { git = "https://github.com/tree-sitter/tree-sitter-php", rev = "3f2465c217d0a966d41e584b42d75522f2a3149e", subpath = "php_only" }
+source = { git = "https://github.com/tree-sitter/tree-sitter-php", rev = "5c10d02ee7baab9c3dc3b269707bf8376b332b12", subpath = "php_only" }
 
 [[language]]
 name = "blade"
@@ -1755,7 +1755,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "haskell-persistent"
-source = { git = "https://github.com/MercuryTechnologies/tree-sitter-haskell-persistent", rev = "58a6ccfd56d9f1de8fb9f77e6c42151f8f0d0f3d" }
+source = { git = "https://github.com/MercuryTechnologies/tree-sitter-haskell-persistent", rev = "577259b4068b2c281c9ebf94c109bd50a74d5857" }
 
 [[language]]
 name = "haskell-literate"
@@ -2173,7 +2173,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "dart"
-source = { git = "https://github.com/UserNobody14/tree-sitter-dart", rev = "a9bdfa3db2fbc9b9f12c93450d04a671f33a5102" }
+source = { git = "https://github.com/UserNobody14/tree-sitter-dart", rev = "0038280b774b65c1b89ba7fec50624d8baed9fe1" }
 
 [[language]]
 name = "scala"
@@ -2458,7 +2458,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "org"
-source = { git = "https://github.com/milisims/tree-sitter-org", rev = "698bb1a34331e68f83fc24bdd1b6f97016bb30de" }
+source = { git = "https://github.com/milisims/tree-sitter-org", rev = "64cfbc213f5a83da17632c95382a5a0a2f3357c1" }
 
 [[language]]
 name = "solidity"
@@ -2813,7 +2813,7 @@ comment-token = "#"
 
 [[grammar]]
 name = "ssh_client_config"
-source = { git = "https://github.com/metio/tree-sitter-ssh-client-config", rev = "4abd07dc3884124d60e37e1f2dd98a1676859ae0" }
+source = { git = "https://github.com/metio/tree-sitter-ssh-client-config", rev = "87097ccf9dd5d826e6d1319d2fa8f9b2064bd577" }
 
 [[language]]
 name = "scheme"
@@ -2876,7 +2876,7 @@ language-servers = ["svlangserver", "verible-verilog-ls"]
 
 [[grammar]]
 name = "systemverilog"
-source = { git = "https://github.com/gmlarumbe/tree-sitter-systemverilog", rev = "5f7a4121ef40e8d38317833968fe861fd6913d28" }
+source = { git = "https://github.com/gmlarumbe/tree-sitter-systemverilog", rev = "b9b112a3035ad764ffae07b9b66fefd63e08fb3f" }
 
 [[language]]
 name = "edoc"
@@ -3083,7 +3083,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "task"
-source = { git = "https://github.com/alexanderbrevig/tree-sitter-task", rev = "f2cb435c5dbf3ee19493e224485d977cb2d36d8b" }
+source = { git = "https://github.com/alexanderbrevig/tree-sitter-task", rev = "ed4fb3674dd2d889c36e121f7173099290452af2" }
 
 [[language]]
 name = "xit"
@@ -3548,7 +3548,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "matlab"
-source = { git = "https://github.com/acristoffers/tree-sitter-matlab", rev = "c2390a59016f74e7d5f75ef09510768b4f30217e" }
+source = { git = "https://github.com/acristoffers/tree-sitter-matlab", rev = "04fc94a9e317dc012e209b9370ec753e69c89834" }
 
 [[language]]
 name = "ponylang"
@@ -3772,7 +3772,7 @@ injection-regex = "vhdl"
 
 [[grammar]]
 name = "vhdl"
-source = { git = "https://github.com/jpt13653903/tree-sitter-vhdl", rev = "b8e31d110c6b039899d0f307792bdb0ff50ece2c" }
+source = { git = "https://github.com/jpt13653903/tree-sitter-vhdl", rev = "2c1f70a3d2fdfb5828fb87d11df58822a1d642bd" }
 
 [[language]]
 name = "rego"
@@ -3924,7 +3924,7 @@ language-servers = ["fsharp-ls"]
 
 [[grammar]]
 name = "fsharp"
-source = { git = "https://github.com/ionide/tree-sitter-fsharp", rev = "cfc12456941da47b64b7a3994f8dccdc9fe7d2c9", subpath = "fsharp" }
+source = { git = "https://github.com/ionide/tree-sitter-fsharp", rev = "2e040feeae1044d9b763b592d83f829de5b4ec82", subpath = "fsharp" }
 
 [[language]]
 name = "t32"
@@ -3966,7 +3966,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "typst"
-source = { git = "https://github.com/uben0/tree-sitter-typst", rev = "13863ddcbaa7b68ee6221cea2e3143415e64aea4" }
+source = { git = "https://github.com/uben0/tree-sitter-typst", rev = "46cf4ded12ee974a70bf8457263b67ad7ee0379d" }
 
 [[language]]
 name = "nunjucks"
@@ -4918,7 +4918,7 @@ language-servers = ["sourcepawn-studio"]
 
 [[grammar]]
 name = "sourcepawn"
-source = { git = "https://github.com/nilshelmig/tree-sitter-sourcepawn", rev = "5a8fdd446b516c81e218245c12129c6ad4bccfa2" }
+source = { git = "https://github.com/nilshelmig/tree-sitter-sourcepawn", rev = "2ef2d389c29b952f8b23909783f7d3c7972046f5" }
 
 [[grammar]]
 name = "vim"
@@ -4996,7 +4996,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "pug"
-source = { git = "https://github.com/zealot128/tree-sitter-pug", rev = "13e9195370172c86a8b88184cc358b23b677cc46" }
+source = { git = "https://github.com/zealot128/tree-sitter-pug", rev = "27d9808b06cd63b3ec0f04aa4ea2e1932bd334aa" }
 
 [[language]]
 name = "dunstrc"
@@ -5441,7 +5441,7 @@ auto-format = true
 
 [[grammar]]
 name = "styx"
-source = { git = "https://github.com/bearcove/styx", subpath = "crates/tree-sitter-styx" , rev = "51feb2a67f211e806e5e2764bc5c06738a6c40d7" }
+source = { git = "https://github.com/bearcove/styx", subpath = "crates/tree-sitter-styx" , rev = "5a8e4669562e560937c27308e2ece70de63e0ba8" }
 
 # https://docs.tilt.dev/editor.html
 [[language]]
