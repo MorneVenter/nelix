@@ -1320,7 +1320,7 @@ impl EditorView {
                 }
 
                 let offset = config.scroll_lines.unsigned_abs();
-                commands::scroll(cxt, offset, direction, false);
+                commands::views::scroll(cxt, offset, direction, false);
 
                 cxt.editor.tree.focus = current_view;
                 cxt.editor.ensure_cursor_in_view(current_view);
@@ -1349,7 +1349,7 @@ impl EditorView {
                 };
 
                 if should_yank {
-                    commands::yank_main_selection_to_register(
+                    commands::yank::yank_main_selection_to_register(
                         cxt.editor,
                         config.mouse_yank_register,
                     );
@@ -1392,7 +1392,7 @@ impl EditorView {
                 }
 
                 if modifiers == KeyModifiers::ALT {
-                    commands::replace_selections_with_register(
+                    commands::yank::replace_selections_with_register(
                         cxt.editor,
                         config.mouse_yank_register,
                         cxt.count(),
@@ -1406,10 +1406,10 @@ impl EditorView {
                     doc.set_selection(view_id, Selection::point(pos));
                     self.focus_view(cxt.editor, view_id);
 
-                    commands::paste(
+                    commands::yank::paste(
                         cxt.editor,
                         config.mouse_yank_register,
-                        commands::Paste::Before,
+                        commands::yank::Paste::Before,
                         cxt.count(),
                     );
 
@@ -1461,7 +1461,7 @@ impl Component for EditorView {
             Event::Paste(contents) => {
                 self.handle_non_key_input(&mut cx);
                 cx.count = cx.editor.count;
-                commands::paste_bracketed_value(&mut cx, contents.clone());
+                commands::yank::paste_bracketed_value(&mut cx, contents.clone());
                 cx.editor.count = None;
 
                 let config = cx.editor.config();
