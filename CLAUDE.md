@@ -34,6 +34,8 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+Clippy skips code for other platforms. On Linux, check `cfg(windows)` code by adding `--target x86_64-pc-windows-gnu`, which needs the `gcc-mingw-w64-x86-64` package and `rustup target add x86_64-pc-windows-gnu`.
+
 Run the matching task after changing these; CI checks them all:
 
 ```sh

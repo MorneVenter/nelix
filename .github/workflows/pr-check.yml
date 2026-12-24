@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/rust-setup
+        with:
+          target: x86_64-pc-windows-gnu
 
       - name: Check formatting
         run: cargo fmt --all --check
@@ -36,6 +38,13 @@ jobs:
 
       - name: Run clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      # The step above skips `cfg(windows)` code. The compiler is for the C libraries.
+      - name: Run clippy for Windows
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends gcc-mingw-w64-x86-64
+          cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
 
       - name: Check API docs
         run: cargo doc --locked --no-deps --workspace --document-private-items

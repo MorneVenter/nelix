@@ -37,7 +37,7 @@ cargo integration-test --locked
 | `Cargo.toml` or `Cargo.lock` | `cargo deny check` |
 | Startup, drawing or typing | `cargo xtask bench <nlx> <baseline nlx>`, against a build of `master` |
 
-A change to documentation only needs none of the Rust checks. CI also runs on macOS and Windows, so look again at paths, line endings and `cfg` blocks.
+A change to documentation only needs none of the Rust checks. CI also runs on macOS and Windows, so look again at paths, line endings and `cfg` blocks. After changing `cfg(windows)` code, run the clippy command again with `--target x86_64-pc-windows-gnu`; `CLAUDE.md` says what that needs.
 
 ## 3. Update the documents
 
