@@ -31,7 +31,8 @@ macro_rules! debugger {
 // general utils:
 pub fn dap_pos_to_pos(doc: &nelix_core::Rope, line: usize, column: usize) -> Option<usize> {
     // 1-indexing to 0 indexing
-    let line = doc.try_line_to_char(line - 1).ok()?;
+    // Debuggers send 0 for an unknown line.
+    let line = doc.try_line_to_char(line.checked_sub(1)?).ok()?;
     let pos = line + column.saturating_sub(1);
     // TODO: this is probably utf-16 offsets
     Some(pos)
@@ -807,5 +808,18 @@ pub fn connect(
     match connection_type {
         ConnectionType::Launch => debugger.launch(arguments).left_future(),
         ConnectionType::Attach => debugger.attach(arguments).right_future(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_line_has_no_position() {
+        let text = nelix_core::Rope::from("one\ntwo\n");
+        assert_eq!(dap_pos_to_pos(&text, 0, 0), None);
+        assert_eq!(dap_pos_to_pos(&text, 2, 1), Some(4));
+        assert_eq!(dap_pos_to_pos(&text, 9, 1), None);
     }
 }
