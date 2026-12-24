@@ -12,9 +12,11 @@
   (fill)
   (align)
   (width)
+  (precision)
+  "."
 ] @operator
 
-(number) @constant.numeric
+(integer) @constant.numeric
 
 (colon) @punctuation
 
