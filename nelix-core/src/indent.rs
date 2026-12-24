@@ -753,7 +753,7 @@ fn extend_nodes<'a>(
 fn last_child<'a>(node: &Node<'a>, byte_pos: u32) -> Option<Node<'a>> {
     let mut children = node
         .children()
-        .filter(|child| child.end_byte() <= byte_pos && !is_extra(child));
+        .filter(|child| child.end_byte() <= byte_pos && !is_extra(child) && !is_empty_token(child));
     let mut last = children.next()?;
     let mut prev = None;
     for child in children {
@@ -767,6 +767,33 @@ fn last_child<'a>(node: &Node<'a>, byte_pos: u32) -> Option<Node<'a>> {
         }
         _ => Some(last),
     }
+}
+
+/// Whether `node` is an empty token that an external scanner emitted, such as a
+/// marker for the end of a block. It isn't in the text, so it doesn't stand for
+/// what is there.
+fn is_empty_token(node: &Node) -> bool {
+    node.start_byte() == node.end_byte() && node.child_count() == 0 && !node.is_missing()
+}
+
+/// The innermost node at `byte_pos`, for example the token that starts there.
+///
+/// Tree-sitter finds an empty token first, and if the grammar hides that token
+/// it returns the parent. Either would hide the token that is in the text.
+fn node_at<'a>(root: &Node<'a>, byte_pos: u32) -> Option<Node<'a>> {
+    let node = root.descendant_for_byte_range(byte_pos, byte_pos)?;
+    let node = match node.parent() {
+        Some(parent) if is_empty_token(&node) => parent,
+        _ => node,
+    };
+    if node.child_count() == 0 {
+        return Some(node);
+    }
+    root.descendant_for_byte_range(byte_pos, byte_pos + 1)
+        .filter(|inner| {
+            node.start_byte() <= inner.start_byte() && inner.end_byte() <= node.end_byte()
+        })
+        .or(Some(node))
 }
 
 /// Whether `node` is an ERROR or its last token is MISSING.
@@ -864,7 +891,7 @@ fn init_indent_query<'a, 'b>(
 )> {
     // The innermost tree-sitter node which is considered for the indent
     // computation. It may change if some preceding node is extended
-    let mut node = root.descendant_for_byte_range(byte_pos, byte_pos)?;
+    let mut node = node_at(root, byte_pos)?;
 
     let (query_result, deepest_preceding, candidate_body) = {
         // The query range should intersect with all nodes directly preceding
@@ -1403,7 +1430,7 @@ pub fn is_outdent_token_at(
     byte_pos: u32,
 ) -> bool {
     let (query, root, _) = layer_at(query, syntax, loader, text, byte_pos);
-    let Some(mut node) = root.descendant_for_byte_range(byte_pos, byte_pos) else {
+    let Some(mut node) = node_at(&root, byte_pos) else {
         return false;
     };
     let result = query_indents(query, &root, text, byte_pos..byte_pos + 1, None);
