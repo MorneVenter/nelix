@@ -882,7 +882,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "spicedb"
-source = { git = "https://github.com/jzelinskie/tree-sitter-spicedb", rev = "a4e4645651f86d6684c15dfa9931b7841dc52a66" }
+source = { git = "https://github.com/jzelinskie/tree-sitter-spicedb", rev = "6bba27682a2f4e297a8f6fd19539f550d27009e2" }
 
 [[language]]
 name = "go"
@@ -2187,7 +2187,7 @@ language-servers = [ "metals" ]
 
 [[grammar]]
 name = "scala"
-source = { git = "https://github.com/tree-sitter/tree-sitter-scala", rev = "4d081d98670ff6e98ca42c085294fc75eec15e1d" }
+source = { git = "https://github.com/tree-sitter/tree-sitter-scala", rev = "f1a92e8da826ef8125bc20bd89cecd284d467195" }
 
 [[language]]
 name = "dockerfile"
@@ -2387,7 +2387,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "rescript"
-source = { git = "https://github.com/rescript-lang/tree-sitter-rescript", rev = "5e2a44a9d886b0a509f5bfd0437d33b4871fbac5" }
+source = { git = "https://github.com/rescript-lang/tree-sitter-rescript", rev = "d23cd687d509a5f8adeda8207bae71f704da7c5b" }
 
 [[language]]
 name = "erlang"
@@ -2648,7 +2648,7 @@ language-servers = [ "godot" ]
 
 [[grammar]]
 name = "gdscript"
-source = { git = "https://github.com/PrestonKnopp/tree-sitter-gdscript", rev = "1f1e782fe2600f50ae57b53876505b8282388d77" }
+source = { git = "https://github.com/PrestonKnopp/tree-sitter-gdscript", rev = "872e2e96905892c954da4101c74b884d0155f4d8" }
 
 [[language]]
 name = "godot-resource"
@@ -2679,7 +2679,7 @@ auto-format = false
 
 [[grammar]]
 name = "nu"
-source = { git = "https://github.com/nushell/tree-sitter-nu", rev = "cc4624fbc6ec3563d98fbe8f215a8b8e10b16f32" }
+source = { git = "https://github.com/nushell/tree-sitter-nu", rev = "99817023fe9be1c56d1723112b757a9aa6217f3c" }
 
 [[language]]
 name = "vala"
@@ -3181,7 +3181,7 @@ language-servers = [ "astro-ls" ]
 
 [[grammar]]
 name = "astro"
-source = { git = "https://github.com/virchau13/tree-sitter-astro", rev = "947e93089e60c66e681eba22283f4037841451e7" }
+source = { git = "https://github.com/virchau13/tree-sitter-astro", rev = "213f6e6973d9b456c6e50e86f19f66877e7ef0ee" }
 
 [[language]]
 name = "bass"
@@ -3830,7 +3830,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "hurl"
-source = { git = "https://github.com/pfeiferj/tree-sitter-hurl", rev = "597efbd7ce9a814bb058f48eabd055b1d1e12145" }
+source = { git = "https://github.com/pfeiferj/tree-sitter-hurl", rev = "83defb6c6577442ffdf313f0e464e1524094ea01" }
 
 [[language]]
 name = "markdoc"
@@ -4278,7 +4278,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "pkl"
-source = { git = "https://github.com/apple/tree-sitter-pkl", rev = "c03f04a313b712f8ab00a2d862c10b37318699ae" }
+source = { git = "https://github.com/apple/tree-sitter-pkl", rev = "438dc0ddd3785ffa4d173a91fa956e193957d022" }
 
 [[language]]
 name = "groovy"
@@ -5555,7 +5555,7 @@ auto-format = true
 
 [[grammar]]
 name = "moonbit"
-source = { git = "https://github.com/moonbitlang/tree-sitter-moonbit", rev = "36191d7fe4ec4298c8c1f251af6a82939f8e9a67" }
+source = { git = "https://github.com/moonbitlang/tree-sitter-moonbit", rev = "6cf40c415f7627c118c5f3735175d00aa2fb59aa" }
 
 [[language]]
 name = "concerto"

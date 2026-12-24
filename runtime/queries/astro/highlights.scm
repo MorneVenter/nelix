@@ -46,3 +46,7 @@
 "=" @punctuation.delimiter
 
 ["---"] @punctuation.delimiter
+
+["{" "}"] @punctuation.bracket
+
+(attribute_backtick_string) @string

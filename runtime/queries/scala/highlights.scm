@@ -195,7 +195,6 @@
 [
   "as"
   "derives"
-  "end"
   "extends"
 ;; `forSome` existential types not implemented yet
 ;; `macro` not implemented yet
@@ -205,6 +204,7 @@
 ] @keyword
 
 (null_literal) @constant.builtin
+(end_marker) @keyword
 (wildcard) @keyword
 
 ;; special keywords

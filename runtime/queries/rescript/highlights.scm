@@ -1,4 +1,5 @@
-(comment) @comment
+(line_comment) @comment.line
+(block_comment) @comment.block
 
 [
   "."
@@ -80,6 +81,7 @@
   (unit_type)
   (list)
   (list_pattern)
+  "dict"
 ] @type
 
 [
@@ -227,3 +229,7 @@
 (jsx_self_closing_element ["/" ">" "<"] @punctuation.special)
 (jsx_fragment [">" "<" "/"] @punctuation.special)
 (jsx_attribute (property_identifier) @attribute)
+
+; Regular expression literals
+(regex) @string.regexp
+(regex_flags) @keyword

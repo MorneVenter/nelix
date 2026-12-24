@@ -98,7 +98,7 @@
 ] @keyword.control.repeat
 
 (importExpr "import" @keyword.control.import)
-(importGlobExpr "import*" @keyword.control.import)
+(importExpr "import*" @keyword.control.import)
 
 "read" @function.builtin
 "read?" @function.builtin
@@ -107,45 +107,48 @@
 "trace" @function.builtin
 
 (moduleExpr "module" @type.builtin)
-"nothing" @type.builtin
-"unknown" @type.builtin
+(nothingType) @type.builtin
+(unknownType) @type.builtin
+(moduleType) @type.builtin
+(thisType) @type.builtin
 
 (outerExpr) @variable.builtin
 "super" @variable.builtin
 (thisExpr) @variable.builtin
 
 [
-  (falseLiteral)
-  (nullLiteral)
-  (trueLiteral)
+  (falseLiteralExpr)
+  (nullLiteralExpr)
+  (trueLiteralExpr)
 ] @constant.builtin
 
 ; Literals
 
 (stringConstant) @string
-(slStringLiteral) @string
-(mlStringLiteral) @string
+(slStringLiteralExpr) @string
+(mlStringLiteralExpr) @string
 
 (escapeSequence) @constant.character.escape
 
-(intLiteral) @constant.numeric.integer
-(floatLiteral) @constant.numeric.float
+(intLiteralExpr) @constant.numeric.integer
+(floatLiteralExpr) @constant.numeric.float
 
-(interpolationExpr
+(stringInterpolation
   "\\(" @punctuation.special
   ")" @punctuation.special) @embedded
 
-(interpolationExpr
+(stringInterpolation
  "\\#(" @punctuation.special
  ")" @punctuation.special) @embedded
 
-(interpolationExpr
+(stringInterpolation
   "\\##(" @punctuation.special
   ")" @punctuation.special) @embedded
 
 (lineComment) @comment
 (blockComment) @comment
 (docComment) @comment
+(shebangComment) @comment
 
 ; Identifiers
 
@@ -153,11 +156,14 @@
 
 (classProperty (identifier) @variable.other.member)
 (objectProperty (identifier) @variable.other.member)
-; Property access `o.field` (methodCallExpr below handles `o.method()`).
-(propertyCallExpr (identifier) @variable.other.member)
+; Member access `o.field`; the calls below handle `o.method()`.
+(qualifiedAccessExpr (identifier) @variable.other.member)
+(superAccessExpr (identifier) @variable.other.member)
 
 (parameterList (typedIdentifier (identifier) @variable.parameter))
 (objectBodyParameters (typedIdentifier (identifier) @variable.parameter))
+(parameterList (blankIdentifier) @variable.parameter)
+(objectBodyParameters (blankIdentifier) @variable.parameter)
 
 ; Method definitions
 
@@ -166,8 +172,15 @@
 
 ; Method calls
 
-(methodCallExpr
-  (identifier) @function.method)
+(unqualifiedAccessExpr
+  (identifier) @function.method
+  (argumentList))
+(qualifiedAccessExpr
+  (identifier) @function.method
+  (argumentList))
+(superAccessExpr
+  (identifier) @function.method
+  (argumentList))
 
 ; Types
 

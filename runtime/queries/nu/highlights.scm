@@ -19,9 +19,12 @@
 
 "def" @keyword.function
 
+"type" @keyword.storage.type
+
 [
   "try"
   "catch"
+  "finally"
   "error"
 ] @keyword.control.exception
 
@@ -201,7 +204,7 @@ file_path: (val_string) @variable.parameter
 (param_value
   "=" @punctuation.special)
 
-(param_cmd
+(param_completer
   "@" @punctuation.special)
 
 (attribute
@@ -225,9 +228,8 @@ file_path: (val_string) @variable.parameter
   "...{"
 ] @punctuation.bracket
 
-(val_record
-  (record_entry
-    ":" @punctuation.delimiter))
+(record_entry
+  ":" @punctuation.delimiter)
 
 key: (identifier) @property
 
@@ -242,8 +244,8 @@ key: (identifier) @property
 (parameter
   param_name: (_) @variable.parameter)
 
-(param_cmd
-  (cmd_identifier) @string)
+(param_completer
+  command: (_) @function)
 
 (param_long_flag
   (long_flag_identifier) @attribute)
@@ -408,3 +410,6 @@ key: (identifier) @property
   .
   arg: (_
     (string_content) @string.code))
+
+(decl_type
+  name: (_) @type)
