@@ -158,19 +158,14 @@ impl ActiveSnippet {
     }
     /// Computes the primary index adjusted for the number of cursors in the current tabstop.
     /// We allow for the selection range to 1 over the end to avoid issues with tabstops
-    /// at the very end of snippets.
+    /// at the very end of snippets. An edit can move the cursor out of the snippet without
+    /// ending it, then the jump leads back to the first range.
     fn primary_idx(&self, current_selection: &Selection) -> usize {
         let primary: Range = current_selection.primary().into();
-        let res = self
-            .ranges
+        self.ranges
             .iter()
-            .position(|&range| range.start <= primary.start && primary.end <= range.end + 1);
-        res.unwrap_or_else(|| {
-            unreachable!(
-                "active snippet must be valid {current_selection:?} {:?}",
-                self.ranges
-            )
-        })
+            .position(|&range| range.start <= primary.start && primary.end <= range.end + 1)
+            .unwrap_or_default()
     }
 
     fn activate_tabstop(&mut self) -> bool {
@@ -323,5 +318,21 @@ mod tests {
         assert!(transaction.apply(&mut doc));
         let mut snippet = ActiveSnippet::new(snippet).unwrap();
         assert!(snippet.map(transaction.invert(&original).changes()));
+    }
+
+    #[test]
+    fn jump_with_the_cursor_outside_of_the_snippet() {
+        let snippet = Snippet::parse("putchar(${1:int c})$0").unwrap();
+        let mut doc = Rope::from("\n12345\n");
+        let (transaction, _, snippet) = snippet.render(
+            &doc,
+            &Selection::point(0),
+            |_| (0, 0),
+            &mut SnippetRenderCtx::test_ctx(),
+        );
+        assert!(transaction.apply(&mut doc));
+        let mut snippet = ActiveSnippet::new(snippet).unwrap();
+        let (selection, _) = snippet.next_tabstop(&Selection::point(18));
+        assert_eq!(selection, Selection::point(14));
     }
 }
