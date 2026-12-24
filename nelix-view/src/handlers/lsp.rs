@@ -599,9 +599,11 @@ impl Editor {
 
 pub fn register_hooks(_handlers: &Handlers) {
     register_hook!(move |event: &mut LanguageServerInitialized<'_>| {
+        event.editor.drop_unsupported_roots(event.server_id);
         let Some(language_server) = event.editor.language_server_by_id(event.server_id) else {
             return Ok(());
         };
+        language_server.start_document_sync();
 
         for doc in event
             .editor

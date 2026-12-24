@@ -14,7 +14,7 @@ use crate::lsp::{
 };
 use nelix_core::{
     ChangeSet, Rope, find_workspace,
-    syntax::config::{LanguageServerFeature, RootMarkers},
+    syntax::config::{LanguageConfiguration, LanguageServerFeature},
 };
 use nelix_loader::VERSION_AND_GIT_HASH;
 use nelix_stdx::path;
@@ -26,7 +26,7 @@ use std::{
     ffi::OsStr,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 use std::{future::Future, sync::OnceLock};
@@ -65,7 +65,8 @@ pub struct Client {
     root_path: std::path::PathBuf,
     root_uri: Option<lsp::Url>,
     workspace_folders: Mutex<Vec<lsp::WorkspaceFolder>>,
-    initialize_notify: Arc<Notify>,
+    /// Whether the server is told about documents. See [`Self::start_document_sync`].
+    syncs_documents: AtomicBool,
     /// Notified by the transport once `exit` has been flushed to the server's stdin.
     shutdown_flushed: Arc<Notify>,
     /// workspace folders added while the server is still initializing
@@ -74,20 +75,21 @@ pub struct Client {
 
 impl Client {
     pub fn try_add_doc(
-        self: &Arc<Self>,
-        root_markers: &RootMarkers,
-        manual_roots: &[PathBuf],
+        &self,
+        language_config: &LanguageConfiguration,
+        root_dirs: &[PathBuf],
         doc_path: Option<&std::path::Path>,
         may_support_workspace: bool,
     ) -> bool {
         let (workspace, workspace_is_cwd) = find_workspace();
         let workspace = path::normalize(workspace);
+        let manual_roots = &language_config.workspace_lsp_roots;
         let root = find_lsp_workspace(
             doc_path
                 .and_then(|x| x.parent().and_then(|x| x.to_str()))
                 .unwrap_or("."),
-            root_markers,
-            manual_roots,
+            &language_config.roots,
+            manual_roots.as_deref().unwrap_or(root_dirs),
             &workspace,
             workspace_is_cwd,
         );
@@ -113,25 +115,7 @@ impl Client {
         }
 
         let Some(capabilities) = self.capabilities.get() else {
-            let client = Arc::clone(self);
-            // initialization hasn't finished yet, deal with this new root later
-            // If the server turns out not to support workspace folders, the new root is
-            // ignored (#10).
-            tokio::spawn(async move {
-                client.initialize_notify.notified().await;
-                if let Some(workspace_folders_caps) = client
-                    .capabilities()
-                    .workspace
-                    .as_ref()
-                    .and_then(|cap| cap.workspace_folders.as_ref())
-                    .filter(|cap| cap.supported.unwrap_or(false))
-                {
-                    client.add_workspace_folder(
-                        root_uri,
-                        workspace_folders_caps.change_notifications.as_ref(),
-                    );
-                }
-            });
+            // This is asked again once the server is initialized.
             return true;
         };
 
@@ -260,7 +244,7 @@ impl Client {
             root_path,
             root_uri,
             workspace_folders: Mutex::new(workspace_folders),
-            initialize_notify: initialize_notify.clone(),
+            syncs_documents: AtomicBool::new(false),
             shutdown_flushed,
         };
 
@@ -962,6 +946,16 @@ impl Client {
     // Text document
     // -------------------------------------------------------------------------------------------
 
+    /// Call this when the server is initialized, and open all documents that use it. Before that it
+    /// isn't told about any, so that each is opened once and with its latest text.
+    pub fn start_document_sync(&self) {
+        self.syncs_documents.store(true, Ordering::Relaxed);
+    }
+
+    fn syncs_documents(&self) -> bool {
+        self.syncs_documents.load(Ordering::Relaxed)
+    }
+
     pub fn text_document_did_open(
         &self,
         uri: lsp::Url,
@@ -969,6 +963,9 @@ impl Client {
         doc: &Rope,
         language_id: String,
     ) {
+        if !self.syncs_documents() {
+            return;
+        }
         self.notify::<lsp::notification::DidOpenTextDocument>(lsp::DidOpenTextDocumentParams {
             text_document: lsp::TextDocumentItem {
                 uri,
@@ -1108,6 +1105,9 @@ impl Client {
         new_text: &Rope,
         changes: &ChangeSet,
     ) -> Option<()> {
+        if !self.syncs_documents() {
+            return None;
+        }
         let capabilities = self.capabilities.get().unwrap();
 
         // Return early if the server does not support document sync.
@@ -1150,6 +1150,9 @@ impl Client {
     }
 
     pub fn text_document_did_close(&self, text_document: lsp::TextDocumentIdentifier) {
+        if !self.syncs_documents() {
+            return;
+        }
         self.notify::<lsp::notification::DidCloseTextDocument>(lsp::DidCloseTextDocumentParams {
             text_document,
         })
@@ -1162,6 +1165,9 @@ impl Client {
         text_document: lsp::TextDocumentIdentifier,
         text: &Rope,
     ) -> Option<()> {
+        if !self.syncs_documents() {
+            return None;
+        }
         let capabilities = self.capabilities.get().unwrap();
 
         let include_text = match &capabilities.text_document_sync.as_ref()? {

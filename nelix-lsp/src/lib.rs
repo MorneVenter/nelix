@@ -689,11 +689,7 @@ impl Registry {
                     }
 
                     if let Some((_, client)) = clients.iter().enumerate().find(|(i, client)| {
-                        let manual_roots = language_config
-                            .workspace_lsp_roots
-                            .as_deref()
-                            .unwrap_or(root_dirs);
-                        client.try_add_doc(&language_config.roots, manual_roots, doc_path, *i == 0)
+                        client.try_add_doc(language_config, root_dirs, doc_path, *i == 0)
                     }) {
                         return Some((name.to_owned(), Ok(client.clone())));
                     }
@@ -717,6 +713,19 @@ impl Registry {
                 }
             },
         )
+    }
+
+    /// Whether an initialized server can be used for a file. Adds the workspace root of the file to
+    /// it if that is needed.
+    pub fn try_add_doc(
+        &self,
+        id: LanguageServerId,
+        language_config: &LanguageConfiguration,
+        doc_path: Option<&Path>,
+        root_dirs: &[PathBuf],
+    ) -> bool {
+        self.get_by_id(id)
+            .is_some_and(|client| client.try_add_doc(language_config, root_dirs, doc_path, true))
     }
 
     pub fn iter_clients(&self) -> impl Iterator<Item = &Arc<Client>> {

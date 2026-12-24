@@ -467,3 +467,116 @@ async fn diagnostic_pickers_leave_out_servers_with_diagnostics_turned_off() -> a
     }
     Ok(())
 }
+
+/// A folder with two workspace roots in it, each with a file, and an editor whose language server
+/// is still starting. The first file is open.
+async fn starting_server() -> anyhow::Result<(TempDir, [PathBuf; 2], Application)> {
+    // Files outside of the editor's workspace have no root.
+    let dir = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
+    let root = nelix_stdx::path::canonicalize(dir.path());
+    let files = ["one", "two"].map(|name| root.join(name).join("file.fake"));
+    for file in &files {
+        std::fs::create_dir(file.parent().unwrap())?;
+        std::fs::write(file.with_file_name("fake-root"), "")?;
+        std::fs::write(file, "text\n")?;
+    }
+    let languages = format!(
+        r#"
+        [language-server.fake]
+        command = '{}'
+        args = ['{}', 'slow-start']
+
+        [[language]]
+        name = "text"
+        scope = "source.text"
+        file-types = ["fake"]
+        roots = ["fake-root"]
+        language-servers = ["fake"]
+        "#,
+        env!("CARGO_BIN_EXE_fake-language-server"),
+        root.join("release").display(),
+    );
+    let mut config = test_config();
+    config.editor.lsp.enable = true;
+    let app = AppBuilder::new()
+        .with_config(config)
+        .with_lang_loader(test_syntax_loader(Some(languages)))
+        .with_file(&files[0], None)
+        .build()?;
+    Ok((dir, files, app))
+}
+
+/// Runs the editor until the servers were told about `count` files, and a little longer in case
+/// there are more. Returns the process, version and URI of each.
+async fn opened_files(
+    server: &mut SlowServer,
+    count: usize,
+) -> anyhow::Result<Vec<(String, String, String)>> {
+    let log = server.dir.path().join("release.opened");
+    let read = move || std::fs::read_to_string(&log).unwrap_or_default();
+    server.wait_until(|_| read().lines().count() >= count).await;
+    server.run_for_a_while().await;
+    let mut opened: Vec<_> = read()
+        .lines()
+        .map(|line| {
+            let mut words = line.split(' ').map(str::to_owned);
+            let mut word = || words.next().unwrap();
+            (word(), word(), word())
+        })
+        .collect();
+    opened.sort_by(|a, b| a.2.cmp(&b.2));
+    Ok(opened)
+}
+
+fn uri(path: &std::path::Path) -> String {
+    lsp::Url::from_file_path(path).unwrap().to_string()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_opened_while_its_server_starts_is_opened_once() -> anyhow::Result<()> {
+    let (dir, [path, _], app) = starting_server().await?;
+    let mut server = SlowServer { app, path, dir };
+    let other = server.path.with_file_name("other.fake");
+    std::fs::write(&other, "text\n")?;
+
+    // Edits before the server is ready are part of the text that it gets.
+    server.press("ix<esc>").await?;
+    server.release()?;
+    let started = Instant::now();
+    let client = {
+        let mut clients = server.app.editor.language_servers.iter_clients();
+        clients.next().unwrap().clone()
+    };
+    // The editor doesn't handle events here, so it hasn't noticed yet.
+    while !client.is_initialized() {
+        assert!(started.elapsed() < PATIENCE);
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    server
+        .app
+        .editor
+        .open(&other, nelix_view::editor::Action::Load)?;
+
+    let opened = opened_files(&mut server, 2).await?;
+    let uris: Vec<_> = opened.iter().map(|(_, _, uri)| uri.clone()).collect();
+    assert_eq!(uris, [uri(&server.path), uri(&other)]);
+    assert_eq!(opened[0].1, "1", "the version after the edit");
+    server.press("u").await?;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_without_support_for_several_roots_is_started_for_each() -> anyhow::Result<()> {
+    let (dir, [path, other], app) = starting_server().await?;
+    let mut server = SlowServer { app, path, dir };
+    let action = nelix_view::editor::Action::Load;
+    server.app.editor.open(&other, action)?;
+    assert_eq!(server.app.editor.language_servers.iter_clients().count(), 1);
+
+    server.release()?;
+    let opened = opened_files(&mut server, 2).await?;
+    let uris: Vec<_> = opened.iter().map(|(_, _, uri)| uri.clone()).collect();
+    assert_eq!(uris, [uri(&server.path), uri(&other)]);
+    assert_ne!(opened[0].0, opened[1].0, "each root has its own server");
+    server.close().await
+}
