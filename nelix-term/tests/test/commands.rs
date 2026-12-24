@@ -5,6 +5,7 @@ use super::*;
 mod files;
 mod insert;
 mod movement;
+mod options;
 mod reverse_selection_contents;
 mod rotate_selection_contents;
 mod workspace_edit;

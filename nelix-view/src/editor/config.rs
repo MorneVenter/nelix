@@ -9,7 +9,7 @@ use crate::{
 use nelix_core::{
     LineEnding, NATIVE_LINE_ENDING,
     diagnostic::Severity,
-    syntax::config::{AutoPairConfig, IndentationHeuristic, SoftWrap},
+    syntax::config::{AutoPairConfig, IndentationHeuristic},
 };
 use nelix_loader::workspace_trust::ImplicitTrustLevel;
 
@@ -347,7 +347,7 @@ pub struct Config {
     pub indent_guides: IndentGuidesConfig,
     /// Whether to color modes with different colors. Defaults to `false`.
     pub color_modes: bool,
-    pub soft_wrap: SoftWrap,
+    pub soft_wrap: SoftWrapConfig,
     /// Workspace specific lsp ceiling dirs
     pub workspace_lsp_roots: Vec<PathBuf>,
     /// Which line ending to choose for new documents. Defaults to `native`. i.e. `crlf` on Windows, otherwise `lf`.
@@ -1096,6 +1096,30 @@ pub struct WordCompletion {
     pub trigger_length: NonZeroU8,
 }
 
+/// The defaults for all languages. A language can override each field with its own
+/// [`SoftWrap`](nelix_core::syntax::config::SoftWrap).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "kebab-case", deny_unknown_fields)]
+pub struct SoftWrapConfig {
+    pub enable: bool,
+    pub max_wrap: u16,
+    pub max_indent_retain: u16,
+    pub wrap_indicator: String,
+    pub wrap_at_text_width: bool,
+}
+
+impl Default for SoftWrapConfig {
+    fn default() -> Self {
+        Self {
+            enable: false,
+            max_wrap: 20,
+            max_indent_retain: 40,
+            wrap_indicator: "↪ ".to_owned(),
+            wrap_at_text_width: false,
+        }
+    }
+}
+
 impl Default for WordCompletion {
     fn default() -> Self {
         Self {
@@ -1148,10 +1172,7 @@ impl Default for Config {
             bufferline: BufferLine::default(),
             indent_guides: IndentGuidesConfig::default(),
             color_modes: false,
-            soft_wrap: SoftWrap {
-                enable: Some(false),
-                ..SoftWrap::default()
-            },
+            soft_wrap: SoftWrapConfig::default(),
             text_width: 80,
             completion_replace: false,
             continue_comments: true,
