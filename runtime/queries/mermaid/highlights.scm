@@ -10,6 +10,7 @@
  "erdiagram"
 
  "participant"
+ "actor"
  "as"
  "activate"
  "deactivate"
@@ -185,3 +186,14 @@
  ] @keyword
 
 (er_attribute_comment) @string
+
+(mmap_node_id) @variable
+(mmap_node_content) @string
+(mmap_node_square ["[" "]"] @punctuation.bracket)
+(mmap_node_rounded ["(" ")"] @punctuation.bracket)
+(mmap_node_circle ["((" "))"] @punctuation.bracket)
+(mmap_node_cloud [")" "("] @punctuation.bracket)
+(mmap_node_bang ["))" "(("] @punctuation.bracket)
+(mmap_node_hexagon ["{{" "}}"] @punctuation.bracket)
+(mmap_icon) @attribute
+(mmap_class) @type

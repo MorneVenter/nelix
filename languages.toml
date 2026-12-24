@@ -1202,7 +1202,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "nickel"
-source = { git = "https://github.com/nickel-lang/tree-sitter-nickel", rev = "88d836a24b3b11c8720874a1a9286b8ae838d30a" }
+source = { git = "https://github.com/nickel-lang/tree-sitter-nickel", rev = "993603d47173b0b6098f92a4d6a89505f719fec2" }
 
 [[language]]
 name = "nix"
@@ -1218,7 +1218,7 @@ formatter = { command = "nixfmt" }
 
 [[grammar]]
 name = "nix"
-source = { git = "https://github.com/numtide/tree-sitter-nix", rev = "70f34e95e30b7ebcc40815d4385d68576c4a15cd" }
+source = { git = "https://github.com/numtide/tree-sitter-nix", rev = "381ec8d119d9d24fd345174e2dc7b2e90f5d2b05" }
 
 [[language]]
 name = "ruby"
@@ -2803,7 +2803,7 @@ language-servers = ["mesonlsp"]
 
 [[grammar]]
 name = "meson"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-meson", rev = "c84f3540624b81fc44067030afce2ff78d6ede05" }
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-meson", rev = "3c4304db4aca0498c5c6e238b5e1c0050bd986da" }
 
 [[language]]
 name = "ssh_client_config"
@@ -3536,7 +3536,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "mermaid"
-source = { git = "https://github.com/monaqa/tree-sitter-mermaid", rev = "d787c66276e7e95899230539f556e8b83ee16f6d" }
+source = { git = "https://github.com/monaqa/tree-sitter-mermaid", rev = "90ae195b31933ceb9d079abfa8a3ad0a36fee4cc" }
 
 [[language]]
 name = "matlab"
@@ -3698,7 +3698,7 @@ language-servers = ["asm-lsp"]
 
 [[grammar]]
 name = "nasm"
-source = { git = "https://github.com/naclsn/tree-sitter-nasm", rev = "570f3d7be01fffc751237f4cfcf52d04e20532d1" }
+source = { git = "https://github.com/naclsn/tree-sitter-nasm", rev = "d1b3638d017f2a8585e26dcfc66fe1df94185e30" }
 
 [[language]]
 name = "gas"
@@ -3808,7 +3808,7 @@ language-servers = [ "nimlangserver" ]
 
 [[grammar]]
 name = "nim"
-source = { git = "https://github.com/alaviss/tree-sitter-nim", rev = "c5f0ce3b65222f5dbb1a12f9fe894524881ad590" }
+source = { git = "https://github.com/alaviss/tree-sitter-nim", rev = "ac72ba30d16edf0be021588a9301ede4accd6cf4" }
 
 [[language]]
 name = "cabal"
@@ -4465,7 +4465,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "ohm"
-source = { git = "https://github.com/novusnota/tree-sitter-ohm", rev = "a1de3e748a185a335b446613aaeff1eb10e83cdf" }
+source = { git = "https://github.com/novusnota/tree-sitter-ohm", rev = "9b24a72929be9b587d487f765bb44f5aa77cdbb2" }
 
 [[language]]
 name = "earthfile"
@@ -4801,7 +4801,7 @@ language-servers = [ "nginx-language-server" ]
 
 [[grammar]]
 name = "nginx"
-source = { git = "https://gitlab.com/joncoole/tree-sitter-nginx", rev = "f6d13cf6281b25f2ce342a49a41a10a0381e00f0" }
+source = { git = "https://gitlab.com/joncoole/tree-sitter-nginx", rev = "9413233132d1787aa8d7e8f295ee20b55ba991de" }
 
 [[language]]
 name = "codeql"
