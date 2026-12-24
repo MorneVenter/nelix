@@ -84,8 +84,7 @@ the default value (e.g. to `10240` from `256`) by running `ulimit -n 10240`.
 # Rust version
 
 Nelix is built with the latest stable Rust. We don't support older versions, so
-code can use new language and library features as soon as they are stable. The
-move from 1.90 is step 1.3.1 of the [roadmap][roadmap].
+code can use new language and library features as soon as they are stable.
 
 When updating Rust, change both of these. CI reads the version from the first:
 

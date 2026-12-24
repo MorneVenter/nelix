@@ -361,9 +361,7 @@ impl Buffer {
             self.content[index].set_symbol(s);
             self.content[index].set_style(style);
             // Reset following cells if multi-width (they would be hidden by the grapheme),
-            for i in index + 1..index + grapheme_width {
-                self.content[i].reset();
-            }
+            self.reset_cells(index + 1..index + grapheme_width);
             index += grapheme_width;
             x_offset += grapheme_width;
         }
@@ -386,9 +384,7 @@ impl Buffer {
         cell.set_style(style);
         // Reset following cells if the grapheme spans multiple columns; they
         // would be hidden by the grapheme but must not carry stale content.
-        for i in index + 1..index + width {
-            self.content[i].reset();
-        }
+        self.reset_cells(index + 1..index + width);
     }
 
     /// Fast path for tab expansion: write each char of `tab` into its own
@@ -400,12 +396,17 @@ impl Buffer {
     /// and that the whole run fits inside the buffer area.
     #[inline]
     pub fn set_tab(&mut self, x: u16, y: u16, tab: &str, style: Style) {
-        let mut index = self.index_of(x, y);
-        for (i, ch) in tab.char_indices() {
-            let cell = &mut self.content[index];
+        let index = self.index_of(x, y);
+        for (cell, (i, ch)) in self.content[index..].iter_mut().zip(tab.char_indices()) {
             cell.set_symbol_with_width(&tab[i..i + ch.len_utf8()], 1);
             cell.set_style(style);
-            index += 1;
+        }
+    }
+
+    /// Resets the cells that a wide grapheme hides. An empty or out of bounds range does nothing.
+    fn reset_cells(&mut self, range: std::ops::Range<usize>) {
+        for cell in self.content.get_mut(range).into_iter().flatten() {
+            cell.reset();
         }
     }
 
@@ -454,9 +455,7 @@ impl Buffer {
             self.content[index].set_style(style(byte_offset));
 
             // Reset following cells if multi-width (they would be hidden by the grapheme):
-            for i in index + 1..index + grapheme_width {
-                self.content[i].reset();
-            }
+            self.reset_cells(index + 1..index + grapheme_width);
 
             index += grapheme_width;
             rendered_width += grapheme_width;
@@ -512,9 +511,7 @@ impl Buffer {
                 self.content[index].set_symbol(s);
                 self.content[index].set_style(style(byte_offset));
                 // Reset following cells if multi-width (they would be hidden by the grapheme),
-                for i in index + 1..index + width {
-                    self.content[i].reset();
-                }
+                self.reset_cells(index + 1..index + width);
                 index += width;
                 x_offset += width;
             }
@@ -545,9 +542,7 @@ impl Buffer {
                 }
                 self.content[start].set_symbol(s);
                 self.content[start].set_style(style(byte_offset));
-                for i in start + 1..index {
-                    self.content[i].reset();
-                }
+                self.reset_cells(start + 1..index);
                 index -= width;
                 x_offset += width;
             }
@@ -588,9 +583,7 @@ impl Buffer {
                 }
                 self.content[start].set_symbol(s);
                 self.content[start].set_style(span.style);
-                for i in start + 1..index {
-                    self.content[i].reset();
-                }
+                self.reset_cells(start + 1..index);
                 index -= width;
                 x_offset += width;
             }
