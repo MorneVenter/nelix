@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** ready to start. The [decisions](#decisions) for M1 to M5 are made. D25 to D27 are needed before M6 and M7.
+**Status:** ready to start. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-24
 
 | Milestone | Outcome | Depends on | Status |
@@ -49,8 +49,6 @@ Every step must also meet these standards before it is ticked:
 Each question has a recommendation. Write the choice in the **Answer** column;
 "Yes" accepts the recommendation. If an answer changes later, update the steps it
 affects.
-
-**Still open:** D25, D26 and D27.
 
 ### General
 
@@ -110,9 +108,9 @@ affects.
 
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| D25 | Do we pay to sign the macOS and Windows builds? Without it, people who download Nelix in a browser see a security warning. It needs a paid Apple developer account and a Windows signing certificate. | Not for the first release. Publish checksums and signed build records, which are free, and add paid signing if the warnings put people off. | |
-| D26 | Where do we publish? | GitHub Releases with an install script, Homebrew, winget and a Debian package. Leave other package managers to volunteers. | |
-| D27 | Do we keep mdBook for the documentation site? | Yes, with our own design. The generated pages already work with it, and it needs no extra toolchain. A different site generator gives more design freedom, but adds one to maintain. | |
+| D25 | Do we pay to sign the macOS and Windows builds? Without it, people who download Nelix in a browser see a security warning. It needs a paid Apple developer account and a Windows signing certificate. | Not for the first release. Publish checksums and signed build records, which are free, and add paid signing if the warnings put people off. | No paid signing. Publish the free checksums and build records, and explain the warning in the install guide. |
+| D26 | Where do we publish? | GitHub Releases with an install script, Homebrew, winget and a Debian package. Leave other package managers to volunteers. | Yes |
+| D27 | Do we keep mdBook for the documentation site? | Yes, with our own design. The generated pages already work with it, and it needs no extra toolchain. A different site generator gives more design freedom, but adds one to maintain. | Yes |
 
 ## Risks
 
@@ -449,7 +447,7 @@ unfinished sections marked `TODO`, and it links to releases that don't exist yet
 
 ### 7.3 Content
 
-- [ ] **7.3.1** Rewrite installation and a first-hour guide for people new to modal editing.
+- [ ] **7.3.1** Rewrite installation, including how to get past the unsigned app warnings (D25), and a first-hour guide for people new to modal editing.
 - [ ] **7.3.2** Rewrite the usage chapters, including folding, reload, the file tree and settings.
 - [ ] **7.3.3** Rewrite the Vim migration guide and add one for Helix users.
 - [ ] **7.3.4** Rewrite the reference pages, generating keys, commands, settings and languages from the code.
