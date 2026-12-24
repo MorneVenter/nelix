@@ -121,12 +121,12 @@ impl Session {
         Ok(true)
     }
 
-    fn wait_for(&mut self, needle: &[u8]) -> Result<(), DynError> {
+    /// Waits for output that ends with `needle`, and returns it.
+    fn wait_for(&mut self, needle: &[u8]) -> Result<Vec<u8>, DynError> {
         let deadline = Instant::now() + TIMEOUT;
         loop {
             if let Some(start) = find(&self.pending, needle) {
-                self.pending.drain(..start + needle.len());
-                return Ok(());
+                return Ok(self.pending.drain(..start + needle.len()).collect());
             }
             let now = Instant::now();
             if now >= deadline || !self.read(deadline - now)? {
@@ -174,6 +174,19 @@ impl Session {
         Ok(milliseconds(self.last_read - start))
     }
 
+    /// Types a letter and presses Enter as soon as the letter is drawn, while the new syntax tree
+    /// isn't finished. Returns the time until the frame with the new line is complete.
+    fn press_enter_after_letter(&mut self) -> Result<f64, DynError> {
+        self.settle()?;
+        self.terminal.write_all(b"x")?;
+        let typed = cursor_position(&self.wait_for(END_OF_FRAME)?);
+        let start = Instant::now();
+        self.terminal.write_all(b"\r")?;
+        // The finished tree is drawn too, but doesn't move the cursor.
+        while cursor_position(&self.wait_for(END_OF_FRAME)?) == typed {}
+        Ok(milliseconds(self.last_read - start))
+    }
+
     /// Sends each key `count` times, or fewer if that takes long, and returns the 99th
     /// percentile.
     fn press_repeatedly(&mut self, keys: &[&[u8]], count: usize) -> Result<f64, DynError> {
@@ -187,8 +200,7 @@ impl Session {
                 times.push(self.press(key)?);
             }
         }
-        times.sort_by(f64::total_cmp);
-        Ok(times[(times.len() * 99).div_ceil(100) - 1])
+        Ok(percentile_99(times))
     }
 
     /// The most memory the process has used, in megabytes.
@@ -215,6 +227,13 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
 }
 
+/// The last move of the cursor in a frame, which is where Nelix leaves it.
+fn cursor_position(frame: &[u8]) -> Option<Vec<u8>> {
+    let end = frame.iter().rposition(|byte| *byte == b'H')?;
+    let start = frame[..end].iter().rposition(|byte| *byte == b'\x1b')?;
+    Some(frame[start..end].to_vec())
+}
+
 fn milliseconds(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
@@ -222,6 +241,11 @@ fn milliseconds(duration: Duration) -> f64 {
 fn median(mut values: Vec<f64>) -> f64 {
     values.sort_by(f64::total_cmp);
     values[values.len() / 2]
+}
+
+fn percentile_99(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    values[(values.len() * 99).div_ceil(100) - 1]
 }
 
 /// The files that the measurements open.
@@ -294,6 +318,10 @@ fn measure(nlx: &Path, samples: &Samples) -> Result<Vec<Measurement>, DynError> 
     );
     session.press(b"o")?;
     record("Typing", "ms", session.press_repeatedly(&[b"x"], 150)?);
+    let enter: Result<_, _> = (0..100)
+        .map(|_| session.press_enter_after_letter())
+        .collect();
+    record("Enter", "ms", percentile_99(enter?));
     record("Memory", "MB", session.peak_memory()?);
     drop(session);
 
