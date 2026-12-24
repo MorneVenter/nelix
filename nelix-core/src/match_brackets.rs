@@ -150,7 +150,9 @@ fn find_pair(
     }
     let node_start = doc.byte_to_char(node.start_byte() as usize);
     let node_text = doc.byte_slice(node.start_byte() as usize..node.end_byte() as usize);
-    find_matching_bracket_plaintext(node_text, pos_ - node_start).map(|pos| pos + node_start)
+    // The root node starts after leading whitespace, so it can lie behind the position.
+    find_matching_bracket_plaintext(node_text, pos_.checked_sub(node_start)?)
+        .map(|pos| pos + node_start)
 }
 
 /// Returns the position of the matching bracket under cursor.
