@@ -56,6 +56,7 @@
 (bracket_condition ["[" "]"] @punctuation.bracket)
 (braced_condition ["{" "}"] @punctuation.bracket)
 
+(inline_condition) @variable.builtin
 (model) @keyword
 (module "module" @keyword)
 (schema "schema" @keyword)

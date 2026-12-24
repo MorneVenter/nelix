@@ -487,7 +487,7 @@ language-servers = ["eiffel-language-server"]
 
 [[grammar]]
 name = "eiffel"
-source = { git = "https://github.com/imustafin/tree-sitter-eiffel", rev = "d934fb44f1d22bb76be6b56a7b2425ab3b1daf8b" }
+source = { git = "https://github.com/imustafin/tree-sitter-eiffel", rev = "ec098b67b98b7f5da10f8d66bdb6c52fc91341fc" }
 
 [[language]]
 name = "elixir"
@@ -516,7 +516,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "fennel"
-source = { git = "https://github.com/alexmozaidze/tree-sitter-fennel", rev = "3f0f6b24d599e92460b969aabc4f4c5a914d15a0" }
+source = { git = "https://github.com/alexmozaidze/tree-sitter-fennel", rev = "7221fb4f80dd74669e009c2094d6e03ab8c69836" }
 
 [[language]]
 name = "fish"
@@ -532,7 +532,7 @@ formatter = { command = "fish_indent" }
 
 [[grammar]]
 name = "fish"
-source = { git = "https://github.com/ram02z/tree-sitter-fish", rev = "f435b0bd772578c70e5d158b85267bb886316f88" }
+source = { git = "https://github.com/ram02z/tree-sitter-fish", rev = "b7f1d682941e0c62dfcd6bf9ef481638351bab16" }
 
 [[language]]
 name = "flatbuffers"
@@ -3232,7 +3232,7 @@ formatter = { command = "dfmt" }
 
 [[grammar]]
 name = "d"
-source = { git = "https://github.com/gdamore/tree-sitter-d", rev = "8bcb13dbddf16ca44a42f8e98e8cf3d86b2b2e48" }
+source = { git = "https://github.com/gdamore/tree-sitter-d", rev = "64f27931b4e6fdd75af1102c79bacbca68a8dacc" }
 
 [[language]]
 name = "vhs"
@@ -4309,7 +4309,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "fidl"
-source = { git = "https://github.com/google/tree-sitter-fidl", rev = "0a8910f293268e27ff554357c229ba172b0eaed2" }
+source = { git = "https://github.com/google/tree-sitter-fidl", rev = "bd81f6429a1539b05f52a4344bc9f6ac11d73d1f" }
 
 [[language]]
 name = "powershell"
@@ -4569,7 +4569,7 @@ comment-tokens = [";"]
 
 [[grammar]]
 name = "elisp"
-source = { git = "https://github.com/Wilfred/tree-sitter-elisp", rev = "29b4e49275f4a947ce17c8533bc20a1f97768c70" }
+source = { git = "https://github.com/Wilfred/tree-sitter-elisp", rev = "0cbf0906d9ee707c8c109422fba9cdd17ae13dcf" }
 
 [[language]]
 name = "gjs"
@@ -4870,7 +4870,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "fga"
-source = { git = "https://github.com/matoous/tree-sitter-fga", rev = "ce72d1c484ba133a18e966d67be66bce85695451" }
+source = { git = "https://github.com/matoous/tree-sitter-fga", rev = "b17d4593107baea124197bc8a034579c90e9ff12" }
 
 [[language]]
 name = "csv"
