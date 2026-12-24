@@ -243,7 +243,7 @@ pub(super) fn vsplit_new(cx: &mut Context) {
 
 pub(super) fn wclose(cx: &mut Context) {
     if cx.editor.tree.views().count() == 1
-        && let Err(err) = typed::buffers_remaining_impl(cx.editor)
+        && let Err(err) = typed::writing::buffers_remaining_impl(cx.editor)
     {
         cx.editor.set_error(err.to_string());
         return;

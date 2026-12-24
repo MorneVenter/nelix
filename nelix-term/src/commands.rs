@@ -39,7 +39,7 @@ use tui::{
     text::{Span, Spans},
     widgets::Cell,
 };
-pub use typed::*;
+pub use typed::{command_prompt::*, *};
 use views::*;
 use yank::*;
 
@@ -282,7 +282,12 @@ impl MappableCommand {
                         jobs: cx.jobs,
                         scroll: None,
                     };
-                    let res = typed::execute_command(&mut cx, command, args, PromptEvent::Validate);
+                    let res = typed::command_prompt::execute_command(
+                        &mut cx,
+                        command,
+                        args,
+                        PromptEvent::Validate,
+                    );
                     cx.editor.selected_register = None;
                     if let Err(e) = res {
                         cx.editor.set_error(format!("{}", e));

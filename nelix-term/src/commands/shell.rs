@@ -1,6 +1,9 @@
 //! Passing selections through shell commands.
 
-use super::*;
+use super::{
+    typed::list::{SHELL_COMPLETER, SHELL_SIGNATURE},
+    *,
+};
 
 #[derive(Eq, PartialEq)]
 pub(super) enum ShellBehavior {
