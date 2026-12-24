@@ -493,7 +493,8 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<std::ffi::OsStr>,
 {
-    let output = Command::new("git")
+    let mut command = Command::new("git");
+    let output = command
         .args(args)
         // `GIT_TERMINAL_PROMPT`:
         //      If this Boolean environment variable is set to false, git will
@@ -508,9 +509,13 @@ where
             .trim_end()
             .to_owned())
     } else {
-        // TODO: figure out how to display the git command using `args`
+        let args: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy())
+            .collect();
         Err(anyhow!(
-            "Git command failed.\nStdout: {}\nStderr: {}",
+            "`git {}` failed.\nStdout: {}\nStderr: {}",
+            args.join(" "),
             String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr),
         ))
