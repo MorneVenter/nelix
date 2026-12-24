@@ -1068,28 +1068,27 @@ impl EditorView {
                         commands::insert::insert_char(cx, ch)
                     }
                 }
-                KeymapResult::Cancelled(pending) => self.insert_pending(cx, pending),
-                _ => unreachable!(),
-            }
-        }
-    }
-
-    /// Inserts keys that turned out not to be a key binding.
-    fn insert_pending(&mut self, cx: &mut commands::Context, pending: Vec<KeyEvent>) {
-        let mut pending = pending.into_iter();
-        while let Some(ev) = pending.next() {
-            match ev.char() {
-                Some(ch) => commands::insert::insert_char(cx, ch),
-                None => {
-                    if let KeymapResult::Matched(command) = self.keymaps.get(Mode::Insert, ev) {
-                        command.execute(cx);
+                KeymapResult::Cancelled(mut pending) => {
+                    // The last key doesn't continue the sequence, but has a meaning of its own.
+                    // An escape isn't part of `pending`. It only dismisses keys without text.
+                    let last_key = if pending.last() != Some(&event) {
+                        pending
+                            .iter()
+                            .any(|key| key.unmodified_char().is_some())
+                            .then_some(event)
+                    } else if pending.len() > 1 {
+                        pending.pop()
+                    } else {
+                        None
+                    };
+                    for ch in pending.iter().filter_map(KeyEvent::unmodified_char) {
+                        commands::insert::insert_char(cx, ch)
+                    }
+                    if let Some(key) = last_key {
+                        self.insert_mode(cx, key);
                     }
                 }
-            }
-            if cx.jobs.foreground.is_running() && pending.len() > 0 {
-                let rest = pending.collect();
-                Self::defer(cx, move |view, cx| view.insert_pending(cx, rest));
-                return;
+                _ => unreachable!(),
             }
         }
     }
