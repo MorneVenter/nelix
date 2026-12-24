@@ -109,6 +109,7 @@
 	"object"
 	"interface"
 	"companion"
+	"context"
 ;	"typeof" ; NOTE: It is reserved for future use
 ] @keyword
 
