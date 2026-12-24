@@ -24,6 +24,7 @@ use nelix_core::{
     Deletion, LineEnding, Position, Range, Rope, RopeReader, RopeSlice, Selection, SmallVec,
     Syntax, Tendril, Transaction, char_idx_at_visual_offset,
     chars::char_is_word,
+    column_at_pos,
     command_line::{self, Args},
     comment,
     doc_formatter::TextFormat,
@@ -35,7 +36,7 @@ use nelix_core::{
     line_ending::{get_line_ending_of_str, line_end_char_index},
     match_brackets,
     movement::{self, Direction, move_vertically_visual},
-    object, pos_at_coords,
+    object, pos_at_column, pos_at_coords,
     regex::{self, Regex},
     search::{self},
     selection, surround,
@@ -1062,10 +1063,7 @@ fn trim_selections(cx: &mut Context) {
 }
 
 // align text in selection
-#[allow(deprecated)]
 fn align_selections(cx: &mut Context) {
-    use nelix_core::visual_coords_at_pos;
-
     let (view, doc) = current!(cx.editor);
     let text = doc.text().slice(..);
     let selection = doc.selection(view.id);
@@ -1080,10 +1078,12 @@ fn align_selections(cx: &mut Context) {
     let mut running_offset = 0;
 
     for range in selection {
-        let coords = visual_coords_at_pos(text, range.head, tab_width);
-        let anchor_coords = visual_coords_at_pos(text, range.anchor, tab_width);
+        let coords = Position::new(
+            text.char_to_line(range.head),
+            column_at_pos(text, range.head, tab_width),
+        );
 
-        if coords.row != anchor_coords.row {
+        if coords.row != text.char_to_line(range.anchor) {
             cx.editor
                 .set_error("align cannot work with multi line selections");
             return;
@@ -2096,15 +2096,8 @@ fn page_cursor_half_down(cx: &mut Context) {
     scroll(cx, offset, Direction::Forward, true);
 }
 
-#[allow(deprecated)]
-// currently uses the deprecated `visual_coords_at_pos`/`pos_at_visual_coords` functions
-// as this function ignores softwrapping (and virtual text) and instead only cares
-// about "text visual position"
-//
-// TODO: implement a variant of that uses visual lines and respects virtual text
+/// Adds a copy of each selection on the next lines that are long enough, ignoring soft wrap.
 fn copy_selection_on_line(cx: &mut Context, direction: Direction) {
-    use nelix_core::{pos_at_visual_coords, visual_coords_at_pos};
-
     let count = cx.count();
     let (view, doc) = current!(cx.editor);
     let text = doc.text().slice(..);
@@ -2126,8 +2119,10 @@ fn copy_selection_on_line(cx: &mut Context, direction: Direction) {
 
         let tab_width = doc.tab_width();
 
-        let head_pos = visual_coords_at_pos(text, head, tab_width);
-        let anchor_pos = visual_coords_at_pos(text, anchor, tab_width);
+        let position =
+            |pos| Position::new(text.char_to_line(pos), column_at_pos(text, pos, tab_width));
+        let head_pos = position(head);
+        let anchor_pos = position(anchor);
 
         let height = std::cmp::max(head_pos.row, anchor_pos.row)
             - std::cmp::min(head_pos.row, anchor_pos.row)
@@ -2157,13 +2152,12 @@ fn copy_selection_on_line(cx: &mut Context, direction: Direction) {
                 break;
             }
 
-            let anchor =
-                pos_at_visual_coords(text, Position::new(anchor_row, anchor_pos.col), tab_width);
-            let head = pos_at_visual_coords(text, Position::new(head_row, head_pos.col), tab_width);
+            let anchor = pos_at_column(text, anchor_row, anchor_pos.col, tab_width);
+            let head = pos_at_column(text, head_row, head_pos.col, tab_width);
 
             // skip lines that are too short
-            if visual_coords_at_pos(text, anchor, tab_width).col == anchor_pos.col
-                && visual_coords_at_pos(text, head, tab_width).col == head_pos.col
+            if column_at_pos(text, anchor, tab_width) == anchor_pos.col
+                && column_at_pos(text, head, tab_width) == head_pos.col
             {
                 if is_primary {
                     primary_index = ranges.len();

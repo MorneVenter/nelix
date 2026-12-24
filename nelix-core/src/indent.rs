@@ -7,7 +7,7 @@ use nelix_stdx::rope::RopeSliceExt;
 use tree_house::TREE_SITTER_MATCH_LIMIT;
 
 use crate::{
-    Position, Rope, RopeSlice, Syntax, Tendril,
+    Rope, RopeSlice, Syntax, Tendril,
     chars::{char_is_line_ending, char_is_whitespace},
     graphemes::{grapheme_width, tab_width_at},
     syntax::{self, config::IndentationHeuristic},
@@ -235,8 +235,7 @@ pub fn normalize_indentation(
     indent_style: IndentStyle,
     tab_width: usize,
 ) -> usize {
-    #[allow(deprecated)]
-    let off = crate::visual_coords_at_pos(prefix, prefix.len_chars(), tab_width).col;
+    let off = crate::column_at_pos(prefix, prefix.len_chars(), tab_width);
     let mut len = 0;
     let mut original_len = 0;
     for ch in line.chars() {
@@ -271,21 +270,12 @@ fn add_indent_level(
         // the chars of `base_indent` in reverse until we have the desired indent reduction,
         // instead we iterate over them twice in forward direction.
         let base_indent_rope = RopeSlice::from(base_indent.as_str());
-        #[allow(deprecated)]
         let base_indent_width =
-            crate::visual_coords_at_pos(base_indent_rope, base_indent_rope.len_chars(), tab_width)
-                .col;
+            crate::column_at_pos(base_indent_rope, base_indent_rope.len_chars(), tab_width);
         let target_indent_width = base_indent_width
             .saturating_sub((-added_indent_level) as usize * indent_style.indent_width(tab_width));
-        #[allow(deprecated)]
-        let char_end_idx = crate::pos_at_visual_coords(
-            base_indent_rope,
-            Position {
-                row: 0,
-                col: target_indent_width,
-            },
-            tab_width,
-        );
+        let char_end_idx =
+            crate::pos_at_column(base_indent_rope, 0, target_indent_width, tab_width);
         let byte_end_idx = base_indent_rope.char_to_byte(char_end_idx);
         base_indent.truncate(byte_end_idx);
         base_indent
