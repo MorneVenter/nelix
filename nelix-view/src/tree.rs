@@ -418,8 +418,9 @@ impl Tree {
                             let mut child_x = area.x;
 
                             for (i, child) in container.children.iter().enumerate() {
+                                // With more splits than columns the gaps alone reach past the edge.
                                 let mut area = Rect::new(
-                                    child_x,
+                                    child_x.min(container.area.right()),
                                     container.area.y,
                                     width,
                                     container.area.height,
@@ -429,7 +430,7 @@ impl Tree {
                                 // last child takes the remaining width because we can get uneven
                                 // space from rounding
                                 if i == len - 1 {
-                                    area.width = container.area.x + container.area.width - area.x;
+                                    area.width = container.area.right() - area.x;
                                 }
 
                                 self.stack.push((*child, area));
@@ -964,5 +965,20 @@ mod test {
                 .map(|(view, _)| view.area.width)
                 .collect::<Vec<_>>()
         );
+    }
+
+    #[test]
+    fn splits_stay_inside_an_area_with_fewer_columns() {
+        for width in 0..10 {
+            let area = Rect::new(0, 0, width, 24);
+            let mut tree = Tree::new(area);
+            for _ in 0..8 {
+                let view = View::new(DocumentId::default(), GutterConfig::default());
+                tree.split(view, Layout::Vertical);
+            }
+            for (view, _) in tree.views() {
+                assert!(view.area.right() <= width, "{:?} in {area:?}", view.area);
+            }
+        }
     }
 }
