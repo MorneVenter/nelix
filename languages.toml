@@ -1541,7 +1541,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "ledger"
-source = { git = "https://github.com/cbarrete/tree-sitter-ledger", rev = "1f864fb2bf6a87fe1b48545cc6adc6d23090adf7" }
+source = { git = "https://github.com/cbarrete/tree-sitter-ledger", rev = "d5f3973cfe2d42f98819336ce6334ada75b7696f" }
 
 [[language]]
 name = "beancount"
@@ -2710,7 +2710,7 @@ language-servers = [
 
 [[grammar]]
 name = "hare"
-source = { git = "https://git.sr.ht/~ecs/tree-sitter-hare", rev = "07035a248943575444aa0b893ffe306e1444c0ab" }
+source = { git = "https://git.sr.ht/~ecs/tree-sitter-hare", rev = "fb6ea01461441ec7c312e64e326649f5e9011a64" }
 
 [[language]]
 name = "devicetree"
@@ -3496,7 +3496,7 @@ formatter = { command = "inko", args = ["fmt", "-"] }
 
 [[grammar]]
 name = "inko"
-source = { git = "https://github.com/inko-lang/tree-sitter-inko", rev = "f58a87ac4dc6a7955c64c9e4408fbd693e804686" }
+source = { git = "https://github.com/inko-lang/tree-sitter-inko", rev = "c982d0da981e4fe134cd7fd57e346099440a7942" }
 
 [[language]]
 name = "bicep"
@@ -4235,7 +4235,7 @@ language-servers = ["koka"]
 
 [[grammar]]
 name = "koka"
-source = { git = "https://github.com/koka-community/tree-sitter-koka", rev = "fd3b482274d6988349ba810ea5740e29153b1baf" }
+source = { git = "https://github.com/koka-community/tree-sitter-koka", rev = "07b1ce29a06656b552f7f198e572499062ccfffe" }
 
 [[language]]
 name = "tolk"
@@ -5068,7 +5068,7 @@ language-servers = [ "luau" ]
 
 [[grammar]]
 name = "luau"
-source = { git = "https://github.com/polychromatist/tree-sitter-luau", rev = "ec187cafba510cddac265329ca7831ec6f3b9955" }
+source = { git = "https://github.com/polychromatist/tree-sitter-luau", rev = "71b03e66b2c8dd04e0133c9b998a54a58f239ca4" }
 
 [[language]]
 name = "caddyfile"
@@ -5274,7 +5274,7 @@ block-comment-tokens = { start = "/*", end = "*/"}
 
 [[grammar]]
 name = "kcl"
-source = { git = "https://github.com/KittyCAD/tree-sitter-kcl", rev = "8905e0bdbf5870b50bc3f24345f1af27746f42e8"}
+source = { git = "https://github.com/KittyCAD/tree-sitter-kcl", rev = "f96734a2a1f097f382d99fcf8e83e813ddbefaa3"}
 
 [[language]]
 name = "bovex"

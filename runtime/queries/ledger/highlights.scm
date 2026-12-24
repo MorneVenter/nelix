@@ -1,13 +1,21 @@
 [
     (comment)
+    (block_comment)
+    (test)
     (note)
 ] @comment
 
 [
     (date)
+    (effective_date)
+    (date_spec)
     (interval)
     (quantity)
 ] @constant.numeric.integer
+
+(option) @keyword.directive
+(option_value) @string
+(query) @string.regexp
 
 ((account) @variable.other.member)
 ((commodity) @text.literal)

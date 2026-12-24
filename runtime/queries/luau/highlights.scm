@@ -8,7 +8,10 @@
 
 (break_stmt) @keyword.control
 (continue_stmt) @keyword.control
-(readwrite) @keyword.storage.modifier
+[
+  (read)
+  (write)
+] @keyword.storage.modifier
 
 [
   "do"

@@ -1,0 +1,9 @@
+fn run {
+  let x = await y
+# ^ @keyword
+#         ^ @keyword
+  if !x { return }
+# ^ @keyword.control.conditional
+#    ^ @operator
+#         ^ @keyword.control.return
+}
