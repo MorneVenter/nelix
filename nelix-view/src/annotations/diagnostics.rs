@@ -86,12 +86,12 @@ impl InlineDiagnosticsConfig {
         width - self.min_diagnostic_width - self.prefix_len
     }
 
+    /// The format of the message of a diagnostic at `anchor_col`. Drawing and measuring the
+    /// message must use the same one, or lines overlap.
     pub fn text_fmt(&self, anchor_col: u16, width: u16) -> TextFormat {
-        let width = if anchor_col > self.max_diagnostic_start(width) {
-            self.min_diagnostic_width
-        } else {
-            width - anchor_col - self.prefix_len
-        };
+        let start = anchor_col.min(self.max_diagnostic_start(width));
+        // The message follows a corner and the prefix.
+        let width = (width - start).saturating_sub(self.prefix_len + 1).max(1);
 
         TextFormat {
             soft_wrap: true,
@@ -309,5 +309,22 @@ impl LineAnnotation for InlineDiagnostics<'_> {
             })
             .sum();
         Position::new(multi as usize + diagostic_height, 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_fits_next_to_its_prefix() {
+        let config = InlineDiagnosticsConfig::default();
+        for width in config.min_diagnostic_width + config.prefix_len..200 {
+            for anchor in 0..width {
+                let start = anchor.min(config.max_diagnostic_start(width));
+                let text_width = config.text_fmt(anchor, width).viewport_width;
+                assert_eq!(start + config.prefix_len + 1 + text_width, width);
+            }
+        }
     }
 }

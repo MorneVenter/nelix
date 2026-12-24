@@ -140,7 +140,7 @@ impl Renderer<'_, '_> {
         }
 
         let text_col = col + self.config.prefix_len + 1;
-        let text_fmt = self.config.text_fmt(text_col, self.renderer.viewport.width);
+        let text_fmt = self.config.text_fmt(col, self.renderer.viewport.width);
         let annotations = TextAnnotations::default();
         let formatter = DocumentFormatter::new_at_prev_checkpoint(
             diag.message.as_str().trim().into(),
