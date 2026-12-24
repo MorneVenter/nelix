@@ -158,7 +158,10 @@ while working on the others.
 - [x] **1.1.3** Review the most common open bugs in Helix, check which affect Nelix, and open an issue for each.
   - Completed: 2026-12-24 in #7
   - Notes: Looked at 150 of Helix's 428 open bugs: the most voted, the most discussed, and those about crashes. The ones that affect Nelix were fixed directly instead of opening issues. What is left is in 1.4.7.
-- [ ] **1.1.4** Label the issues found above as M1 or later, so M1 has a fixed scope.
+- [x] **1.1.4** Label the issues found above as M1 or later, so M1 has a fixed scope.
+  - Completed: 2026-12-24 in #21
+  - Notes: M1 is #8, #9, #10, #13, #17 and #18. Later is #11, #12, #14, #15, #16 and #19.
+  - Notes: An issue is `M1` if it changes text or selections wrongly, leaves a language server out of step, or is in code that a later milestone builds on. Anything else is `later`. Label new bugs the same way, but one that loses data or crashes the editor is always `M1`.
 
 ### 1.2 Tests and CI
 
@@ -224,8 +227,9 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
   - Completed: 2026-12-24 in #6
   - Notes: Covers what servers, debug adapters, the environment and the working directory can trigger. New finds are ordinary bugs.
 - [ ] **1.4.7** Fix every issue labeled M1 in 1.1.4.
+  - Notes: Six issues are open: #8, #9, #10, #13, #17 and #18. Fix #18 before M2, because folds also change how rows map to text.
   - Notes: About 30 bugs found in 1.1.3 and by fuzzing are fixed in #7, with tests for most.
-  - Notes: Left: `:open` completion after a folder with spaces, completions that repeat a prefix such as `$` or `foo-`, and the order of global search results.
+  - Notes: Also left, without an issue: `:open` completion after a folder with spaces, completions that repeat a prefix such as `$` or `foo-`, and the order of global search results.
   - Notes: Not settled: `xy10p` pasting on one line, saving through a chain of symbolic links, and repositories with V3 pack files.
   - Notes: No committed test yet for diagnostics after `:lsp-restart`, reordering adjacent selections, and starting from a path that can't be resolved.
 - [x] **1.4.8** Large files lose highlighting for good when one parse is slow.
