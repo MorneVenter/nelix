@@ -4,6 +4,9 @@
   "source"
   "exec"
   "exec-once"
+  "execr"
+  "execr-once"
+  "exec-shutdown"
 ] @function.builtin
 
 (keyword
@@ -24,7 +27,13 @@
 
 (boolean) @constant.builtin.boolean
 
-(string) @string
+[
+  (string)
+  (string_literal)
+] @string
+
+(window_rule
+  (name) @keyword)
 
 (mod) @constant
 
@@ -42,9 +51,14 @@
 
 "deg" @type
 
-"," @punctuation.delimiter
+[
+  ","
+  ";"
+] @punctuation.delimiter
 
 [
+  "["
+  "]"
   "("
   ")"
   "{"
@@ -53,6 +67,7 @@
 
 [
   "="
+  "@"
   "-"
   "+"
 ] @operator

@@ -1066,7 +1066,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "typespec"
-source = { git = "https://github.com/happenslol/tree-sitter-typespec", rev = "0ee05546d73d8eb64635ed8125de6f35c77759fe" }
+source = { git = "https://github.com/happenslol/tree-sitter-typespec", rev = "6775617c3b7b2fe1bdcd39a14ba7de6c94bb4348" }
 
 [[language]]
 name = "tsx"
@@ -1409,7 +1409,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "twig"
-source = { git = "https://github.com/gbprod/tree-sitter-twig", rev = "0afd9a6d808944e65a7be393e31868b85345735f" }
+source = { git = "https://github.com/gbprod/tree-sitter-twig", rev = "2208d2a3c3ee7ef378e97df2e51c18feb7ee9dfc" }
 
 [[language]]
 name = "latex"
@@ -1651,7 +1651,7 @@ source = { git = "https://codeberg.org/kpbaks/tree-sitter-lua-format-string", re
 
 [[grammar]]
 name = "teal"
-source = { git = "https://github.com/euclidianAce/tree-sitter-teal", rev = "3db655924b2ff1c54fdf6371b5425ea6b5dccefe" }
+source = { git = "https://github.com/euclidianAce/tree-sitter-teal", rev = "ac6b42ffb23d5d52b582c02508dd3524ac0ba3df" }
 
 [[language]]
 name = "teal"
@@ -2738,7 +2738,7 @@ language-servers = [ "cairo-language-server" ]
 
 [[grammar]]
 name = "cairo"
-source = { git = "https://github.com/starkware-libs/tree-sitter-cairo", rev = "4c6a25680546761b80a710ead1dd34e76c203125" }
+source = { git = "https://github.com/starkware-libs/tree-sitter-cairo", rev = "638b096f276196e0e201970f39f665c2e4613b0d" }
 
 [[language]]
 name = "cpon"
@@ -4247,7 +4247,7 @@ indent = { tab-width = 4, unit = "    " }
 
 [[grammar]]
 name = "tolk"
-source = { git = "https://github.com/ton-blockchain/ton-language-server", rev = "e90dbb89f8ec8fbf8a16b61a31d6cc19a840de4f", subpath = "server/src/languages/tolk/tree-sitter-tolk" }
+source = { git = "https://github.com/ton-blockchain/ton-language-server", rev = "342d87c26b5fab1e300015bf2831cafa59fda457", subpath = "server/src/languages/tolk/tree-sitter-tolk" }
 
 [[language]]
 name = "tact"
@@ -4364,7 +4364,7 @@ language-servers = ["hyprls"]
 
 [[grammar]]
 name = "hyprlang"
-source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-hyprlang", rev = "27af9b74acf89fa6bed4fb8cb8631994fcb2e6f3"}
+source = { git = "https://github.com/tree-sitter-grammars/tree-sitter-hyprlang", rev = "cecd6b748107d9da1f7b4ca03ef95f1f71d93b8f"}
 
 [[language]]
 name = "tcl"
@@ -5248,7 +5248,7 @@ indent = { tab-width = 2, unit = "  " }
 
 [[grammar]]
 name = "slisp"
-source = { git = "https://git.sr.ht/~xguerin/tree-sitter-slisp", rev = "e14f62169145d9661c1ab16790f527770d157bb8"}
+source = { git = "https://git.sr.ht/~xguerin/tree-sitter-slisp", rev = "b6acec50cdbfe0880b38fb3059de8aa9673d566e"}
 
 [[language]]
 name = "nearley"
