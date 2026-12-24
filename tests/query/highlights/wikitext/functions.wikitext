@@ -1,0 +1,6 @@
+Count: {{PLURAL:3|item|items}} and more
+<!--     ^ @function.builtin -->
+<!--           ^ @punctuation.special -->
+<!--            ^ @string -->
+Text: <math>a + b</math> end
+<!--        ^ @markup.raw.block -->

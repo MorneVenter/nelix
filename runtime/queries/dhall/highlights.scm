@@ -18,7 +18,7 @@
 (env_variable) @string.special
 (import_hash) @string.special
 (missing_import) @keyword.control.import
-[ (import_as_location) (import_as_text) ] @type
+[ (import_as_bytes) (import_as_location) (import_as_text) ] @type
 
 ;; Comments
 (block_comment) @comment.block

@@ -140,6 +140,7 @@
   "then" "to" "try" "type" "val" "virtual" "when" "while" "with"
   ; OCaml 5 effects and OxCaml locality/mode keywords.
   "effect" "exclave_" "stack_" "global_"
+  "borrow_" "kind_" "kind_of_" "local_"
 ] @keyword
 
 ; Attributes

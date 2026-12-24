@@ -89,6 +89,7 @@
 ] @keyword.control.conditional
 [
    "exception"
+   "finally"
    "raise"
 ] @keyword.control.exception
 (comment)         @comment
