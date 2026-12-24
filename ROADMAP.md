@@ -392,14 +392,14 @@ it in the debug log.
 **Goal:** pushing one version tag builds, tests and publishes Nelix for every
 supported platform, with no manual steps.
 
-**Where we are now:** releases are disabled. `release.yml` runs only by hand and
+**Where we are now:** releases are disabled. `app-deploy.yml` runs only by hand and
 stores its packages on the workflow run. It covers Linux, macOS and Windows on
 x86-64 and Arm, with an AppImage and a Debian package for x86-64 Linux only.
 Nelix isn't in any package manager.
 
 ### 6.1 Building
 
-- [ ] **6.1.1** Replace `release.yml` with a new pipeline that shares its setup with the main CI.
+- [ ] **6.1.1** Replace `app-deploy.yml` with a new pipeline that shares its setup with the main CI.
 - [ ] **6.1.2** Build every platform from the same commit, locked dependencies and pinned toolchain.
 - [ ] **6.1.3** Build grammars once per platform and reuse them, to cut build time.
 - [ ] **6.1.4** Provide the AppImage and Debian package for Arm Linux too.

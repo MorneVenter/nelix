@@ -4,7 +4,7 @@
 
 **A post-post-modern modal text editor.**
 
-[![Build status](https://github.com/MorneVenter/nelix/actions/workflows/build.yml/badge.svg)](https://github.com/MorneVenter/nelix/actions)
+[![PR check](https://github.com/MorneVenter/nelix/actions/workflows/pr-check.yml/badge.svg?branch=master)](https://github.com/MorneVenter/nelix/actions)
 
 </div>
 
