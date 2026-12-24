@@ -2,6 +2,7 @@ use nelix_term::application::Application;
 
 use super::*;
 
+mod files;
 mod insert;
 mod movement;
 mod reverse_selection_contents;

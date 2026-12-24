@@ -105,6 +105,10 @@ where
     }
 }
 
+pub fn key(key: nelix_view::input::KeyEvent) -> Event {
+    Event::Key(KeyEvent::from(key))
+}
+
 #[inline]
 pub async fn test_key_sequence(
     app: &mut Application,

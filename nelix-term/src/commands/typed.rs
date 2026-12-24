@@ -14,6 +14,7 @@ use nelix_stdx::path::home_dir;
 use nelix_view::document::{DEFAULT_LANGUAGE_NAME, read_to_string};
 use nelix_view::editor::{CloseError, ConfigEvent};
 use nelix_view::expansion;
+use nelix_view::file_operations::FileOperation;
 use serde_json::Value;
 use ui::completers::{self, Completer};
 
@@ -2873,10 +2874,8 @@ fn move_buffer_impl(
         bail!("can't move file, destination exists (use :mv! to overwrite it)");
     }
 
-    if let Err(err) = cx.editor.move_path(&old_path, new_path.as_ref()) {
-        bail!("Could not move file: {err}");
-    }
-    Ok(())
+    let operation = FileOperation::r#move(&old_path, &new_path);
+    files::run_operation(cx, operation).context("Could not move file")
 }
 
 fn yank_diagnostic(

@@ -28,8 +28,7 @@ use std::{
     borrow::Cow,
     cell::Cell,
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
-    fs,
-    io::{self, stdin},
+    io::stdin,
     num::{NonZeroU8, NonZeroUsize},
     path::{Path, PathBuf},
     pin::Pin,
@@ -55,7 +54,6 @@ use nelix_core::{
 };
 use nelix_dap::{self as dap, registry::DebugAdapterId};
 use nelix_lsp::lsp;
-use nelix_stdx::path::canonicalize;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, ser::SerializeMap};
 
@@ -1602,154 +1600,6 @@ impl Editor {
     /// Refreshes the language server for a given document
     pub fn refresh_language_servers(&mut self, doc_id: DocumentId) {
         self.launch_language_servers(doc_id)
-    }
-
-    /// moves/renames a path, invoking any event handlers (currently only lsp)
-    /// and calling `set_doc_path` if the file is open in the editor
-    pub fn move_path(&mut self, old_path: &Path, new_path: &Path) -> io::Result<()> {
-        let new_path = canonicalize(new_path);
-        // sanity check
-        if old_path == new_path {
-            return Ok(());
-        }
-        let is_dir = old_path.is_dir();
-        let language_servers: Vec<_> = self
-            .language_servers
-            .iter_clients()
-            .filter(|client| client.is_initialized())
-            .cloned()
-            .collect();
-        for language_server in language_servers {
-            let Some(request) = language_server.will_rename(old_path, &new_path, is_dir) else {
-                continue;
-            };
-            // This blocks the main tokio task, so run it outside the cooperative budget. Once the
-            // budget is spent, the reply and the timeout would both stay pending forever.
-            let edit = match nelix_lsp::block_on(tokio::task::unconstrained(request)) {
-                Ok(edit) => edit.unwrap_or_default(),
-                Err(err) => {
-                    log::error!("invalid willRename response: {err:?}");
-                    continue;
-                }
-            };
-            if let Err(err) = self.apply_workspace_edit(language_server.offset_encoding(), &edit) {
-                log::error!("failed to apply workspace edit: {err:?}")
-            }
-        }
-
-        if old_path.exists() {
-            fs::rename(old_path, &new_path)?;
-        }
-
-        if let Some(doc) = self.document_by_path(old_path) {
-            self.set_doc_path(doc.id(), &new_path);
-        }
-        let is_dir = new_path.is_dir();
-        for ls in self.language_servers.iter_clients() {
-            // A new language server might have been started in `set_doc_path` and won't
-            // be initialized yet. Skip the `did_rename` notification for this server.
-            if !ls.is_initialized() {
-                continue;
-            }
-            ls.did_rename(old_path, &new_path, is_dir);
-        }
-        self.language_servers
-            .file_event_handler
-            .file_changed(old_path.to_owned());
-        self.language_servers
-            .file_event_handler
-            .file_changed(new_path);
-        Ok(())
-    }
-
-    pub fn create_path(&mut self, path: &Path, is_dir: bool) -> io::Result<()> {
-        let path = canonicalize(path);
-        let language_servers: Vec<_> = self
-            .language_servers
-            .iter_clients()
-            .filter(|client| client.is_initialized())
-            .cloned()
-            .collect();
-        for language_server in language_servers {
-            let Some(request) = language_server.will_create(&path, is_dir) else {
-                continue;
-            };
-            let edit = match nelix_lsp::block_on(tokio::task::unconstrained(request)) {
-                Ok(edit) => edit.unwrap_or_default(),
-                Err(err) => {
-                    log::error!("invalid willCreate response: {err:?}");
-                    continue;
-                }
-            };
-            if let Err(err) = self.apply_workspace_edit(language_server.offset_encoding(), &edit) {
-                log::error!("failed to apply workspace edit: {err:?}")
-            }
-        }
-
-        if let Some(dir) = path.parent()
-            && !dir.is_dir()
-        {
-            fs::create_dir_all(dir)?;
-        }
-        if is_dir {
-            fs::create_dir(&path)?;
-        } else {
-            fs::write(&path, [])?;
-        }
-
-        for ls in self.language_servers.iter_clients() {
-            if !ls.is_initialized() {
-                continue;
-            }
-            ls.did_create(&path, is_dir);
-        }
-        self.language_servers.file_event_handler.file_changed(path);
-        Ok(())
-    }
-
-    pub fn delete_path(&mut self, path: &Path, recursive: bool) -> io::Result<()> {
-        let path = canonicalize(path);
-        let is_dir = path.is_dir();
-        let language_servers: Vec<_> = self
-            .language_servers
-            .iter_clients()
-            .filter(|client| client.is_initialized())
-            .cloned()
-            .collect();
-        for language_server in language_servers {
-            let Some(request) = language_server.will_delete(&path, is_dir) else {
-                continue;
-            };
-            let edit = match nelix_lsp::block_on(tokio::task::unconstrained(request)) {
-                Ok(edit) => edit.unwrap_or_default(),
-                Err(err) => {
-                    log::error!("invalid willDelete response: {err:?}");
-                    continue;
-                }
-            };
-            if let Err(err) = self.apply_workspace_edit(language_server.offset_encoding(), &edit) {
-                log::error!("failed to apply workspace edit: {err:?}")
-            }
-        }
-
-        if is_dir {
-            if recursive {
-                fs::remove_dir_all(&path)?;
-            } else {
-                fs::remove_dir(&path)?;
-            }
-        } else {
-            fs::remove_file(&path)?;
-        }
-
-        for ls in self.language_servers.iter_clients() {
-            if !ls.is_initialized() {
-                continue;
-            }
-            ls.did_delete(&path, is_dir);
-        }
-        self.language_servers.file_event_handler.file_changed(path);
-        Ok(())
     }
 
     pub fn set_doc_path(&mut self, doc_id: DocumentId, path: &Path) {

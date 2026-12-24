@@ -1,4 +1,5 @@
 pub(crate) mod dap;
+mod files;
 pub(crate) mod lsp;
 pub(crate) mod syntax;
 pub(crate) mod typed;

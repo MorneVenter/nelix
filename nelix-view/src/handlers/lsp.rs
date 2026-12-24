@@ -6,7 +6,7 @@ use crate::editor::Action;
 use crate::events::{
     DiagnosticsDidChange, DocumentDidChange, DocumentDidClose, LanguageServerInitialized,
 };
-use crate::{DocumentId, Editor, ViewId};
+use crate::{DocumentId, Editor, ViewId, file_operations::FileOperation};
 use nelix_core::Uri;
 use nelix_core::diagnostic::DiagnosticProvider;
 use nelix_event::register_hook;
@@ -266,7 +266,7 @@ impl Editor {
                         options.and_then(|o| o.ignore_if_exists),
                     )?
                 {
-                    self.create_path(path, false)?;
+                    self.run_file_operation(&FileOperation::create(path, false))?;
                 }
             }
             ResourceOp::Delete(op) => {
@@ -284,7 +284,7 @@ impl Editor {
                     .as_ref()
                     .and_then(|options| options.recursive)
                     .unwrap_or(false);
-                self.delete_path(path, recursive)?;
+                self.run_file_operation(&FileOperation::delete(path, recursive))?;
             }
             ResourceOp::Rename(op) => {
                 let from_uri = Uri::try_from(&op.old_uri)?;
@@ -301,7 +301,7 @@ impl Editor {
                         options.and_then(|o| o.ignore_if_exists),
                     )?
                 {
-                    self.move_path(from, to)?;
+                    self.run_file_operation(&FileOperation::r#move(from, to))?;
                 }
             }
         }
