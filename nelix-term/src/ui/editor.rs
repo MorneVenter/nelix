@@ -372,7 +372,6 @@ impl EditorView {
         let unnecessary = theme.find_highlight_exact("diagnostic.unnecessary");
         let deprecated = theme.find_highlight_exact("diagnostic.deprecated");
 
-        let mut default_vec = Vec::new();
         let mut info_vec = Vec::new();
         let mut hint_vec = Vec::new();
         let mut warning_vec = Vec::new();
@@ -398,16 +397,15 @@ impl EditorView {
 
         for diagnostic in doc.diagnostics() {
             // Separate diagnostics into different Vecs by severity.
-            let vec = match diagnostic.severity {
-                Some(Severity::Info) => &mut info_vec,
-                Some(Severity::Hint) => &mut hint_vec,
-                Some(Severity::Warning) => &mut warning_vec,
-                Some(Severity::Error) => &mut error_vec,
-                _ => &mut default_vec,
+            let vec = match diagnostic.severity() {
+                Severity::Info => &mut info_vec,
+                Severity::Hint => &mut hint_vec,
+                Severity::Warning => &mut warning_vec,
+                Severity::Error => &mut error_vec,
             };
 
             // If the diagnostic has tags and a non-warning/error severity, skip rendering
-            // the diagnostic as info/hint/default and only render it as unnecessary/deprecated
+            // the diagnostic as info/hint and only render it as unnecessary/deprecated
             // instead. For warning/error diagnostics, render both the severity highlight and
             // the tag highlight.
             if diagnostic.tags.is_empty()
@@ -435,10 +433,6 @@ impl EditorView {
             }
         }
 
-        overlay_highlights.push(OverlayHighlights::Homogeneous {
-            highlight: get_scope_of("diagnostic"),
-            ranges: default_vec,
-        });
         if let Some(highlight) = unnecessary {
             overlay_highlights.push(OverlayHighlights::Homogeneous {
                 highlight,
