@@ -2114,16 +2114,11 @@ fn format_selections(cx: &mut Context) {
     };
 
     let offset_encoding = language_server.offset_encoding();
-    let ranges: Vec<lsp::Range> = doc
-        .selection(view_id)
-        .iter()
-        .map(|range| range_to_lsp_range(doc.text(), *range, offset_encoding))
-        .collect();
-
-    // TODO: handle fails
-    // TODO: concurrent map over all ranges
-
-    let range = ranges[0];
+    let range = range_to_lsp_range(
+        doc.text(),
+        doc.selection(view_id).primary(),
+        offset_encoding,
+    );
 
     let future = language_server
         .text_document_range_formatting(
@@ -2164,7 +2159,12 @@ fn format_selections(cx: &mut Context) {
                 })
                 .await
             }
-            Err(err) => log::error!("format sections failed: {err}"),
+            Err(err) => {
+                job::dispatch(move |editor, _compositor| {
+                    editor.set_error(format!("Failed to format the selection: {err}"));
+                })
+                .await
+            }
             Ok(None) => (),
         }
     });

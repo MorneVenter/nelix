@@ -6,6 +6,8 @@ use std::{
 };
 
 use futures_util::StreamExt;
+use nelix_core::diagnostic::DiagnosticProvider;
+use nelix_lsp::lsp;
 use nelix_term::application::Application;
 use nelix_view::{DocumentId, current_ref, doc, input::parse_macro};
 use tempfile::TempDir;
@@ -32,6 +34,16 @@ impl SlowServer {
     }
 
     pub async fn with_timeout(text: &str, reply: &str, timeout: u64) -> anyhow::Result<Self> {
+        Self::with_language_server(text, reply, timeout, r#""fake""#).await
+    }
+
+    /// `language_server` is the server's entry in `language-servers`.
+    async fn with_language_server(
+        text: &str,
+        reply: &str,
+        timeout: u64,
+        language_server: &str,
+    ) -> anyhow::Result<Self> {
         let dir = tempfile::tempdir()?;
         let root = nelix_stdx::path::canonicalize(dir.path());
         let path = root.join("file.fake");
@@ -47,7 +59,7 @@ impl SlowServer {
             name = "text"
             scope = "source.text"
             file-types = ["fake"]
-            language-servers = ["fake"]
+            language-servers = [{language_server}]
             "#,
             env!("CARGO_BIN_EXE_fake-language-server"),
             dir.path().join("release").display(),
@@ -392,4 +404,66 @@ async fn a_failed_code_action_is_reported() -> anyhow::Result<()> {
     server.wait_for_error(&["no idea"]).await;
     assert_eq!(server.text(), "text\n");
     server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn formatting_a_selection_does_not_block() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "result").await?;
+    server.press("=l").await?;
+    assert_eq!(server.cursor(), 1);
+    server.release()?;
+    server.wait_for_text("formatted text\n").await;
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failure_to_format_a_selection_is_reported() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "error").await?;
+    server.press("=").await?;
+    server.release()?;
+    server.wait_for_error(&["no idea"]).await;
+    assert_eq!(server.text(), "text\n");
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn diagnostic_pickers_leave_out_servers_with_diagnostics_turned_off() -> anyhow::Result<()> {
+    let without_diagnostics = r#"{ name = "fake", except-features = ["diagnostics"] }"#;
+    for (language_server, cursor) in [(r#""fake""#, 4), (without_diagnostics, 0)] {
+        for picker in [" d", " D"] {
+            let mut server =
+                SlowServer::with_language_server("one\ntwo\n", "result", 20, language_server)
+                    .await?;
+            let server_id = server
+                .app
+                .editor
+                .language_servers
+                .iter_clients()
+                .next()
+                .unwrap()
+                .id();
+            let provider = DiagnosticProvider::Lsp {
+                server_id,
+                identifier: None,
+            };
+            let start = lsp::Position::new(1, 0);
+            let diagnostic = lsp::Diagnostic {
+                range: lsp::Range::new(start, start),
+                message: "wrong".to_owned(),
+                ..Default::default()
+            };
+            let uri = server.path.clone().into();
+            server
+                .app
+                .editor
+                .handle_lsp_diagnostics(&provider, uri, None, vec![diagnostic]);
+
+            // Accepting the diagnostic goes to it. An empty picker has nothing to accept.
+            server.press(picker).await?;
+            server.press("<ret>").await?;
+            assert_eq!(server.cursor(), cursor, "{language_server} {picker}");
+            server.close().await?;
+        }
+    }
+    Ok(())
 }
