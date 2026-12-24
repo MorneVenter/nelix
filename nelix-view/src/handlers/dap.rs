@@ -10,6 +10,7 @@ use nelix_dap::{
     self as dap, Client, ConnectionType, Epoch, Payload, Request, SourceBreakpoint, ThreadId,
     registry::DebugAdapterId,
 };
+use nelix_lsp::{OffsetEncoding, lsp, util::lsp_pos_to_pos};
 use serde_json::{Value, json};
 use std::{
     fmt::{self, Write},
@@ -32,10 +33,16 @@ macro_rules! debugger {
 pub fn dap_pos_to_pos(doc: &nelix_core::Rope, line: usize, column: usize) -> Option<usize> {
     // 1-indexing to 0 indexing
     // Debuggers send 0 for an unknown line.
-    let line = doc.try_line_to_char(line.checked_sub(1)?).ok()?;
-    let pos = line + column.saturating_sub(1);
-    // TODO: this is probably utf-16 offsets
-    Some(pos)
+    let line = line.checked_sub(1)?;
+    if line > doc.len_lines() {
+        return None;
+    }
+    // Like language servers by default, debuggers count columns in UTF-16 code units.
+    let position = lsp::Position {
+        line: u32::try_from(line).ok()?,
+        character: u32::try_from(column.saturating_sub(1)).unwrap_or(u32::MAX),
+    };
+    lsp_pos_to_pos(doc, position, OffsetEncoding::Utf16)
 }
 
 /// Applies the reply to a request that was made to a debug adapter.
@@ -821,5 +828,19 @@ mod tests {
         assert_eq!(dap_pos_to_pos(&text, 0, 0), None);
         assert_eq!(dap_pos_to_pos(&text, 2, 1), Some(4));
         assert_eq!(dap_pos_to_pos(&text, 9, 1), None);
+    }
+
+    #[test]
+    fn columns_are_utf16_code_units() {
+        let text = nelix_core::Rope::from("a😀b\ntwo\n");
+        assert_eq!(dap_pos_to_pos(&text, 1, 2), Some(1));
+        assert_eq!(dap_pos_to_pos(&text, 1, 4), Some(2));
+    }
+
+    #[test]
+    fn column_after_the_line_is_its_end() {
+        let text = nelix_core::Rope::from("one\r\ntwo\r\n");
+        assert_eq!(dap_pos_to_pos(&text, 1, 99), Some(3));
+        assert_eq!(dap_pos_to_pos(&text, 2, usize::MAX), Some(8));
     }
 }
