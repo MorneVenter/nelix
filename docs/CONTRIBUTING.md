@@ -1,21 +1,45 @@
 # Contributing
 
-Some notes to get started:
+Thanks for helping with Nelix. The [roadmap][roadmap] lists what is planned and
+what is out of scope. For anything that isn't on it, open an issue before you
+start, so we can agree on the approach.
 
-- To use print debugging to the Nelix log file (its path is shown by `nlx --help`), you must:
-  * Print using `log::info!`, `warn!`, or `error!`. (`log::info!("nelix!")`)
-  * Pass the appropriate verbosity level option for the desired log level. (`nlx -v <file>` for info, more `v`s for higher verbosity)
-  * Want to display the logs in a separate file instead of using the `:log-open` command in your compiled Nelix editor? Start your debug version with `cargo run -- --log foo.log` and in a new terminal use `tail -f foo.log`
-- Instead of running a release version of Nelix, while developing you may want to run in debug mode with `cargo run` which is way faster to compile
-- Looking for even faster compile times? Give [mold](https://github.com/rui314/mold) a try
-- If your preferred language is missing, integrating a tree-sitter grammar for
-    it and defining syntax highlight queries for it is straightforward and
-    doesn't require much knowledge of the internals.
-- If you don't use the Nix development shell and are getting your rust-analyzer binary from rustup, you may need to run `rustup component add rust-analyzer`.
-  This is because `rust-toolchain.toml` selects our MSRV for the development toolchain but doesn't download the matching rust-analyzer automatically.
+# Getting started
 
-We provide an [architecture.md][architecture.md] that should give you
-a good overview of the internals.
+- Run a debug build with `cargo run -- <file>`. It compiles much faster than a
+  release build.
+- The first build fetches and compiles about 300 tree-sitter grammars. Set
+  `NELIX_DISABLE_AUTO_GRAMMAR_BUILD=1` to skip that when you don't need syntax
+  highlighting or indentation.
+- To debug with logs, use `log::info!`, `warn!` or `error!`, then start Nelix with
+  `cargo run -- -v --log foo.log` and follow the file with `tail -f foo.log`. Add
+  more `v`s for more detail.
+- If `rust-analyzer` comes from rustup, run `rustup component add rust-analyzer`
+  in the repository, because the project selects its own toolchain.
+- To add a language, follow the [language guide][languages].
+
+[architecture.md][architecture.md] gives an overview of the code.
+
+# Before opening a pull request
+
+```shell
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo integration-test
+```
+
+If you changed one of these, run its check too:
+
+| Changed | Run |
+| --- | --- |
+| Commands, default keys or `languages.toml` | `cargo xtask docgen` |
+| `runtime/queries` | `cargo xtask query-check` |
+| Indent queries | `cargo xtask indent-check` |
+| Highlight queries | `cargo xtask highlight-check` |
+| Themes | `cargo xtask theme-check` |
+
+If the change completes a roadmap step, tick it in `ROADMAP.md`.
 
 # Auto generated documentation
 
@@ -45,29 +69,32 @@ Run `cargo test --workspace` to run unit tests and documentation tests in all pa
 
 ## Integration tests
 
-Integration tests for nelix-term can be run with `cargo integration-test`. Code
-contributors are strongly encouraged to write integration tests for their code.
+Integration tests for nelix-term can be run with `cargo integration-test`. Changes to
+editor behavior should come with one.
 Existing tests can be used as examples. Helpers can be found in
 [helpers.rs][helpers.rs]. The log level can be set with the `NELIX_LOG_LEVEL`
 environment variable, e.g. `NELIX_LOG_LEVEL=debug cargo integration-test`.
 
-Contributors using MacOS might encounter `Too many open files (os error 24)`
+Four `write` tests expect permission errors and fail when run as root.
+
+Contributors using macOS might encounter `Too many open files (os error 24)`
 failures while running integration tests. This can be resolved by increasing
 the default value (e.g. to `10240` from `256`) by running `ulimit -n 10240`.
 
-## Minimum Stable Rust Version (MSRV) Policy
+# Rust version
 
-Nelix keeps an intentionally low MSRV for the sake of easy building and packaging
-downstream. It follows [Firefox's MSRV policy]. Once Firefox's MSRV increases we
-may bump ours as well, but be sure to check that popular distributions like Ubuntu
-package the new MSRV version. When increasing the MSRV, update these three places:
+Nelix is built with the latest stable Rust. We don't support older versions, so
+code can use new language and library features as soon as they are stable. The
+move from 1.90 is step 1.3.1 of the [roadmap][roadmap].
 
-* the `workspace.package.rust-version` key in `Cargo.toml` in the repository root
-* the `env.MSRV` key at the top of `.github/workflows/build.yml`
+When updating Rust, change both of these. CI reads the version from the first:
+
 * the `toolchain.channel` key in `rust-toolchain.toml`
+* the `workspace.package.rust-version` key in `Cargo.toml` in the repository root
 
-[Firefox's MSRV policy]: https://firefox-source-docs.mozilla.org/writing-rust-code/update-policy.html
 [architecture.md]: ./architecture.md
+[roadmap]: ../ROADMAP.md
+[languages]: ../book/src/guides/adding_languages.md
 [docs]: ../book/src/SUMMARY.md
 [xtask]: https://github.com/matklad/cargo-xtask
 [mdbook]: https://rust-lang.github.io/mdBook/guide/installation.html
