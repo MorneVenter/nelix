@@ -2,7 +2,7 @@
 //! Currently `git` is the only supported provider for diffs, but this architecture allows
 //! for other providers to be added in the future.
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
 use arc_swap::ArcSwap;
 use std::{
     path::{Path, PathBuf},
@@ -70,13 +70,16 @@ impl DiffProviderRegistry {
         f: impl Fn(Result<FileChange>) -> bool + Send + 'static,
     ) {
         tokio::task::spawn_blocking(move || {
-            if self
-                .providers
-                .iter()
-                .find_map(|provider| provider.for_each_changed_file(&cwd, trust_full, &f).ok())
-                .is_none()
-            {
-                f(Err(anyhow!("no diff provider returns success")));
+            let mut error = None;
+            for provider in &self.providers {
+                match provider.for_each_changed_file(&cwd, trust_full, &f) {
+                    Ok(()) => return,
+                    // The first provider is the one that explains the failure.
+                    Err(err) => error = error.or(Some(err)),
+                }
+            }
+            if let Some(err) = error {
+                f(Err(err));
             }
         });
     }
