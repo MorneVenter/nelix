@@ -98,12 +98,16 @@ impl Renderer<'_, '_> {
     fn draw_eol_diagnostic(&mut self, diag: &Diagnostic, row: u16, col: usize) -> u16 {
         let style = self.styles.severity_style(diag.severity());
         let width = self.renderer.viewport.width;
-        let start_col = (col - self.renderer.offset.col) as u16;
+        // The end of the line can be scrolled out of view.
+        let Some(start_col) = col.checked_sub(self.renderer.offset.col) else {
+            return 0;
+        };
+        let start_col = start_col as u16;
         let mut end_col = start_col;
-        let mut draw_col = (col + 1) as u16;
+        let mut draw_col = start_col + 1;
 
         for line in diag.message.lines() {
-            if !self.renderer.column_in_bounds(draw_col as usize, 1) {
+            if draw_col >= width {
                 break;
             }
 
