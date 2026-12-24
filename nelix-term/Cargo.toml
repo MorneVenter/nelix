@@ -40,6 +40,14 @@ git = ["nelix-vcs/git"]
 name = "nlx"
 path = "src/main.rs"
 
+# Used by the integration tests.
+[[bin]]
+name = "fake-language-server"
+path = "tests/test/fake_language_server.rs"
+required-features = ["integration"]
+test = false
+doc = false
+
 [dependencies]
 nelix-stdx = { path = "../nelix-stdx" }
 nelix-core = { path = "../nelix-core" }

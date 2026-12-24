@@ -30,4 +30,5 @@ async fn delete_word_with_two_cursors() -> anyhow::Result<()> {
 - `test_config()` turns off language servers and word completion. Tests must not need the network, a language server or the user's config.
 - Don't use `sleep` to wait for the editor. `test_key_sequences` runs the event loop until idle after each step. To wait for background work, add a step without keys.
 - Pass `should_exit` as `true` only if the keys quit the editor. Otherwise the helpers quit it, whatever is open or unsaved.
+- Test waiting for a language server with `SlowServer` in `tests/test/language_server.rs`. It runs `fake_language_server.rs`, which holds back its replies until the test releases them.
 - A failing test is yours until shown otherwise; compare with `master`.

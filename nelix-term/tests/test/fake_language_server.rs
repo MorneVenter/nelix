@@ -1,0 +1,160 @@
+//! A language server for the integration tests, which doesn't reply until it is told to.
+//!
+//! Usage: `fake-language-server <release file> <reply>`. Requests that commands wait for are
+//! answered once the release file exists, in the way that `<reply>` says:
+//!
+//! - `result`: with an edit
+//! - `error`: with an error
+//! - `outdated-once`: like a server that gives up the first time because the text changed
+//! - `then-completions`: with an edit, and completions after the first come a little later
+//! - `exit`: not at all, because the server exits
+
+use std::{
+    io::{self, BufRead, Write},
+    path::{Path, PathBuf},
+    process, thread,
+    time::Duration,
+};
+
+use serde_json::{Value, json};
+
+fn main() -> io::Result<()> {
+    let mut args = std::env::args().skip(1);
+    let release = PathBuf::from(args.next().expect("the path of the release file"));
+    let mut reply = args.next().expect("the kind of reply");
+
+    let mut completions = 0;
+    let mut stdin = io::stdin().lock();
+    while let Some(message) = read(&mut stdin)? {
+        let (Some(method), id) = (message["method"].as_str(), &message["id"]) else {
+            continue;
+        };
+        if method == "exit" {
+            break;
+        }
+        if id.is_null() {
+            continue;
+        }
+        let params = &message["params"];
+        if method == "textDocument/completion" {
+            completions += 1;
+            if completions > 1 && reply == "then-completions" {
+                let answer = json!({ "id": id, "result": result(method, params) });
+                let release = release.clone();
+                thread::spawn(move || {
+                    wait_for(&release);
+                    thread::sleep(Duration::from_millis(300));
+                    send(answer)
+                });
+                continue;
+            }
+        }
+        let Some(result) = held_result(method, params) else {
+            send(json!({ "id": id, "result": result(method, params) }))?;
+            continue;
+        };
+        let answer = match reply.as_str() {
+            "error" => json!({ "id": id, "error": { "code": -32603, "message": "no idea" } }),
+            "outdated-once" => {
+                reply = "result".to_owned();
+                json!({ "id": id, "error": { "code": -32801, "message": "content modified" } })
+            }
+            _ => json!({ "id": id, "result": result }),
+        };
+        let exit = reply == "exit";
+        let release = release.clone();
+        thread::spawn(move || {
+            wait_for(&release);
+            if exit {
+                process::exit(1);
+            }
+            send(answer)
+        });
+    }
+    Ok(())
+}
+
+fn wait_for(release: &Path) {
+    while !release.exists() {
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// The results that have to wait for the release file.
+fn held_result(method: &str, params: &Value) -> Option<Value> {
+    let result = match method {
+        "completionItem/resolve" => {
+            let mut item = params.clone();
+            item["additionalTextEdits"] = json!([insert_at_start("import\n")]);
+            item
+        }
+        "codeAction/resolve" => {
+            let mut action = params.clone();
+            action["edit"] = change(&params["data"], "action ");
+            action
+        }
+        "textDocument/rename" => {
+            let name = params["newName"].as_str().unwrap_or_default();
+            change(&params["textDocument"]["uri"], &format!("{name} "))
+        }
+        "workspace/willRenameFiles" => change(&params["files"][0]["oldUri"], "from server "),
+        _ => return None,
+    };
+    Some(result)
+}
+
+fn result(method: &str, params: &Value) -> Value {
+    match method {
+        "initialize" => json!({ "capabilities": {
+            "textDocumentSync": 2,
+            "completionProvider": { "resolveProvider": true },
+            "codeActionProvider": { "resolveProvider": true },
+            "renameProvider": true,
+            "workspace": { "fileOperations": {
+                "willRename": { "filters": [{ "pattern": { "glob": "**" } }] },
+            } },
+        } }),
+        "textDocument/completion" => json!([{ "label": "complete" }]),
+        "textDocument/codeAction" => {
+            json!([{ "title": "Act", "data": params["textDocument"]["uri"] }])
+        }
+        _ => Value::Null,
+    }
+}
+
+fn change(uri: &Value, text: &str) -> Value {
+    json!({ "changes": { uri.as_str().unwrap_or_default(): [insert_at_start(text)] } })
+}
+
+fn insert_at_start(text: &str) -> Value {
+    let start = json!({ "line": 0, "character": 0 });
+    json!({ "range": { "start": start, "end": start }, "newText": text })
+}
+
+fn read(input: &mut impl BufRead) -> io::Result<Option<Value>> {
+    let mut length = 0;
+    loop {
+        let mut line = String::new();
+        if input.read_line(&mut line)? == 0 {
+            return Ok(None);
+        }
+        let line = line.trim();
+        if line.is_empty() {
+            break;
+        }
+        if let Some(value) = line.strip_prefix("Content-Length: ") {
+            length = value.parse().map_err(io::Error::other)?;
+        }
+    }
+    let mut body = vec![0; length];
+    input.read_exact(&mut body)?;
+    Ok(Some(serde_json::from_slice(&body)?))
+}
+
+fn send(mut message: Value) -> io::Result<()> {
+    message["jsonrpc"] = json!("2.0");
+    let body = message.to_string();
+    let mut output = io::stdout().lock();
+    write!(output, "Content-Length: {}\r\n\r\n{body}", body.len())?;
+    output.flush()
+}

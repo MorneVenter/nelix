@@ -1,0 +1,157 @@
+//! Commands that need a reply from a language server have to leave the editor usable meanwhile.
+
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+use futures_util::StreamExt;
+use nelix_term::application::Application;
+use nelix_view::{DocumentId, current_ref, doc, input::parse_macro};
+use tempfile::TempDir;
+
+use super::*;
+
+/// Longer than anything takes, but shorter than the time after which a request fails.
+const PATIENCE: Duration = Duration::from_secs(15);
+
+/// The failed request and the end of the server are both reported, in any order.
+const EXITED: &[&str] = &["closed the stream", "Language server exited"];
+
+/// An editor with a file whose language server holds back its replies.
+pub struct SlowServer {
+    pub app: Application,
+    pub path: PathBuf,
+    dir: TempDir,
+}
+
+impl SlowServer {
+    /// See `fake_language_server.rs` for the kinds of `reply`.
+    pub async fn start(text: &str, reply: &str) -> anyhow::Result<Self> {
+        Self::with_timeout(text, reply, 20).await
+    }
+
+    pub async fn with_timeout(text: &str, reply: &str, timeout: u64) -> anyhow::Result<Self> {
+        let dir = tempfile::tempdir()?;
+        let root = nelix_stdx::path::canonicalize(dir.path());
+        let path = root.join("file.fake");
+        std::fs::write(&path, text)?;
+        let languages = format!(
+            r#"
+            [language-server.fake]
+            command = '{}'
+            args = ['{}', '{reply}']
+            timeout = {timeout}
+
+            [[language]]
+            name = "text"
+            scope = "source.text"
+            file-types = ["fake"]
+            language-servers = ["fake"]
+            "#,
+            env!("CARGO_BIN_EXE_fake-language-server"),
+            dir.path().join("release").display(),
+        );
+        let mut config = test_config();
+        config.editor.lsp.enable = true;
+        config.editor.auto_completion = false;
+        let app = AppBuilder::new()
+            .with_config(config)
+            .with_lang_loader(test_syntax_loader(Some(languages)))
+            .with_file(&path, None)
+            .build()?;
+        let mut server = Self { app, path, dir };
+        server
+            .wait_until(|app| {
+                let mut servers = app.editor.language_servers.iter_clients();
+                servers.any(|server| server.is_initialized())
+            })
+            .await;
+        Ok(server)
+    }
+
+    /// Lets the server send what it held back.
+    pub fn release(&self) -> anyhow::Result<()> {
+        Ok(std::fs::write(self.dir.path().join("release"), "")?)
+    }
+
+    pub async fn wait_until(&mut self, condition: impl Fn(&Application) -> bool) {
+        let started = Instant::now();
+        while !condition(&self.app) {
+            assert!(
+                started.elapsed() < PATIENCE,
+                "text: {:?}, status: {:?}",
+                self.text(),
+                self.app.editor.get_status()
+            );
+            self.handle_events("").await.unwrap();
+        }
+    }
+
+    pub async fn wait_for_text(&mut self, text: &str) {
+        self.wait_until(|app| *doc!(app.editor).text() == text)
+            .await;
+    }
+
+    /// Waits for a message that contains one of `errors`.
+    pub async fn wait_for_error(&mut self, errors: &[&str]) {
+        self.wait_until(|app| {
+            let status = app.editor.get_status();
+            status.is_some_and(|(message, _)| errors.iter().any(|error| message.contains(error)))
+        })
+        .await;
+    }
+
+    /// Leaves time for a reply that shouldn't change anything.
+    async fn run_for_a_while(&mut self) {
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(1) {
+            self.handle_events("").await.unwrap();
+        }
+    }
+
+    /// Handles `keys`, which must not take as long as the server does.
+    pub async fn press(&mut self, keys: &str) -> anyhow::Result<()> {
+        let started = Instant::now();
+        self.handle_events(keys).await?;
+        assert!(started.elapsed() < PATIENCE, "the editor was blocked");
+        Ok(())
+    }
+
+    async fn handle_events(&mut self, keys: &str) -> anyhow::Result<()> {
+        let keys = parse_macro(keys)?;
+        let keys = keys.into_iter().map(|key| Ok(helpers::key(key)));
+        let mut keys = futures_util::stream::iter(keys).chain(tokio_stream::pending());
+        // Once the editor has been idle, it waits for an event before it is idle again.
+        self.app.editor.reset_idle_timer();
+        self.app.event_loop_until_idle(&mut keys).await;
+        Ok(())
+    }
+
+    /// Types `before` and opens the completion menu.
+    async fn complete(&mut self, before: &str) -> anyhow::Result<()> {
+        self.press(&format!("i{before}<C-x>")).await?;
+        self.wait_until(|app| app.editor.last_completion.is_some())
+            .await;
+        Ok(())
+    }
+
+    pub fn text(&self) -> String {
+        doc!(self.app.editor).text().to_string()
+    }
+
+    fn cursor(&self) -> usize {
+        let (view, doc) = current_ref!(self.app.editor);
+        doc.selection(view.id)
+            .primary()
+            .cursor(doc.text().slice(..))
+    }
+
+    fn doc_id(&self) -> DocumentId {
+        doc!(self.app.editor).id()
+    }
+
+    pub async fn close(mut self) -> anyhow::Result<()> {
+        test_key_sequence(&mut self.app, Some("<esc>"), None, false).await
+    }
+}
