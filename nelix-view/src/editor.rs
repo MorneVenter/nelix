@@ -1180,6 +1180,7 @@ impl Editor {
     }
 
     pub async fn flush_writes(&mut self) -> anyhow::Result<()> {
+        let mut result = Ok(());
         while self.write_count > 0 {
             if let Some(save_event) = self.save_queue.next().await {
                 self.write_count -= 1;
@@ -1188,16 +1189,21 @@ impl Editor {
                     Ok(event) => event,
                     Err(err) => {
                         self.set_error(err.to_string());
-                        bail!(err);
+                        // Returning here would drop the other writes when the editor exits.
+                        result = result.and(Err(err));
+                        continue;
                     }
                 };
 
-                let doc = doc_mut!(self, &save_event.doc_id);
-                doc.set_last_saved_revision(save_event.revision, save_event.save_time);
+                // The document can be closed already.
+                if let Some(doc) = self.document_mut(save_event.doc_id) {
+                    doc.set_last_saved_revision(save_event.revision, save_event.save_time);
+                    self.set_doc_path(save_event.doc_id, &save_event.path);
+                }
             }
         }
 
-        Ok(())
+        result
     }
 
     /// Switches the editor into normal mode.
