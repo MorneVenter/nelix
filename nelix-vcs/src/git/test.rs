@@ -191,6 +191,8 @@ fn trusted_repo_filters_run() {
 fn reused_repo_follows_commits_branches_and_config() {
     let temp_git = empty_git_repo();
     let repo = temp_git.path();
+    // Git for Windows turns this on by default.
+    exec_git_cmd("config core.autocrlf false", repo);
     let file = repo.join("file.txt");
     std::fs::write(&file, "one\n").unwrap();
     create_commit(repo, true);
