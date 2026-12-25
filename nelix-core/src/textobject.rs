@@ -617,7 +617,9 @@ mod test {
         let source = "fn a() {\n    println!(\"{}\", x);\n}\n";
         let doc = Rope::from(source);
         let text = doc.slice(..);
-        let syntax = Syntax::new(text, lang, &loader).unwrap();
+        // Longer than usual, because a busy computer can take long to load embedded languages.
+        let timeout = std::time::Duration::from_secs(60);
+        let syntax = Syntax::with_timeout(text, lang, timeout, &loader).unwrap();
         let x = Range::point(source.find("x)").unwrap());
         let range = textobject_treesitter(text, x, Around, "function", &syntax, &loader, 1);
         assert_eq!(range, Range::new(0, source.rfind('}').unwrap() + 1));
