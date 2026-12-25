@@ -97,7 +97,8 @@ without leading zeros: `27.5.0` and `27.5.1`.
    the results, and choose "Review deployments" to approve or reject it.
 5. When the run is done, check the
    [release page](https://github.com/MorneVenter/nelix/releases) and follow the winget
-   pull request, which is linked in the last step of the run.
+   pull request, which is linked in the last step of the run. A few minutes later, the
+   [documentation site](https://morneventer.github.io/nelix/) shows the new version.
 
 ## If something fails
 
@@ -140,10 +141,13 @@ it first:
    git revert HEAD && git push
    ```
 
-3. **winget.** If the pull request is still open, close it. Otherwise open one in
+3. **Documentation.** Run
+   [Docs deploy](https://github.com/MorneVenter/nelix/actions/workflows/docs-deploy.yml)
+   in the Actions tab, so that the site goes back to the release before it.
+4. **winget.** If the pull request is still open, close it. Otherwise open one in
    [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) that deletes the
    folder `manifests/m/MorneVenter/Nelix/27.05`, and give the reason.
-4. Say in `CHANGELOG.md`, below the heading of that version, that it was withdrawn and
+5. Say in `CHANGELOG.md`, below the heading of that version, that it was withdrawn and
    why. Then release the fix as `27.05.1`.
 
 If a secret may have leaked, also delete the deploy key and the token, and make new
