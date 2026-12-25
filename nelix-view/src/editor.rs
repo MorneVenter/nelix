@@ -566,6 +566,30 @@ impl Editor {
         doc.language_servers = language_servers;
     }
 
+    /// Before a language server is initialized, files from other workspace roots are added to it
+    /// too. If it turns out that it supports only one, start others for them.
+    pub(crate) fn drop_unsupported_roots(&mut self, server_id: LanguageServerId) {
+        let config = self.config();
+        let documents = self
+            .documents()
+            .filter(|doc| doc.supports_language_server(server_id));
+        let unsupported: Vec<_> = documents
+            .filter(|doc| {
+                let roots = &config.workspace_lsp_roots;
+                doc.language_config().is_some_and(|language| {
+                    !self
+                        .language_servers
+                        .try_add_doc(server_id, language, doc.path(), roots)
+                })
+            })
+            .map(Document::id)
+            .collect();
+        drop(config);
+        for id in unsupported {
+            self.launch_language_servers(id);
+        }
+    }
+
     fn _refresh(&mut self) {
         let config = self.config();
 

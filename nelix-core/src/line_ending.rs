@@ -5,6 +5,9 @@ pub const NATIVE_LINE_ENDING: LineEnding = LineEnding::Crlf;
 #[cfg(not(target_os = "windows"))]
 pub const NATIVE_LINE_ENDING: LineEnding = LineEnding::LF;
 
+/// Whether the rope counts all Unicode line endings, not only `\n` and `\r\n`.
+pub const UNICODE_LINES: bool = cfg!(feature = "unicode-lines");
+
 /// Represents one of the valid Unicode line endings.
 #[derive(PartialEq, Eq, Copy, Clone, Debug)]
 pub enum LineEnding {

@@ -69,6 +69,12 @@ Fixes:
 - Functions and other textobjects at the end of a file without a final newline can be selected
 - In insert mode, the key that breaks off a key sequence keeps its own meaning
 - Failed renames and code actions show a message
+- Selecting, splitting and filtering selections (`s`, `S`, `Alt-s`, `K` and `Alt-K`) keep the primary selection and the direction of each one
+- `Ctrl-d` and `Ctrl-u` move the cursor as far as the view when diagnostics are shown between lines
+- Completing in the middle of a prompt replaces the word at the cursor and keeps the text after it
+- An edit for several files from a language server is not applied at all if a part of it can't be
+- Files opened while their language server starts are sent to it once, and each project gets its own server if the server supports only one
+- Language server positions are right in files with a carriage return on its own
 - Restarting a debug session works after the program ended, and breakpoints no longer jump to the first line
 
 Updated languages and queries:

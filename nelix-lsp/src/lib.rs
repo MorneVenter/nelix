@@ -2,6 +2,7 @@ mod client;
 pub mod file_event;
 mod file_operations;
 pub mod jsonrpc;
+mod lines;
 mod transport;
 
 use arc_swap::ArcSwap;
@@ -79,7 +80,7 @@ pub enum OffsetEncoding {
 
 pub mod util {
     use super::*;
-    use nelix_core::line_ending::{line_end_byte_index, line_end_char_index};
+    use crate::lines::Lines;
     use nelix_core::snippets::{RenderedSnippet, Snippet, SnippetRenderCtx};
     use nelix_core::{Range, Rope, Selection, Tendril, Transaction, diagnostic::NumberOrString};
     use nelix_core::{RopeSlice, chars};
@@ -149,7 +150,8 @@ pub mod util {
         offset_encoding: OffsetEncoding,
     ) -> Option<usize> {
         let pos_line = pos.line as usize;
-        if pos_line > doc.len_lines() - 1 {
+        let lines = Lines::new(doc);
+        if pos_line >= lines.len() {
             // If it extends past the end, truncate it to the end. This is because the
             // way the LSP describes the range including the last newline is by
             // specifying a line number after what we would call the last line.
@@ -173,31 +175,14 @@ pub mod util {
         // This means that while the line must be in bounds the `character`
         // must be capped to the end of the line.
         // Note that the end of the line here is **before** the line terminator
-        // so we must use `line_end_char_index` instead of `doc.line_to_char(pos_line + 1)`
-        //
-        // Nelix does not fully comply with the LSP spec for line terminators.
-        // The LSP standard requires that line terminators are ['\n', '\r\n', '\r'].
-        // Without the unicode-linebreak feature disabled, the `\r` terminator is not handled by nelix.
-        // With the unicode-linebreak feature, nelix recognizes multiple extra line break chars
-        // which means that positions will be decoded/encoded incorrectly in their presence (#17).
-
+        // so we must use `end_char` instead of the start of the next line.
+        let (line_start, line_end) = (lines.start_char(pos_line), lines.end_char(pos_line));
         let line = match offset_encoding {
-            OffsetEncoding::Utf8 => {
-                let line_start = doc.line_to_byte(pos_line);
-                let line_end = line_end_byte_index(&doc.slice(..), pos_line);
-                line_start..line_end
-            }
+            OffsetEncoding::Utf8 => doc.char_to_byte(line_start)..doc.char_to_byte(line_end),
             OffsetEncoding::Utf16 => {
-                // Ropey can't translate a line index to UTF-16 directly, so go through chars.
-                let line_start = doc.line_to_char(pos_line);
-                let line_end = line_end_char_index(&doc.slice(..), pos_line);
                 doc.char_to_utf16_cu(line_start)..doc.char_to_utf16_cu(line_end)
             }
-            OffsetEncoding::Utf32 => {
-                let line_start = doc.line_to_char(pos_line);
-                let line_end = line_end_char_index(&doc.slice(..), pos_line);
-                line_start..line_end
-            }
+            OffsetEncoding::Utf32 => line_start..line_end,
         };
 
         // The LSP spec demands that the offset is capped to the end of the line
@@ -222,29 +207,15 @@ pub mod util {
         pos: usize,
         offset_encoding: OffsetEncoding,
     ) -> lsp::Position {
-        match offset_encoding {
-            OffsetEncoding::Utf8 => {
-                let line = doc.char_to_line(pos);
-                let line_start = doc.line_to_byte(line);
-                let col = doc.char_to_byte(pos) - line_start;
-
-                lsp::Position::new(line as u32, col as u32)
-            }
-            OffsetEncoding::Utf16 => {
-                let line = doc.char_to_line(pos);
-                let line_start = doc.char_to_utf16_cu(doc.line_to_char(line));
-                let col = doc.char_to_utf16_cu(pos) - line_start;
-
-                lsp::Position::new(line as u32, col as u32)
-            }
-            OffsetEncoding::Utf32 => {
-                let line = doc.char_to_line(pos);
-                let line_start = doc.line_to_char(line);
-                let col = pos - line_start;
-
-                lsp::Position::new(line as u32, col as u32)
-            }
-        }
+        let lines = Lines::new(doc);
+        let line = lines.at_char(pos);
+        let line_start = lines.start_char(line);
+        let col = match offset_encoding {
+            OffsetEncoding::Utf8 => doc.char_to_byte(pos) - doc.char_to_byte(line_start),
+            OffsetEncoding::Utf16 => doc.char_to_utf16_cu(pos) - doc.char_to_utf16_cu(line_start),
+            OffsetEncoding::Utf32 => pos - line_start,
+        };
+        lsp::Position::new(line as u32, col as u32)
     }
 
     /// Converts a range in the document to [`lsp::Range`].
@@ -718,11 +689,7 @@ impl Registry {
                     }
 
                     if let Some((_, client)) = clients.iter().enumerate().find(|(i, client)| {
-                        let manual_roots = language_config
-                            .workspace_lsp_roots
-                            .as_deref()
-                            .unwrap_or(root_dirs);
-                        client.try_add_doc(&language_config.roots, manual_roots, doc_path, *i == 0)
+                        client.try_add_doc(language_config, root_dirs, doc_path, *i == 0)
                     }) {
                         return Some((name.to_owned(), Ok(client.clone())));
                     }
@@ -746,6 +713,19 @@ impl Registry {
                 }
             },
         )
+    }
+
+    /// Whether an initialized server can be used for a file. Adds the workspace root of the file to
+    /// it if that is needed.
+    pub fn try_add_doc(
+        &self,
+        id: LanguageServerId,
+        language_config: &LanguageConfiguration,
+        doc_path: Option<&Path>,
+        root_dirs: &[PathBuf],
+    ) -> bool {
+        self.get_by_id(id)
+            .is_some_and(|client| client.try_add_doc(language_config, root_dirs, doc_path, true))
     }
 
     pub fn iter_clients(&self) -> impl Iterator<Item = &Arc<Client>> {
@@ -1058,6 +1038,15 @@ mod tests {
         test_case!("test\n\n\n\ncase", (4, 4) => Some(12));
         test_case!("test\n\n\n\ncase", (4, 5) => Some(12));
         test_case!("", (u32::MAX, u32::MAX) => Some(0));
+        // `\r` on its own ends a line too.
+        test_case!("a\rbc\r\nd", (0, 5) => Some(1));
+        test_case!("a\rbc\r\nd", (1, 1) => Some(3));
+        test_case!("a\rbc\r\nd", (1, 5) => Some(4));
+        test_case!("a\rbc\r\nd", (2, 0) => Some(6));
+        test_case!("a\rbc\r\nd", (3, 0) => Some(7));
+        // Other line endings of Unicode don't, whether the rope counts them or not.
+        test_case!("a\u{000C}b\nc", (0, 2) => Some(2));
+        test_case!("a\u{000C}b\nc", (1, 0) => Some(4));
     }
 
     #[test]

@@ -1096,3 +1096,15 @@ async fn test_reflow_selections_in_one_paragraph() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn selecting_and_splitting_keep_the_primary_selection_and_directions() -> anyhow::Result<()> {
+    let text = "#(a b|)#\n#[|c d]#\n#(e f|)#\n";
+    let words = "#(a|)# #(b|)#\n#[|c]# #(|d)#\n#(e|)# #(f|)#\n";
+    test((text, "s\\w<ret>", words)).await?;
+    test((text, "S <ret>", words)).await?;
+    test((text, "K[ce]<ret>", "a b\n#[|c d]#\n#(e f|)#\n")).await?;
+    test((text, "<A-K>c<ret>", "#(a b|)#\nc d\n#[e f|]#\n")).await?;
+    test(("#(a|)#\n#[|b\nc\n]#", "<A-s>", "#(a|)#\n#[|b]#\n#(|c)#\n")).await?;
+    Ok(())
+}

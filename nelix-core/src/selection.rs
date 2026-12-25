@@ -762,22 +762,36 @@ impl Iterator for LineRangeIter<'_> {
     }
 }
 
+/// The selection made of the ranges that `f` adds for each range of `selection`, or `None` if there
+/// are none. The primary one is the first that comes from the primary range or, if nothing is left
+/// of that, the next one.
+fn derive_selection(
+    selection: &Selection,
+    mut f: impl FnMut(&Range, &mut SmallVec<[Range; 1]>),
+) -> Option<Selection> {
+    let mut result = SmallVec::with_capacity(selection.len());
+    let mut primary_index = 0;
+    for (i, range) in selection.iter().enumerate() {
+        if i == selection.primary_index() {
+            primary_index = result.len();
+        }
+        f(range, &mut result);
+    }
+    let last = result.len().checked_sub(1)?;
+    Some(Selection::new(result, primary_index.min(last)))
+}
+
 pub fn keep_or_remove_matches(
     text: RopeSlice,
     selection: &Selection,
     regex: &rope::Regex,
     remove: bool,
 ) -> Option<Selection> {
-    let result: SmallVec<_> = selection
-        .iter()
-        .filter(|range| regex.is_match(text.regex_input_at(range.from()..range.to())) ^ remove)
-        .copied()
-        .collect();
-
-    if !result.is_empty() {
-        return Some(Selection::new(result, 0));
-    }
-    None
+    derive_selection(selection, |range, result| {
+        if regex.is_match(text.regex_input_at(range.from()..range.to())) ^ remove {
+            result.push(*range);
+        }
+    })
 }
 
 pub fn select_on_matches(
@@ -785,9 +799,7 @@ pub fn select_on_matches(
     selection: &Selection,
     regex: &rope::Regex,
 ) -> Option<Selection> {
-    let mut result = SmallVec::with_capacity(selection.len());
-
-    for sel in selection {
+    derive_selection(selection, |sel, result| {
         for mat in regex.find_iter(text.regex_input_at(sel.from()..sel.to())) {
             let start = text.byte_to_char(mat.start());
             let end = text.byte_to_char(mat.end());
@@ -796,26 +808,18 @@ pub fn select_on_matches(
             // Make sure the match is not right outside of the selection.
             // These invalid matches can come from using RegEx anchors like `^`, `$`
             if range != Range::point(sel.to()) {
-                result.push(range);
+                result.push(range.with_direction(sel.direction()));
             }
         }
-    }
-
-    if !result.is_empty() {
-        return Some(Selection::new(result, 0));
-    }
-
-    None
+    })
 }
 
 pub fn split_on_newline(text: RopeSlice, selection: &Selection) -> Selection {
-    let mut result = SmallVec::with_capacity(selection.len());
-
-    for sel in selection {
+    derive_selection(selection, |sel, result| {
         // Special case: zero-width selection.
         if sel.from() == sel.to() {
             result.push(*sel);
-            continue;
+            return;
         }
 
         let sel_start = sel.from();
@@ -828,26 +832,24 @@ pub fn split_on_newline(text: RopeSlice, selection: &Selection) -> Selection {
                 break;
             };
             let line_end = start + line.len_chars();
-            result.push(Range::new(start, line_end - line_ending.len_chars()));
+            let end = line_end - line_ending.len_chars();
+            result.push(Range::new(start, end).with_direction(sel.direction()));
             start = line_end;
         }
 
         if start < sel_end {
-            result.push(Range::new(start, sel_end));
+            result.push(Range::new(start, sel_end).with_direction(sel.direction()));
         }
-    }
-
-    Selection::new(result, 0)
+    })
+    .expect("every range leaves at least one")
 }
 
 pub fn split_on_matches(text: RopeSlice, selection: &Selection, regex: &rope::Regex) -> Selection {
-    let mut result = SmallVec::with_capacity(selection.len());
-
-    for sel in selection {
+    derive_selection(selection, |sel, result| {
         // Special case: zero-width selection.
         if sel.from() == sel.to() {
             result.push(*sel);
-            continue;
+            return;
         }
 
         let sel_start = sel.from();
@@ -856,16 +858,15 @@ pub fn split_on_matches(text: RopeSlice, selection: &Selection, regex: &rope::Re
 
         for mat in regex.find_iter(text.regex_input_at(sel_start..sel_end)) {
             let end = text.byte_to_char(mat.start());
-            result.push(Range::new(start, end));
+            result.push(Range::new(start, end).with_direction(sel.direction()));
             start = text.byte_to_char(mat.end());
         }
 
         if start < sel_end {
-            result.push(Range::new(start, sel_end));
+            result.push(Range::new(start, sel_end).with_direction(sel.direction()));
         }
-    }
-
-    Selection::new(result, 0)
+    })
+    .expect("every range leaves at least one")
 }
 
 #[cfg(test)]
@@ -1325,6 +1326,52 @@ mod test {
         assert_eq!(Range::new(6, 3).put_cursor(s, 4, true), Range::new(6, 4));
         assert_eq!(Range::new(6, 3).put_cursor(s, 6, true), Range::new(4, 7));
         assert_eq!(Range::new(6, 3).put_cursor(s, 8, true), Range::new(4, 9));
+    }
+
+    #[test]
+    fn derived_selections_keep_the_primary_one_and_directions() {
+        let text = Rope::from("a b\nc d\ne f\n");
+        let text = text.slice(..);
+        // The second line is primary, and it is selected backwards.
+        let ranges = smallvec![Range::new(0, 3), Range::new(7, 4), Range::new(8, 11)];
+        let selection = Selection::new(ranges, 1);
+        let regex = |regex| rope::Regex::new(regex).unwrap();
+
+        let words = select_on_matches(text, &selection, &regex(r"\w")).unwrap();
+        assert_eq!(words.primary_index(), 2);
+        assert_eq!(
+            words.ranges(),
+            [(0, 1), (2, 3), (5, 4), (7, 6), (8, 9), (10, 11)].map(|(a, h)| Range::new(a, h))
+        );
+        assert_eq!(split_on_matches(text, &selection, &regex(" ")), words);
+
+        let kept = keep_or_remove_matches(text, &selection, &regex("[ce]"), false).unwrap();
+        assert_eq!(kept.ranges(), [Range::new(7, 4), Range::new(8, 11)]);
+        assert_eq!(kept.primary_index(), 0);
+
+        let backwards = Selection::new(smallvec![Range::new(0, 1), Range::new(11, 2)], 1);
+        let lines = split_on_newline(text, &backwards);
+        assert_eq!(
+            lines.ranges(),
+            [(0, 1), (3, 2), (7, 4), (11, 8)].map(|(a, h)| Range::new(a, h))
+        );
+        assert_eq!(lines.primary_index(), 1);
+    }
+
+    #[test]
+    fn the_next_range_is_primary_if_nothing_is_left_of_it() {
+        let text = Rope::from("abc");
+        let text = text.slice(..);
+        let ranges = smallvec![Range::new(0, 1), Range::new(1, 2), Range::new(2, 3)];
+        let selection = Selection::new(ranges, 1);
+        let primary = |regex| {
+            let regex = rope::Regex::new(regex).unwrap();
+            let kept = keep_or_remove_matches(text, &selection, &regex, false).unwrap();
+            assert_eq!(select_on_matches(text, &selection, &regex).unwrap(), kept);
+            kept.primary()
+        };
+        assert_eq!(primary("[ac]"), Range::new(2, 3));
+        assert_eq!(primary("a"), Range::new(0, 1));
     }
 
     #[test]

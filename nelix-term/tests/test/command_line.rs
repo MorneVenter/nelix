@@ -185,3 +185,26 @@ async fn percent_escaping() -> anyhow::Result<()> {
     .await?;
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn completing_a_command_keeps_its_arguments() -> anyhow::Result<()> {
+    test_key_sequence(
+        &mut AppBuilder::new().build()?,
+        Some(":ech hello<A-b><left><tab><ret>"),
+        Some(&|app| assert_eq!(app.editor.get_status().unwrap().0, "hello")),
+        false,
+    )
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn completing_an_argument_keeps_the_ones_after_it() -> anyhow::Result<()> {
+    test_key_sequence(
+        &mut AppBuilder::new().build()?,
+        // The second completion replaces the first, and not what comes after it.
+        Some(":echo %{cursor_l} end<A-b><left><left><tab><tab><S-tab><ret>"),
+        Some(&|app| assert_eq!(app.editor.get_status().unwrap().0, "1 end")),
+        false,
+    )
+    .await
+}

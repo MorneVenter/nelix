@@ -79,3 +79,90 @@ async fn renaming_a_folder_moves_the_documents_inside_it() -> anyhow::Result<()>
     )
     .await
 }
+
+fn insert(path: &Path, version: Option<i32>, text: &str) -> serde_json::Value {
+    let start = json!({ "line": 0, "character": 0 });
+    json!({
+        "textDocument": { "uri": uri(path), "version": version },
+        "edits": [{ "range": { "start": start, "end": start }, "newText": text }],
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_changes_if_one_part_fails() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let dir = nelix_stdx::path::canonicalize(dir.path());
+    let [open, closed, new] = ["open.txt", "closed.txt", "new.txt"].map(|name| dir.join(name));
+    let folder = dir.join("folder");
+    std::fs::write(&open, "open")?;
+    std::fs::write(&closed, "closed")?;
+    std::fs::create_dir(&folder)?;
+    std::fs::write(folder.join("file"), "")?;
+    let mut app = AppBuilder::new().with_file(&open, None).build()?;
+
+    let create = |path: &Path| json!({ "kind": "create", "uri": uri(path) });
+    let delete = |path: &Path| json!({ "kind": "delete", "uri": uri(path) });
+    let failing = [
+        // Not a file, an outdated version, and an URI that isn't a path.
+        json!([
+            insert(&open, None, "x"),
+            insert(&closed, None, "x"),
+            insert(&folder, None, "x")
+        ]),
+        json!([insert(&closed, None, "x"), insert(&open, Some(7), "x")]),
+        json!([insert(&open, Some(0), "x"), insert(&open, Some(0), "x")]),
+        json!([insert(&open, None, "x"), create(&new), create(&closed)]),
+        json!([create(&new), insert(&new, None, "x"), create(&new)]),
+        json!([create(&new), delete(&dir.join("missing"))]),
+        json!([insert(&open, None, "x"), delete(&closed), delete(&folder)]),
+        json!([
+            create(&new),
+            { "kind": "rename", "oldUri": uri(&open), "newUri": uri(&closed) },
+        ]),
+    ];
+    for edit in failing {
+        assert!(!apply(&mut app, edit.clone()), "{edit}");
+        let doc = app.editor.document_by_path(&open).unwrap();
+        assert_eq!(
+            (doc.text().to_string().as_str(), doc.version()),
+            ("open", 0)
+        );
+        assert_eq!(app.editor.documents().count(), 1, "{edit}");
+        assert!(closed.exists() && !new.exists(), "{edit}");
+    }
+    test_key_sequence(&mut app, None, None, false).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn steps_can_build_on_earlier_ones() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let dir = nelix_stdx::path::canonicalize(dir.path());
+    let [from, to, new] = ["from.txt", "to.txt", "new.txt"].map(|name| dir.join(name));
+    std::fs::write(&from, "text")?;
+    let mut app = AppBuilder::new().with_file(&from, None).build()?;
+
+    assert!(apply(
+        &mut app,
+        json!([
+            insert(&from, Some(0), "a "),
+            insert(&from, Some(1), "b "),
+            { "kind": "rename", "oldUri": uri(&from), "newUri": uri(&to) },
+            insert(&to, None, "c "),
+            { "kind": "create", "uri": uri(&from) },
+            { "kind": "create", "uri": uri(&new) },
+            insert(&new, None, "new"),
+            { "kind": "delete", "uri": uri(&from) },
+        ])
+    ));
+    let text = |path: &Path| {
+        app.editor
+            .document_by_path(path)
+            .unwrap()
+            .text()
+            .to_string()
+    };
+    assert_eq!(text(&to), "c b a text");
+    assert!(text(&new).starts_with("new"));
+    assert!(!from.exists());
+    test_key_sequence(&mut app, None, None, false).await
+}

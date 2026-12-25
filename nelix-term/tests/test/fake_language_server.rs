@@ -8,8 +8,13 @@
 //! - `outdated-once`: like a server that gives up the first time because the text changed
 //! - `then-completions`: with an edit, and completions after the first come a little later
 //! - `exit`: not at all, because the server exits
+//! - `slow-start`: with an edit, and the server isn't initialized before the release file exists
+//!
+//! It adds a line to `<release file>.opened` for each file that is opened: its process, version and
+//! URI.
 
 use std::{
+    fs::File,
     io::{self, BufRead, Write},
     path::{Path, PathBuf},
     process, thread,
@@ -31,6 +36,17 @@ fn main() -> io::Result<()> {
         };
         if method == "exit" {
             break;
+        }
+        if method == "textDocument/didOpen" {
+            let document = &message["params"]["textDocument"];
+            let uri = document["uri"].as_str().unwrap_or_default();
+            let line = format!("{} {} {uri}\n", process::id(), document["version"]);
+            let log = release.with_extension("opened");
+            let mut log = File::options().create(true).append(true).open(log)?;
+            log.write_all(line.as_bytes())?;
+        }
+        if method == "initialize" && reply == "slow-start" {
+            wait_for(&release);
         }
         if id.is_null() {
             continue;

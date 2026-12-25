@@ -2362,7 +2362,7 @@ impl Document {
             ends_at_word,
             starts_at_word,
             zero_width: start == end,
-            line: diagnostic.range.start.line as usize,
+            line: text.char_to_line(start),
             message: diagnostic.message.clone(),
             severity,
             code,
