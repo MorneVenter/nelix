@@ -23,8 +23,8 @@ const WAIT_AFTER_EDIT: Duration = Duration::from_millis(8);
 
 #[derive(Debug, Clone, Copy)]
 struct Limits {
-    /// How long parsing one layer may take. Nothing waits for it that long. It limits the memory
-    /// that a huge file takes, which grows by about 150 MB for each second.
+    /// How long parsing may take, with all embedded languages. Nothing waits for it that long. It
+    /// limits the memory that a huge file takes, which grows by about 150 MB for each second.
     parse: Duration,
     /// The same for updating a tree, which is followed by a full parse if it fails.
     update: Duration,
@@ -145,7 +145,7 @@ impl DocumentSyntax {
         }
         let has_tree = |it: &EarlierTree| matches!(it.tree.get(), Some(Some(_)));
         if let Some(newest) = self.earlier.iter().rposition(has_tree) {
-            self.earlier.drain(..newest);
+            queue.discarded.extend(self.earlier.drain(..newest));
         }
         if !queue.running {
             queue.running = true;
@@ -316,6 +316,9 @@ struct Parser {
 struct Queue {
     running: bool,
     next: Option<Update>,
+    /// Trees that nothing needs anymore. Freeing a large one takes longer than drawing a frame,
+    /// so the parser's thread does it.
+    discarded: Vec<EarlierTree>,
     /// When to try again after parsing took too long. `None` if it never will, because the
     /// language can't be parsed at all.
     retry_at: Option<Instant>,
@@ -348,16 +351,20 @@ impl Parser {
             first(&self, &loader);
             request_redraw();
             loop {
-                let update = {
+                let (update, discarded) = {
                     let mut queue = self.queue.lock();
-                    let Some(update) = queue.next.take() else {
+                    let discarded = std::mem::take(&mut queue.discarded);
+                    if queue.next.is_none() && discarded.is_empty() {
                         queue.running = false;
                         return;
-                    };
-                    update
+                    }
+                    (queue.next.take(), discarded)
                 };
-                update.tree.finish_with(|| self.update(&update, &loader));
-                request_redraw();
+                if let Some(update) = update {
+                    update.tree.finish_with(|| self.update(&update, &loader));
+                    request_redraw();
+                }
+                drop(discarded);
             }
         };
         std::thread::spawn(work);
@@ -441,6 +448,23 @@ mod test {
         assert!(syntax.recent().unwrap().since.is_none());
     }
 
+    #[test]
+    fn the_parser_frees_old_trees() {
+        let mut text = Rope::from("fn main() {}\n");
+        let (mut syntax, loader) = rust(&text);
+        let first = Arc::downgrade(&syntax.current);
+        for _ in 0..2 {
+            finished(&syntax).unwrap();
+            insert_letter(&mut syntax, &mut text, &loader);
+        }
+        finished(&syntax).unwrap();
+        while syntax.parser.queue.lock().running {
+            std::thread::yield_now();
+        }
+        assert!(syntax.parser.queue.lock().discarded.is_empty());
+        assert!(first.upgrade().is_none());
+    }
+
     /// Too long to be parsed without checking the limit.
     fn long_text() -> Rope {
         Rope::from("fn main() { let word = 1; }\n".repeat(2_000))
@@ -482,7 +506,14 @@ mod test {
         let (mut syntax, loader) = rust_with_limits(&text, limits);
         assert!(finished(&syntax).is_none());
 
-        // Short enough to finish before the limit is checked.
+        // The next text is fast enough. The thread that gave up may not have let go yet.
+        let parser = loop {
+            match Arc::get_mut(&mut syntax.parser) {
+                Some(parser) => break parser,
+                None => std::thread::yield_now(),
+            }
+        };
+        parser.limits.parse = LIMITS.parse;
         let old_text = text.clone();
         let edit = Transaction::change(&old_text, [(28, text.len_chars(), None)].into_iter());
         assert!(edit.apply(&mut text));

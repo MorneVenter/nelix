@@ -40,27 +40,28 @@ Language servers are off, so their speed doesn't count.
 
 ## Results
 
-2026-12-24, 4 cores of a 2.1 GHz Xeon server. This is slower than most laptops,
+2026-12-25, 4 cores of a 2.1 GHz Xeon server. This is slower than most laptops,
 and shared, so single results vary by a third or more between runs. "Before" is
 `master` before milestone 1.
 
 | Measurement | Before | After milestone 1 |
 | --- | ---: | ---: |
-| Startup | 221 ms | 38 ms |
-| Startup, until highlighted | 250 ms | 286 ms |
-| Scrolling, by line | 3.7 ms | 2.9 ms |
-| Scrolling, by half page | 3.5 ms | 3.1 ms |
-| Typing | 51 ms | 11 ms |
-| Memory | 34 MB | 43 MB |
-| 200 MB file, opening | 374 ms | 394 ms |
-| 200 MB file, scrolling | 2.9 ms | 2.3 ms |
-| 200 MB file, typing | 2.6 ms | 2.3 ms |
+| Startup | 221 ms | 36 ms |
+| Startup, until highlighted | 250 ms | 277 ms |
+| Scrolling, by line | 3.7 ms | 2.7 ms |
+| Scrolling, by half page | 3.5 ms | 2.8 ms |
+| Typing | 51 ms | 10 ms |
+| Enter | not measured | 8 ms |
+| Memory | 34 MB | 52 MB |
+| 200 MB file, opening | 374 ms | 297 ms |
+| 200 MB file, scrolling | 2.9 ms | 1.9 ms |
+| 200 MB file, typing | 2.6 ms | 1.8 ms |
 | 200 MB file, memory | 431 MB | 433 MB |
-| 1 MB line, opening | 1739 ms | 50 ms |
-| 1 MB line, moving at its start | 1003 ms | 5 ms |
-| 1 MB line, typing at its start | 2280 ms | 61 ms |
-| 1 MB line, moving at its end | 1730 ms | 37 ms |
-| 1 MB line, typing at its end | 1917 ms | 135 ms |
+| 1 MB line, opening | 1739 ms | 35 ms |
+| 1 MB line, moving at its start | 1003 ms | 4 ms |
+| 1 MB line, typing at its start | 2280 ms | 12 ms |
+| 1 MB line, moving at its end | 1730 ms | 8 ms |
+| 1 MB line, typing at its end | 1917 ms | 13 ms |
 
 The long line varies most: before the milestone, some runs took 0.1 to 0.8
 seconds for the same steps.
@@ -73,19 +74,29 @@ seconds for the same steps.
 - **Typing** in a large file was almost entirely updating the syntax tree before
   drawing. Drawing now waits at most 8 ms for the new tree, then uses the last
   one with its positions moved.
+- **Enter** computes the indentation from the exact syntax tree, so it had to wait
+  for it. Most of an update was searching the whole file for embedded languages.
+  Only what an edit changed is searched now, which takes 3 ms instead of 21.
 - **Long lines** were laid out and highlighted from their start, however far to
-  the right the window was. Text outside the window is now skipped.
+  the right the window was. Text outside the window is now skipped. Freeing the
+  old syntax tree of such a line took 25 to 40 ms during a key press, and now
+  happens on the parser's thread.
 - **Git** information was looked up by opening the repository twice for each
   file. Open repositories are now kept.
 
 ## Known limits
 
-- The colors of a large file appear slightly later than before, and an open
-  document uses more memory, because an older tree is kept while a new one is
-  made.
+- The colors of a large file can appear slightly later than before. Most of that
+  time is compiling the queries of its language, about 90 ms for Rust, which
+  happens once for each language.
+- An open document uses more memory than before, and how much varies between runs.
+  Most of the extra is freed memory that the C library keeps for each thread.
+  Limiting that makes long lines slower.
+- Typing at the end of a 1 MB line can miss the 16 ms target: on GitHub's runner it
+  took 27 ms.
 - Commands that need the exact syntax tree still wait for it, for up to a second.
-  Enter is one of them, because it computes the indentation: right after another
-  key it took 69 ms in a 10,000 line file.
-- Typing in a 1 MB line misses the 16 ms target.
+  Enter is one of them. Usually the tree is ready within a few milliseconds, but
+  some mistakes outside any function, such as `fnx` for `fn`, make tree-sitter take
+  0.2 to 0.9 seconds in a 10,000 line file.
 - Opening a 200 MB file takes longer than 50 ms, because all of it is read
   first.

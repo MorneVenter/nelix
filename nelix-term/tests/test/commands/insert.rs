@@ -720,3 +720,25 @@ async fn append_at_line_end_after_autoindented_cursor_in_select_mode() -> anyhow
     )
     .await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn insert_newline_right_after_typing_in_an_embedded_language() -> anyhow::Result<()> {
+    // The keys arrive at once, so each new line needs a syntax tree that has just been started.
+    test((
+        indoc! {"\
+            <script>
+              #[|\n]#</script>
+            "},
+        ":lang html<ret>:indent-style 2<ret>iif (a) {<ret>b();<ret>c();",
+        indoc! {"\
+            <script>
+              if (a) {
+                b();
+                c();#[|\n]#  }
+            </script>
+            "},
+    ))
+    .await?;
+
+    Ok(())
+}

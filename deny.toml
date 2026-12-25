@@ -28,3 +28,5 @@ multiple-versions = "allow"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# Pinned to a commit in `Cargo.toml`, which says why.
+allow-git = ["https://github.com/helix-editor/tree-house"]

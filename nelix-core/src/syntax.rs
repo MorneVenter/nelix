@@ -19,7 +19,7 @@ use nelix_stdx::rope::RopeSliceExt as _;
 use ropey::RopeSlice;
 use std::sync::OnceLock;
 use tree_house::{
-    Error, InjectionLanguageMarker, LanguageConfig as SyntaxConfig, Layer, highlighter,
+    Error, InjectionLanguageMarker, LanguageConfig as SyntaxConfig, highlighter,
     query_iter::QueryIter,
     tree_sitter::{
         Capture, Grammar, InactiveQueryCursor, InputEdit, Node, Pattern, Query, RopeInput, Tree,
@@ -30,7 +30,7 @@ use tree_house::{
 use crate::{ChangeSet, Language, indent::IndentQuery, tree_sitter};
 
 pub use tree_house::{
-    Error as HighlighterError, LanguageLoader, TREE_SITTER_MATCH_LIMIT, TreeCursor,
+    Error as HighlighterError, LanguageLoader, Layer, TREE_SITTER_MATCH_LIMIT, TreeCursor,
     highlighter::{Highlight, HighlightEvent},
     query_iter::{CapturedMatch, QueryIterEvent, QueryMatchIter, QueryMatchIterEvent},
 };
@@ -523,13 +523,17 @@ impl Syntax {
         Self::with_timeout(source, language, PARSE_TIMEOUT, loader)
     }
 
-    /// Like [`Self::new`], with a limit for how long parsing may take.
+    /// Like [`Self::new`], with a limit for how long parsing may take. The limit covers the
+    /// embedded languages too, but not loading `language`.
     pub fn with_timeout(
         source: RopeSlice,
         language: Language,
         timeout: Duration,
         loader: &Loader,
     ) -> Result<Self, Error> {
+        // Compiling the queries can take longer than parsing. It happens once, so it must not
+        // make the first text in a language fail.
+        loader.get_config(language);
         let inner = tree_house::Syntax::new(source, language, timeout, loader)?;
         Ok(Self { inner })
     }
@@ -1333,6 +1337,16 @@ mod test {
                 new_end_point: Point::ZERO
             }]
         );
+    }
+
+    #[test]
+    fn loading_a_language_does_not_count_as_parsing() {
+        let loader = crate::config::default_lang_loader();
+        let language = loader.language_for_name("rust").unwrap();
+        let text = Rope::from("struct A;\n");
+        // Parsing this takes well under a millisecond, and loading Rust hundreds in a debug build.
+        let timeout = Duration::from_millis(100);
+        assert!(Syntax::with_timeout(text.slice(..), language, timeout, &loader).is_ok());
     }
 
     #[track_caller]
