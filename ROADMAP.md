@@ -3,12 +3,12 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 is in progress. All [decisions](#decisions) are made.
+**Status:** M1 is done and M2 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
-| [M1: Stabilize and modernize](#m1-stabilize-and-modernize) | A clean, fast, current base to build on | None | In progress |
+| [M1: Stabilize and modernize](#m1-stabilize-and-modernize) | A clean, fast, current base to build on | None | Done |
 | [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Not started |
 | [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Not started |
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Not started |
@@ -143,9 +143,8 @@ affects.
 The code also had about 190 `TODO` and `FIXME` notes, one benchmark, and a few
 very large files. `commands.rs` alone was over 7,000 lines.
 
-**What is left:** the unticked steps below. Those with notes explain what is
-already known, so they can be picked up without reading #6 or #7. Some were found
-while working on the others.
+**What is left:** nothing. The grammar updates that 1.3.7 couldn't finish are now
+step 7.5.1.
 
 ### 1.1 Baseline and triage
 
@@ -193,6 +192,7 @@ while working on the others.
   - Notes: 2024.
 - [x] **1.3.3** Update all compatible dependencies.
   - Completed: 2026-12-24 in #6
+  - Notes: Two aren't on their latest stable release. `smallvec` 2.0 came out on 2026-12-25, and `ropey`, `gix` and `parking_lot` still need 1.x. `tree-house` is on a commit after its last release, see 1.6.6.
 - [x] **1.3.4** Update `gix`, `termina` and `crossterm`, one pull request each.
   - Completed: 2026-12-24 in #6
   - Notes: Updated together, not in one pull request each, because the dependencies were updated as a whole.
@@ -201,12 +201,10 @@ while working on the others.
 - [x] **1.3.6** Remove unused dependencies, and replace unmaintained ones.
   - Completed: 2026-12-24 in #6
   - Notes: `jiff` replaces `chrono`.
-- [ ] **1.3.7** Update tree-sitter grammars, GitHub Actions, the Nix flake and mdBook.
-  - Notes: GitHub Actions, the Nix flake and mdBook are done in #6, and 154 grammars in #7. Every D20 language is up to date.
-  - Notes: Not checked, because Codeberg refused the connection: go-format-string, gnuplot, lua-format-string, mail, prolog, proverif, ptx, shellcheckrc and spade.
-  - Notes: Kept on their old revision. The new one is unsafe: mojo, snakemake (buffer overflow), vento (endless recursion). It has no `parser.c`: latex, rpmspec, ripple. It is older than ours: esdl, gas, odin. It parses or highlights worse, or breaks our queries: csv, gomod, kdl, powershell, scheme, verilog. It couldn't be reviewed or looks wrong: embedded-template, lean.
-  - Notes: The Python, Swift, Gren, Typst and VHDL scanners can read or write outside their buffers on unusual input, in the old revisions too. Report these upstream.
-  - Notes: The flake was only evaluated (its development shell). Build the package with `nix build` once.
+- [x] **1.3.7** Update tree-sitter grammars, GitHub Actions, the Nix flake and mdBook.
+  - Completed: 2026-12-25 in #26
+  - Notes: GitHub Actions, the Nix flake and mdBook were updated in #6, and 154 grammars in #7. Every D20 language is up to date.
+  - Notes: The remaining grammars moved to 7.5.1, because nothing before the release depends on them.
 
 ### 1.4 Known bugs
 
@@ -284,14 +282,16 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
 - [x] **1.6.4** Fix the remaining causes from 1.6.1 until the D6 targets are met.
   - Completed: 2026-12-24 in #6
   - Notes: By parsing in the background. `docs/performance.md` lists the remaining limits.
-- [ ] **1.6.5** Don't make common keys wait for the exact syntax tree.
-  - Notes: The benchmark measures Enter: 69 ms right after a letter in a 10,000 line file, over the 16 ms target, because `insert_newline` in `nelix-term/src/commands/insert.rs` computes the indentation from `Document::syntax`.
-  - Notes: Most of an update is `tree-house` searching the whole file for embedded languages. Updating only the document's own tree takes 1 to 2 ms and is enough for most new lines; wait for the full tree only where an embedded language can change the result.
-  - Notes: `Document::recent_syntax` doesn't wait, but its tree can be older than the text, so the indentation can be wrong.
-- [ ] **1.6.6** Reduce what background parsing costs.
-  - Notes: The colors of a 10,000 line file appear at 164 ms instead of 130 ms on GitHub's runner, and memory grew by 9 MB. The cause isn't known. An older tree is kept while a new one is made (`earlier` in `parsing.rs`), and parsing now runs beside the first frame.
-  - Notes: About 90% of a normal update (14 to 16 ms) is `tree-house` searching the whole file for embedded languages, so improving it means changing that library.
-  - Notes: In a 1 MB line an update takes about 400 ms, 130 to 190 ms of it in tree-sitter itself. Why drawing a key press there takes 40 to 135 ms isn't profiled since 1.6.2.
+- [x] **1.6.5** Don't make common keys wait for the exact syntax tree.
+  - Completed: 2026-12-25 in #26
+  - Notes: Enter still uses the exact tree, so the indentation is always right, but the tree is now ready in time. Right after a letter in a 10,000 line file it takes 8 ms instead of 76, because of 1.6.6.
+  - Notes: Some mistakes outside any function, such as `fnx` for `fn`, make tree-sitter take 0.2 to 0.9 seconds in such a file. Enter then still waits, for a second at most.
+- [x] **1.6.6** Reduce what background parsing costs.
+  - Completed: 2026-12-25 in #26
+  - Notes: `tree-house` is now on a commit that searches only what an edit changed for embedded languages. An update takes 3 ms instead of 21 in a 10,000 line file, and 0.2 seconds instead of 0.55 in a 1 MB line. Go back to a release once one has this.
+  - Notes: Drawing a key press in a 1 MB line was slow because the main thread freed the old syntax tree, which takes 25 to 40 ms there. The parser's thread does it now, and typing there meets the 16 ms target.
+  - Notes: Colors appear late because of loading the language: compiling the Rust queries takes about 90 ms and parsing 10,000 lines 50 ms. Compiling two queries at once saved 11 ms for Rust, was slower for C# and C++, and used 3 MB more, so it was left out.
+  - Notes: Memory didn't improve: 43 to 52 MB for that file, and it varies between runs. Most of the extra is freed memory that the C library keeps for each thread. Limiting that saved 6 to 10 MB, but made typing in a 1 MB line take 15 to 36 ms, so it was left as it is.
 
 **Done when**
 
@@ -557,11 +557,24 @@ unfinished sections marked `TODO`, and it links to releases that don't exist yet
 - [ ] **7.4.2** Show the docs for the latest release by default, with the development version one click away.
 - [ ] **7.4.3** Redirect old page addresses that moved.
 
+### 7.5 Later fixes
+
+These have nothing to do with the site. They were moved here from earlier
+milestones to be fixed before the first release.
+
+- [ ] **7.5.1** Update the tree-sitter grammars that 1.3.7 left out.
+  - Notes: Not checked, because Codeberg refused the connection: go-format-string, gnuplot, lua-format-string, mail, prolog, proverif, ptx, shellcheckrc and spade.
+  - Notes: Kept on their old revision. The new one is unsafe: mojo, snakemake (buffer overflow), vento (endless recursion). It has no `parser.c`: latex, rpmspec, ripple. It is older than ours: esdl, gas, odin. It parses or highlights worse, or breaks our queries: csv, gomod, kdl, powershell, scheme, verilog. It couldn't be reviewed or looks wrong: embedded-template, lean.
+  - Notes: The Python, Swift, Gren, Typst and VHDL scanners can read or write outside their buffers on unusual input, in the old revisions too. Report these upstream.
+  - Notes: The TSX grammar hangs on some broken code, such as ``"interface<!--\ne`a\nm/*`({h:${}).p((_,*/"``, where `\n` is a line break. Nelix gives up after 3 seconds, and the file has no colors until the code changes.
+  - Notes: The Nix flake was only evaluated (its development shell). Build the package with `nix build` once.
+
 **Done when**
 
 - Every page has been rewritten or deliberately kept, and no `TODO` is left.
 - Helix is mentioned only for credit, licensing, the `helix` theme and the migration guide.
 - Someone new to Nelix can install it and make a first edit using only the site.
+- The fixes in 7.5 are done.
 
 ## First release
 

@@ -40,7 +40,7 @@ Commands:
 Usability improvements:
 
 - Files open sooner, because syntax highlighting is prepared in the background
-- Typing in large files is much faster
+- Typing in large files is much faster, and so is starting a new line
 - Files with very long lines, such as minified JavaScript, are usable
 - Opening another file from the same git repository is faster
 - Creating, renaming and deleting files no longer freezes the editor while a language server replies
