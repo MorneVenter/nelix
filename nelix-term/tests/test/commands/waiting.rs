@@ -1,4 +1,4 @@
-//! Waiting for writes and the arguments of formatters without blocking the editor.
+//! Waiting for writes, the clipboard and the arguments of formatters without blocking the editor.
 
 use std::{
     path::Path,
@@ -23,6 +23,25 @@ fn with_formatter(file: &Path, formatter: &str) -> anyhow::Result<Session> {
     let app = AppBuilder::new()
         .with_file(file, None)
         .with_lang_loader(test_syntax_loader(Some(languages)))
+        .build()?;
+    Ok(Session::new(app))
+}
+
+/// An editor whose clipboard is a file, which `yank` reads and `paste` writes.
+fn with_clipboard(text: &str, yank: &str, paste: &str) -> anyhow::Result<Session> {
+    let mut config = test_config();
+    config.editor.clipboard_provider = toml::from_str::<toml::Table>(&format!(
+        r#"
+        [provider.custom]
+        yank = {{ command = "sh", args = ["-c", '{yank}'] }}
+        paste = {{ command = "sh", args = ["-c", '{paste}'] }}
+        "#
+    ))?["provider"]
+        .clone()
+        .try_into()?;
+    let app = AppBuilder::new()
+        .with_config(config)
+        .with_input_text(text)
         .build()?;
     Ok(Session::new(app))
 }
@@ -103,4 +122,57 @@ async fn shell_expansions_for_a_formatter_do_not_block() -> anyhow::Result<()> {
     session.run().await;
     assert!(session.app.editor.should_close(), "{}", session.status());
     assert_file_has_content(&mut file, "rust\n")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_paste_waits_for_the_yank_before_it() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let clipboard = dir.path().join("clipboard");
+    let clipboard = clipboard.display();
+    let yank = format!("sleep 0.3; cat {clipboard}");
+    let paste = format!("sleep 0.3; cat > {clipboard}");
+    let mut session = with_clipboard("#[a|]#b", &yank, &paste)?;
+    // The paste selects its text, which `d` deletes.
+    session.type_keys("<space>y<space>pd<space>p")?;
+    session.run().await;
+    assert_eq!(session.text().trim_end(), "aba");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hanging_clipboard_can_be_stopped() -> anyhow::Result<()> {
+    let mut session = with_clipboard("#[a|]#b", "sleep 60", "sleep 60")?;
+    for keys in [
+        "<space>p",
+        "<space>R",
+        ":clipboard-paste-after<ret>",
+        "i<C-r>+",
+    ] {
+        let started = Instant::now();
+        session.type_keys(keys)?;
+        assert!(!session.run_for(A_WHILE).await, "{keys} did not wait");
+        session.stop_with("<esc>").await?;
+        assert!(started.elapsed() < Duration::from_secs(10), "blocked");
+        assert_eq!(session.text().trim_end(), "ab", "{keys}");
+        session.type_keys("<esc>")?;
+        session.run().await;
+    }
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn yanking_to_a_failing_clipboard_shows_an_error() -> anyhow::Result<()> {
+    let mut session = with_clipboard("#[a|]#b", "exit 1", "cat >/dev/null; sleep 0.2; exit 1")?;
+    session.type_keys("<space>y")?;
+    let started = Instant::now();
+    while !session.status().contains("clipboard provider") {
+        assert!(started.elapsed() < Duration::from_secs(20), "no error");
+        session.type_keys("<esc>")?;
+        session.run().await;
+    }
+    // What was yanked can still be pasted.
+    session.type_keys("<space>p")?;
+    session.run().await;
+    assert_eq!(session.text().trim_end(), "aab");
+    Ok(())
 }

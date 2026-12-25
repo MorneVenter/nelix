@@ -1,13 +1,21 @@
-use std::{borrow::Cow, collections::HashMap, iter};
+use std::{borrow::Cow, collections::HashMap, future::Future, iter, time::Duration};
 
 use anyhow::Result;
 use arc_swap::access::DynAccess;
+use futures_util::FutureExt;
 use nelix_core::NATIVE_LINE_ENDING;
+use tokio::{sync::watch, time::timeout};
 
 use crate::{
     Editor,
     clipboard::{ClipboardError, ClipboardProvider, ClipboardType},
 };
+
+/// How long [`Registers::read`] and the like wait for a clipboard program. They block the editor, so
+/// this can't be long.
+const READ_TIMEOUT: Duration = Duration::from_secs(2);
+/// How long a program may take to write the clipboard. The editor waits for that only on exit.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A key-value store for saving sets of values.
 ///
@@ -28,6 +36,8 @@ pub struct Registers {
     /// efficiently prepend new values in `Registers::push`.
     inner: HashMap<char, Vec<String>>,
     clipboard_provider: Box<dyn DynAccess<ClipboardProvider>>,
+    /// Closed once the last write to a clipboard is done.
+    clipboard_write: Option<watch::Receiver<()>>,
     pub last_search_register: char,
 }
 
@@ -36,6 +46,7 @@ impl Registers {
         Self {
             inner: Default::default(),
             clipboard_provider,
+            clipboard_write: None,
             last_search_register: '/',
         }
     }
@@ -61,15 +72,7 @@ impl Registers {
                 let path = doc!(editor).display_name();
                 Some(RegisterValues::new(iter::once(path)))
             }
-            '*' | '+' => Some(read_from_clipboard(
-                &self.clipboard_provider.load(),
-                self.inner.get(&name),
-                match name {
-                    '+' => ClipboardType::Clipboard,
-                    '*' => ClipboardType::Selection,
-                    _ => unreachable!(),
-                },
-            )),
+            '*' | '+' => Some(self.clipboard_values(name, self.read_clipboard(name))),
             _ => self
                 .inner
                 .get(&name)
@@ -86,14 +89,7 @@ impl Registers {
                 // store values first in case clipboard write fails
                 values.reverse();
                 self.inner.insert(name, values);
-                self.clipboard_provider.load().set_contents(
-                    &contents,
-                    match name {
-                        '+' => ClipboardType::Clipboard,
-                        '*' => ClipboardType::Selection,
-                        _ => unreachable!(),
-                    },
-                )?;
+                self.write_clipboard(name, contents)?;
                 Ok(())
             }
             _ => {
@@ -109,15 +105,7 @@ impl Registers {
             '_' => Ok(()),
             '#' | '.' | '%' => Err(anyhow::anyhow!("Register {name} does not support pushing")),
             '*' | '+' => {
-                let clipboard_type = match name {
-                    '+' => ClipboardType::Clipboard,
-                    '*' => ClipboardType::Selection,
-                    _ => unreachable!(),
-                };
-                let contents = self
-                    .clipboard_provider
-                    .load()
-                    .get_contents(&clipboard_type)?;
+                let contents = self.read_clipboard(name)?;
                 let saved_values = self.inner.entry(name).or_default();
 
                 if !contents_are_saved(saved_values, &contents) {
@@ -131,9 +119,7 @@ impl Registers {
                     value.push_str(NATIVE_LINE_ENDING.as_str());
                 }
                 value.push_str(&contents);
-                self.clipboard_provider
-                    .load()
-                    .set_contents(&value, clipboard_type)?;
+                self.write_clipboard(name, value)?;
 
                 Ok(())
             }
@@ -180,19 +166,15 @@ impl Registers {
     }
 
     pub fn clear(&mut self) {
-        self.clear_clipboard(ClipboardType::Clipboard);
-        self.clear_clipboard(ClipboardType::Selection);
+        self.clear_clipboard('+');
+        self.clear_clipboard('*');
         self.inner.clear()
     }
 
     pub fn remove(&mut self, name: char) -> bool {
         match name {
             '*' | '+' => {
-                self.clear_clipboard(match name {
-                    '+' => ClipboardType::Clipboard,
-                    '*' => ClipboardType::Selection,
-                    _ => unreachable!(),
-                });
+                self.clear_clipboard(name);
                 self.inner.remove(&name);
 
                 true
@@ -202,19 +184,85 @@ impl Registers {
         }
     }
 
-    fn clear_clipboard(&mut self, clipboard_type: ClipboardType) {
-        if let Err(err) = self
-            .clipboard_provider
+    fn clear_clipboard(&mut self, name: char) {
+        if let Err(err) = self.write_clipboard(name, String::new()) {
+            log::error!("Failed to clear {} clipboard: {err}", clipboard_name(name))
+        }
+    }
+
+    /// Starts reading the register `name` without blocking, if it is a clipboard that a program
+    /// has to be run for. Pass the result to [`Registers::clipboard_values`].
+    pub fn fetch_clipboard(
+        &self,
+        name: char,
+    ) -> Option<impl Future<Output = Result<String, ClipboardError>> + Send + use<>> {
+        let provider = self.clipboard_provider.load();
+        if !matches!(name, '*' | '+') || !provider.runs_program() {
+            return None;
+        }
+        let provider = provider.clone();
+        let last_write = self.clipboard_write.clone();
+        Some(async move {
+            wait_for_write(last_write).await;
+            provider.get_contents(&clipboard_type(name)).await
+        })
+    }
+
+    /// The values of the clipboard register `name`, given the contents of the clipboard.
+    pub fn clipboard_values(
+        &self,
+        name: char,
+        contents: Result<String, ClipboardError>,
+    ) -> RegisterValues<'_> {
+        values_from_clipboard(contents, self.inner.get(&name), name)
+    }
+
+    fn read_clipboard(&self, name: char) -> Result<String, ClipboardError> {
+        if let Some(contents) = self.fetch_clipboard(name) {
+            return tokio::task::block_in_place(|| {
+                tokio::runtime::Handle::current().block_on(timeout(READ_TIMEOUT, contents))
+            })
+            .unwrap_or(Err(ClipboardError::TimedOut));
+        }
+        self.clipboard_provider
             .load()
-            .set_contents("", clipboard_type)
-        {
-            log::error!(
-                "Failed to clear {} clipboard: {err}",
-                match clipboard_type {
-                    ClipboardType::Clipboard => "system",
-                    ClipboardType::Selection => "primary",
-                }
-            )
+            .get_contents(&clipboard_type(name))
+            .now_or_never()
+            .expect("only programs take time")
+    }
+
+    /// Changes a clipboard. If that takes a program, it runs in the background after those of
+    /// earlier writes, and an error is shown later.
+    fn write_clipboard(&mut self, name: char, contents: String) -> Result<(), ClipboardError> {
+        let provider = self.clipboard_provider.load();
+        if !provider.runs_program() {
+            return provider
+                .set_contents(&contents, clipboard_type(name))
+                .now_or_never()
+                .expect("only programs take time");
+        }
+        let provider = provider.clone();
+        let (done, is_done) = watch::channel(());
+        let last_write = self.clipboard_write.replace(is_done);
+        tokio::spawn(async move {
+            // Dropped at the end, which closes the channel.
+            let _done = done;
+            wait_for_write(last_write).await;
+            let write = provider.set_contents(&contents, clipboard_type(name));
+            let result = timeout(WRITE_TIMEOUT, write).await;
+            if let Err(err) = result.unwrap_or(Err(ClipboardError::TimedOut)) {
+                log::error!("Failed to write {} clipboard: {err}", clipboard_name(name));
+                nelix_event::status::report(anyhow::Error::from(err)).await;
+            }
+        });
+        Ok(())
+    }
+
+    /// Waits until the clipboards are written, but not for long.
+    pub async fn finish_clipboard_writes(&mut self) {
+        let write = wait_for_write(self.clipboard_write.take());
+        if timeout(WRITE_TIMEOUT, write).await.is_err() {
+            log::error!("Gave up writing the clipboard");
         }
     }
 
@@ -223,12 +271,33 @@ impl Registers {
     }
 }
 
-fn read_from_clipboard<'a>(
-    provider: &ClipboardProvider,
+async fn wait_for_write(write: Option<watch::Receiver<()>>) {
+    if let Some(mut write) = write {
+        // Nothing is ever sent, so this fails once the sender is dropped.
+        let _ = write.changed().await;
+    }
+}
+
+fn clipboard_type(name: char) -> ClipboardType {
+    match name {
+        '*' => ClipboardType::Selection,
+        _ => ClipboardType::Clipboard,
+    }
+}
+
+fn clipboard_name(name: char) -> &'static str {
+    match clipboard_type(name) {
+        ClipboardType::Clipboard => "system",
+        ClipboardType::Selection => "primary",
+    }
+}
+
+fn values_from_clipboard<'a>(
+    contents: Result<String, ClipboardError>,
     saved_values: Option<&'a Vec<String>>,
-    clipboard_type: ClipboardType,
+    name: char,
 ) -> RegisterValues<'a> {
-    match provider.get_contents(&clipboard_type) {
+    match contents {
         Ok(contents) => {
             // If we're pasting the same values that we just yanked, re-use
             // the saved values. This allows pasting multiple selections
@@ -248,13 +317,7 @@ fn read_from_clipboard<'a>(
             None => RegisterValues::new(iter::empty()),
         },
         Err(err) => {
-            log::error!(
-                "Failed to read {} clipboard: {err}",
-                match clipboard_type {
-                    ClipboardType::Clipboard => "system",
-                    ClipboardType::Selection => "primary",
-                }
-            );
+            log::error!("Failed to read {} clipboard: {err}", clipboard_name(name));
 
             match saved_values {
                 Some(values) => RegisterValues::new(values.iter().map(Cow::from).rev()),

@@ -457,7 +457,7 @@ fn paste_clipboard_after(
         return Ok(());
     }
 
-    paste(cx.editor, '+', Paste::After, 1);
+    paste(cx.editor, cx.jobs, '+', Paste::After, 1);
     Ok(())
 }
 
@@ -470,7 +470,7 @@ fn paste_clipboard_before(
         return Ok(());
     }
 
-    paste(cx.editor, '+', Paste::Before, 1);
+    paste(cx.editor, cx.jobs, '+', Paste::Before, 1);
     Ok(())
 }
 
@@ -483,7 +483,7 @@ fn paste_primary_clipboard_after(
         return Ok(());
     }
 
-    paste(cx.editor, '*', Paste::After, 1);
+    paste(cx.editor, cx.jobs, '*', Paste::After, 1);
     Ok(())
 }
 
@@ -496,7 +496,7 @@ fn paste_primary_clipboard_before(
         return Ok(());
     }
 
-    paste(cx.editor, '*', Paste::Before, 1);
+    paste(cx.editor, cx.jobs, '*', Paste::Before, 1);
     Ok(())
 }
 
@@ -509,7 +509,7 @@ fn replace_selections_with_clipboard(
         return Ok(());
     }
 
-    replace_selections_with_register(cx.editor, '+', 1);
+    replace_selections_with_register(cx.editor, cx.jobs, '+', 1);
     Ok(())
 }
 
@@ -522,7 +522,7 @@ fn replace_selections_with_primary_clipboard(
         return Ok(());
     }
 
-    replace_selections_with_register(cx.editor, '*', 1);
+    replace_selections_with_register(cx.editor, cx.jobs, '*', 1);
     Ok(())
 }
 

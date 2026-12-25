@@ -1552,6 +1552,7 @@ impl EditorView {
                 if modifiers == KeyModifiers::ALT {
                     commands::yank::replace_selections_with_register(
                         cxt.editor,
+                        cxt.jobs,
                         config.mouse_yank_register,
                         cxt.count(),
                     );
@@ -1566,6 +1567,7 @@ impl EditorView {
 
                     commands::yank::paste(
                         cxt.editor,
+                        cxt.jobs,
                         config.mouse_yank_register,
                         commands::yank::Paste::Before,
                         cxt.count(),

@@ -1466,6 +1466,8 @@ impl Application {
             errs.push(err);
         }
 
+        self.editor.registers.finish_clipboard_writes().await;
+
         self.editor.close_language_servers(None).await;
 
         errs
