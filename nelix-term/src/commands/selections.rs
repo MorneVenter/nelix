@@ -391,3 +391,90 @@ pub(super) fn rotate_selection_contents_backward(cx: &mut Context) {
 pub(super) fn reverse_selection_contents(cx: &mut Context) {
     reorder_selection_contents(cx, ReorderStrategy::Reverse)
 }
+
+pub(super) fn collapse_selection(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+    let text = doc.text().slice(..);
+
+    let selection = doc.selection(view.id).clone().transform(|range| {
+        let pos = range.cursor(text);
+        Range::new(pos, pos)
+    });
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn flip_selections(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+
+    let selection = doc
+        .selection(view.id)
+        .clone()
+        .transform(|range| range.flip());
+    doc.set_selection(view.id, selection);
+}
+
+pub(super) fn ensure_selections_forward(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+
+    let selection = doc
+        .selection(view.id)
+        .clone()
+        .transform(|r| r.with_direction(Direction::Forward));
+
+    doc.set_selection(view.id, selection);
+}
+
+fn keep_or_remove_selections_impl(cx: &mut Context, remove: bool) {
+    // keep or remove selections matching regex
+    let reg = cx.register.unwrap_or('/');
+    ui::regex_prompt(
+        cx,
+        if remove { "remove:" } else { "keep:" }.into(),
+        Some(reg),
+        ui::completers::none,
+        move |cx, regex, event| {
+            let (view, doc) = current!(cx.editor);
+            if !matches!(event, PromptEvent::Update | PromptEvent::Validate) {
+                return;
+            }
+            let text = doc.text().slice(..);
+
+            if let Some(selection) =
+                selection::keep_or_remove_matches(text, doc.selection(view.id), &regex, remove)
+            {
+                doc.set_selection(view.id, selection);
+            } else if event == PromptEvent::Validate {
+                cx.editor.set_error("no selections remaining");
+            }
+        },
+    )
+}
+
+pub(super) fn keep_selections(cx: &mut Context) {
+    keep_or_remove_selections_impl(cx, false)
+}
+
+pub(super) fn remove_selections(cx: &mut Context) {
+    keep_or_remove_selections_impl(cx, true)
+}
+
+pub(super) fn keep_primary_selection(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+
+    let range = doc.selection(view.id).primary();
+    doc.set_selection(view.id, Selection::single(range.anchor, range.head));
+}
+
+pub(super) fn remove_primary_selection(cx: &mut Context) {
+    let (view, doc) = current!(cx.editor);
+
+    let selection = doc.selection(view.id);
+    if selection.len() == 1 {
+        cx.editor.set_error("no selections remaining");
+        return;
+    }
+    let index = selection.primary_index();
+    let selection = selection.clone().remove(index);
+
+    doc.set_selection(view.id, selection);
+}

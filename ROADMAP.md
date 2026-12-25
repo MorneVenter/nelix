@@ -264,8 +264,10 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
 - [x] **1.5.4** Describe every setting in one place: name, type, default, limits and help text. *Needed for M5.*
   - Completed: 2026-12-24 in #7
   - Notes: `SETTINGS` in `nelix-view/src/editor/settings.rs` describes each `[editor]` setting, and tests check it against `Config`. The book's tables are generated from it. For M5, categories (5.1.3) still have to be added, and `theme`, `keys` (D16) and the language settings are not covered.
-- [ ] **1.5.5** Split the largest files, starting with `commands.rs` and `typed.rs`, by topic.
-  - Notes: The commands are split in #6, which left 2,900 lines in `commands.rs` and 2,200 in `typed.rs`. `editor.rs` in `nelix-view` went from 2,500 to 1,400 lines in #7, by moving the config out. `document.rs` (2,900) is next. Follow the `refactor-module` skill.
+- [x] **1.5.5** Split the largest files, starting with `commands.rs` and `typed.rs`, by topic.
+  - Completed: 2026-12-25 in #25
+  - Notes: `commands.rs` went from 7,000 to 800 lines and `typed.rs` to 400, in #6 and #25. `document.rs` went from 2,900 to 1,000 and `ui/editor.rs` from 2,000 to 750 in #25, and `editor.rs` in `nelix-view` from 2,500 to 1,400 in #7.
+  - Notes: The other long files keep to one topic. `movement.rs` is mostly tests, `nelix-lsp-types` and `client.rs` follow the protocol, and `commands/lsp.rs` has the language server commands.
 - [x] **1.5.6** Bring `docs/architecture.md` up to date.
   - Completed: 2026-12-24 in #6
 

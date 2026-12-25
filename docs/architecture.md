@@ -66,7 +66,9 @@ tied to the terminal UI.
 
 A `Document` ties together the `Rope`, `Selection`(s), `Syntax`, document
 `History`, language server (etc.) into a comprehensive representation of an open
-file.
+file. `document.rs` has the type and how a document is opened, and the modules in
+`document/` do the rest: `history.rs` changes the text and undoes changes,
+`saving.rs` writes the file, and `transcoding.rs` converts its encoding.
 
 A `View` represents an open split in the UI. It holds the currently open
 document ID and other related state. Views encapsulate the gutter, status line,
@@ -143,8 +145,8 @@ The `main` function sets up a new `Application` that runs the event loop.
 `commands.rs` lists the static commands, the ones that keys are bound to. Most
 of them are in a module for their topic, such as `commands/motion.rs`,
 `commands/selections.rs` or `commands/pickers.rs`. The commands typed after `:`
-are listed in `commands/typed/list.rs`, with the code in `commands/typed.rs` and
-its modules.
+are listed in `commands/typed/list.rs`, with the code in modules by topic beside
+it.
 
 `keymap.rs` links commands to key combinations.
 
@@ -165,11 +167,12 @@ background task asks for it with `nelix_event::request_redraw`. The `Compositor`
 draws its layers into a `Surface`, and `nelix-tui` compares that with the last
 frame and sends only the cells that differ to the terminal.
 
-`EditorView` draws the splits. `ui/document.rs` draws the text of one view: it
-lays out the lines with `DocumentFormatter`, takes the style of each character
-from the syntax tree and the overlays, and draws virtual text through
-`Decoration`s. Text left and right of the window is skipped, which is what keeps
-very long lines fast.
+`EditorView` handles input and draws the splits (`ui/editor/drawing.rs`).
+`ui/document.rs` draws the text of one view: it lays out the lines with
+`DocumentFormatter`, takes the style of each character from the syntax tree and
+the overlays, and draws virtual text through `Decoration`s. Text left and right
+of the window is skipped, which is what keeps very long lines
+fast.
 
 [performance.md](performance.md) has the speed targets and how to measure them.
 

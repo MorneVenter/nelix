@@ -14,11 +14,7 @@ pub(super) fn open(
     open_impl(cx, args, Action::Replace)
 }
 
-pub(super) fn open_impl(
-    cx: &mut compositor::Context,
-    args: Args,
-    action: Action,
-) -> anyhow::Result<()> {
+fn open_impl(cx: &mut compositor::Context, args: Args, action: Action) -> anyhow::Result<()> {
     for arg in args {
         let (path, pos) = crate::args::parse_file(&arg);
         let path = nelix_stdx::path::expand_tilde(path);
@@ -254,4 +250,158 @@ pub(super) fn buffer_previous(
 
     goto_buffer(cx.editor, Direction::Backward, 1);
     Ok(())
+}
+
+pub(super) fn new_file(
+    cx: &mut compositor::Context,
+    _args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    cx.editor.new_file(Action::Replace);
+
+    Ok(())
+}
+
+pub(super) fn vsplit(
+    cx: &mut compositor::Context,
+    args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    if args.is_empty() {
+        split(cx.editor, Action::VerticalSplit);
+    } else {
+        open_impl(cx, args, Action::VerticalSplit)?;
+    }
+
+    Ok(())
+}
+
+pub(super) fn hsplit(
+    cx: &mut compositor::Context,
+    args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    if args.is_empty() {
+        split(cx.editor, Action::HorizontalSplit);
+    } else {
+        open_impl(cx, args, Action::HorizontalSplit)?;
+    }
+
+    Ok(())
+}
+
+pub(super) fn vsplit_new(
+    cx: &mut compositor::Context,
+    _args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    cx.editor.new_file(Action::VerticalSplit);
+
+    Ok(())
+}
+
+pub(super) fn hsplit_new(
+    cx: &mut compositor::Context,
+    _args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    cx.editor.new_file(Action::HorizontalSplit);
+
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MoveBufferOptions {
+    pub force: bool,
+}
+
+pub(super) fn move_buffer(
+    cx: &mut compositor::Context,
+    args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    let new_path: PathBuf = args.first().unwrap().into();
+    move_buffer_impl(cx, new_path, MoveBufferOptions { force: false })
+}
+
+pub(super) fn force_move_buffer(
+    cx: &mut compositor::Context,
+    args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    let new_path: PathBuf = args.first().unwrap().into();
+    move_buffer_impl(cx, new_path, MoveBufferOptions { force: true })
+}
+
+fn move_buffer_impl(
+    cx: &mut compositor::Context,
+    new_path: PathBuf,
+    options: MoveBufferOptions,
+) -> anyhow::Result<()> {
+    let doc = doc!(cx.editor);
+    let old_path = doc
+        .path()
+        .map(ToOwned::to_owned)
+        .context("Scratch buffer cannot be moved. Use :write instead")?;
+
+    // A bare file name has an empty parent, and `~` has to be expanded before it is checked.
+    let new_path = nelix_stdx::path::canonicalize(new_path);
+    // if new_path is a directory, append the original file name
+    // to move the file into that directory.
+    let new_path = old_path
+        .file_name()
+        .filter(|_| new_path.is_dir())
+        .map(|old_file_name| new_path.join(old_file_name))
+        .unwrap_or(new_path);
+
+    if old_path.exists()
+        && let Some(parent) = new_path.parent()
+        && !parent.exists()
+    {
+        if options.force {
+            std::fs::DirBuilder::new().recursive(true).create(parent)?;
+        } else {
+            bail!("can't move file, parent directory does not exist (use :mv! to create it)")
+        }
+    }
+
+    // A case-only rename on a case-insensitive filesystem names the same file, so compare
+    // file identity rather than paths.
+    if !options.force
+        && new_path.symlink_metadata().is_ok()
+        && !same_file::is_same_file(&old_path, &new_path).unwrap_or(false)
+    {
+        bail!("can't move file, destination exists (use :mv! to overwrite it)");
+    }
+
+    let operation = FileOperation::r#move(&old_path, &new_path);
+    files::run_operation(cx, operation).context("Could not move file")
 }
