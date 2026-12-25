@@ -33,8 +33,9 @@ pub(in crate::commands) fn execute_command(
 ) -> anyhow::Result<()> {
     if event == PromptEvent::Validate {
         return with_expanded_args(cx, args.to_owned(), cmd.signature, move |cx, args| {
-            args.and_then(|args| (cmd.fun)(cx, args, event))
-                .map_err(|err| anyhow!("'{}': {err}", cmd.name))
+            let result = args.and_then(|args| (cmd.fun)(cx, args, event));
+            cx.jobs.foreground.name_write_wait(cmd.name);
+            result.map_err(|err| anyhow!("'{}': {err}", cmd.name))
         });
     }
 

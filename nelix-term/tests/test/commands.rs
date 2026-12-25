@@ -10,6 +10,8 @@ mod options;
 mod reverse_selection_contents;
 mod rotate_selection_contents;
 mod shell;
+#[cfg(unix)]
+mod waiting;
 mod workspace_edit;
 mod write;
 

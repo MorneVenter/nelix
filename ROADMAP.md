@@ -4,7 +4,7 @@ This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
 **Status:** M1 is in progress. All [decisions](#decisions) are made.
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
@@ -235,14 +235,14 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
   - Notes: A full parse may take 3 seconds and an update 2. A failed update is followed by a full parse, and a text that is too slow is tried again at most once a minute. `Document::syntax` waits up to a second after an edit.
 - [x] **1.4.9** Waiting for a language server still freezes the editor in some commands.
   - Completed: 2026-12-24 in #7
-  - Notes: Completions are inserted at once, and edits such as imports follow when the server replies. The remaining waits are in 1.4.11.
+  - Notes: Completions are inserted at once, and edits such as imports follow when the server replies. The remaining waits were fixed in 1.4.11.
 - [x] **1.4.10** Shell commands and the debugger freeze the editor while they run.
   - Completed: 2026-12-24 in #7
-  - Notes: `Foreground` in `nelix-term/src/job/foreground.rs` holds back input while a program runs, and Esc or Ctrl-c stops it. The debugger was tested with a fake adapter only. The remaining waits are in 1.4.11.
-- [ ] **1.4.11** The editor still waits in a few places.
-  - Notes: Found while working on 1.4.9 and 1.4.10. `:wq`, `:q` and closing a buffer wait for formatting, code actions on save and file moves (`block_try_flush_writes` in `nelix-term/src/compositor.rs`). Formatting stops after 5 seconds. Make the wait cancelable with `Foreground`.
-  - Notes: External clipboard programs (`nelix-view/src/clipboard.rs`) and `%sh{}` in formatter arguments (`nelix-view/src/expansion.rs`) also block.
-  - Notes: `run_operation` in `nelix-term/src/commands/files.rs` should apply edits with `apply_edit_for`, so they are dropped if a document changed meanwhile.
+  - Notes: `Foreground` in `nelix-term/src/job/foreground.rs` holds back input while a program runs, and Esc or Ctrl-c stops it. The debugger was tested with a fake adapter only. The remaining waits were fixed in 1.4.11.
+- [x] **1.4.11** The editor still waits in a few places.
+  - Completed: 2026-12-25 in #23
+  - Notes: Quitting, closing and reloading wait with `Context::after_writes`, which Esc stops. Yanking runs in the background, and pasting and replacing can be stopped too. `%sh{}` in formatter arguments counts toward the 5 seconds for formatting.
+  - Notes: Other uses of a clipboard register, such as in prompts, searches, macros and `%reg{+}`, still block, but for 2 seconds at most.
 - [ ] **1.4.12** Settle the smaller finds of 1.4.7.
   - Notes: Left to fix: `:open` completion after a folder with spaces, completions that repeat a prefix such as `$` or `foo-`, and the order of global search results.
   - Notes: Not settled: `xy10p` pasting on one line, saving through a chain of symbolic links, and repositories with V3 pack files.

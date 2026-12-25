@@ -108,8 +108,7 @@ fn exit(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow:
             },
         )?;
     }
-    cx.block_try_flush_writes()?;
-    quit(cx, Args::default(), event)
+    quit_impl(cx, false)
 }
 
 fn force_exit(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> anyhow::Result<()> {
@@ -128,8 +127,7 @@ fn force_exit(cx: &mut compositor::Context, args: Args, event: PromptEvent) -> a
             },
         )?;
     }
-    cx.block_try_flush_writes()?;
-    quit(cx, Args::default(), event)
+    quit_impl(cx, false)
 }
 
 fn quit(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyhow::Result<()> {
@@ -139,15 +137,22 @@ fn quit(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyhow
         return Ok(());
     }
 
-    // last view and we have unsaved changes
-    if cx.editor.tree.views().count() == 1 {
-        buffers_remaining_impl(cx.editor)?
-    }
+    quit_impl(cx, false)
+}
 
-    cx.block_try_flush_writes()?;
-    cx.editor.close(view!(cx.editor).id);
-
-    Ok(())
+/// Closes the current view once everything is written.
+fn quit_impl(cx: &mut compositor::Context, force: bool) -> anyhow::Result<()> {
+    let view_id = view!(cx.editor).id;
+    cx.after_writes(move |cx| {
+        // last view and we have unsaved changes
+        if !force && cx.editor.tree.views().count() == 1 {
+            buffers_remaining_impl(cx.editor)?
+        }
+        if cx.editor.tree.contains(view_id) {
+            cx.editor.close(view_id);
+        }
+        Ok(())
+    })
 }
 
 fn force_quit(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyhow::Result<()> {
@@ -155,10 +160,7 @@ fn force_quit(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> 
         return Ok(());
     }
 
-    cx.block_try_flush_writes()?;
-    cx.editor.close(view!(cx.editor).id);
-
-    Ok(())
+    quit_impl(cx, true)
 }
 
 fn new_file(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyhow::Result<()> {
@@ -455,7 +457,7 @@ fn paste_clipboard_after(
         return Ok(());
     }
 
-    paste(cx.editor, '+', Paste::After, 1);
+    paste(cx.editor, cx.jobs, '+', Paste::After, 1);
     Ok(())
 }
 
@@ -468,7 +470,7 @@ fn paste_clipboard_before(
         return Ok(());
     }
 
-    paste(cx.editor, '+', Paste::Before, 1);
+    paste(cx.editor, cx.jobs, '+', Paste::Before, 1);
     Ok(())
 }
 
@@ -481,7 +483,7 @@ fn paste_primary_clipboard_after(
         return Ok(());
     }
 
-    paste(cx.editor, '*', Paste::After, 1);
+    paste(cx.editor, cx.jobs, '*', Paste::After, 1);
     Ok(())
 }
 
@@ -494,7 +496,7 @@ fn paste_primary_clipboard_before(
         return Ok(());
     }
 
-    paste(cx.editor, '*', Paste::Before, 1);
+    paste(cx.editor, cx.jobs, '*', Paste::Before, 1);
     Ok(())
 }
 
@@ -507,7 +509,7 @@ fn replace_selections_with_clipboard(
         return Ok(());
     }
 
-    replace_selections_with_register(cx.editor, '+', 1);
+    replace_selections_with_register(cx.editor, cx.jobs, '+', 1);
     Ok(())
 }
 
@@ -520,7 +522,7 @@ fn replace_selections_with_primary_clipboard(
         return Ok(());
     }
 
-    replace_selections_with_register(cx.editor, '*', 1);
+    replace_selections_with_register(cx.editor, cx.jobs, '*', 1);
     Ok(())
 }
 
@@ -690,8 +692,18 @@ fn reload(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyh
     }
 
     // An unfinished write would be lost, since it can read the text from the document later.
-    cx.block_try_flush_writes()?;
+    let target = focus(cx.editor);
+    cx.after_writes(move |cx| {
+        // A language server can show another document meanwhile, which must not lose its changes.
+        ensure!(
+            focus(cx.editor) == target,
+            "not reloaded, because another buffer was opened meanwhile"
+        );
+        reload_impl(cx)
+    })
+}
 
+fn reload_impl(cx: &mut compositor::Context) -> anyhow::Result<()> {
     let scrolloff = cx.editor.config().scrolloff;
     let trust_full = doc_trust_full(cx.editor);
     let (view, doc) = current!(cx.editor);
@@ -714,8 +726,10 @@ fn reload_all(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> 
     }
 
     // See `reload`.
-    cx.block_try_flush_writes()?;
+    cx.after_writes(reload_all_impl)
+}
 
+fn reload_all_impl(cx: &mut compositor::Context) -> anyhow::Result<()> {
     let scrolloff = cx.editor.config().scrolloff;
     let view_id = view!(cx.editor).id;
     let mut modified = Vec::new();

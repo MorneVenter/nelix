@@ -14,6 +14,7 @@ Key handling, commands, hooks and rendering all run on it.
 - Don't wait there for a language server, a process, the network or slow disk access. Existing `block_on` calls are debt, not precedent.
 - From a command, run a future with `cx.jobs.callback(...)` and apply the result in the callback. From a background task, return to the main loop with `job::dispatch(...)`, or `job::dispatch_blocking(...)` in synchronous code such as `finish_debounce`.
 - If later keys must act on the result, as after `|sort<ret>`, use `cx.jobs.foreground.start(...)`. It holds back input until the program is done and lets the user stop it. Code that runs several commands or keys in a loop must check `foreground.is_running()` after each one and `defer` the rest.
+- To act once everything is saved, as `:wq` does, use `cx.after_writes(...)`. It may run its closure after the command has returned.
 - Handle replies from a debug adapter with `editor.on_debugger_reply(...)`, which drops them if the session or the stop they are about is over.
 - Create, copy, move and delete files with `FileOperation`, which already does this and keeps documents and language servers up to date.
 - `Document::syntax` waits for the background parser, for up to a second after an edit. When drawing, use `Document::recent_syntax`.

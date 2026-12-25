@@ -46,6 +46,9 @@ Usability improvements:
 - Creating, renaming and deleting files no longer freezes the editor while a language server replies
 - Renaming a symbol, accepting a completion and running a code action no longer freeze it either. Imports for a completion are added when they arrive
 - Shell commands no longer freeze the editor. Press `Esc` or `Ctrl-c` to stop one, along with everything it started
+- Quitting, closing a buffer and reloading no longer freeze the editor while files are formatted, saved or moved. Press `Esc` or `Ctrl-c` to stop waiting and keep editing
+- A slow clipboard program no longer freezes the editor when yanking, pasting or replacing. Press `Esc` or `Ctrl-c` to stop a paste
+- `%sh{}` in the arguments of a formatter no longer freezes the editor
 - A slow or silent debug adapter no longer freezes the editor
 - A formatter that hangs no longer blocks saving or quitting. After 5 seconds the file is saved unformatted
 - Commands run from the command palette can open pickers and prompts
@@ -57,6 +60,8 @@ Fixes:
 - Selecting a surrounding pair works with the cursor on its opening bracket
 - Bad data from language servers, debug adapters or the environment no longer crashes the editor
 - Crashes with long prompts, snippets, repeated completions, very small windows and mappings that close the last window
+- Edits that a language server sends for a moved file are dropped if the text has changed meanwhile, instead of ending up in the wrong place
+- `:q` right after `:w` waits for the save instead of reporting unsaved changes
 - Reloading while a file is being saved no longer loses text, and one failed save no longer drops the others on exit
 - The diagnostic pickers leave out language servers whose diagnostics are turned off with `except-features` or `only-features`
 - An error while formatting a selection is shown

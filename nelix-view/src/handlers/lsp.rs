@@ -103,7 +103,8 @@ impl Display for ApplyEditErrorKind {
 /// The state of the open documents when an edit was requested, to tell whether it still fits.
 #[derive(Debug, Clone)]
 pub struct EditBasis {
-    doc: DocumentId,
+    /// The document that the edit was requested for, if it was for one.
+    doc: Option<DocumentId>,
     versions: HashMap<DocumentId, i32>,
 }
 
@@ -254,12 +255,12 @@ fn edited_documents(edit: &lsp::WorkspaceEdit) -> Vec<&nelix_lsp::Url> {
 }
 
 impl Editor {
-    /// Call this when requesting an edit from a language server for `doc`, and apply the edit with
-    /// [`Editor::apply_edit_for`].
-    pub fn edit_basis(&self, doc: DocumentId) -> EditBasis {
+    /// Call this when requesting an edit from a language server, and apply the edit with
+    /// [`Editor::apply_edit_for`]. `doc` is the document that the request is about, if any.
+    pub fn edit_basis(&self, doc: impl Into<Option<DocumentId>>) -> EditBasis {
         let versions = self.documents().map(|doc| (doc.id(), doc.version()));
         EditBasis {
-            doc,
+            doc: doc.into(),
             versions: versions.collect(),
         }
     }
@@ -281,7 +282,9 @@ impl Editor {
             kind: ApplyEditErrorKind::DocumentChanged,
             failed_change_idx,
         };
-        if !self.document(basis.doc).is_some_and(unchanged) {
+        if let Some(doc) = basis.doc
+            && !self.document(doc).is_some_and(unchanged)
+        {
             return Err(error(0));
         }
         for (i, url) in edited_documents(edit).into_iter().enumerate() {

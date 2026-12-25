@@ -35,6 +35,7 @@ fn next_step(
         let Some(request) = operation.ask(&server) else {
             continue;
         };
+        let basis = editor.edit_basis(None);
         return Ok(Some(followup(async move {
             let reply = request.await;
             move |editor: &mut Editor| {
@@ -42,8 +43,12 @@ fn next_step(
                     Ok(edit) => {
                         let edit = edit.unwrap_or_default();
                         let encoding = server.offset_encoding();
-                        if let Err(err) = editor.apply_workspace_edit(encoding, &edit) {
-                            log::error!("failed to apply workspace edit: {err:?}");
+                        if let Err(err) = editor.apply_edit_for(&basis, encoding, &edit) {
+                            editor.set_error(format!(
+                                "Could not make the edits from {}: {}",
+                                server.name(),
+                                err.kind
+                            ));
                         }
                     }
                     Err(err) => log::error!("no edits from {}: {err:?}", server.name()),

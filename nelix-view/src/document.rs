@@ -946,12 +946,14 @@ impl Document {
                 process.current_dir(doc_dir);
             }
 
+            let mut shell = expansion::DeferredShell::default();
             let args = match fmt_args
                 .iter()
                 .map(|content| {
                     expansion::expand(editor, Token::expand(content), &mut |cmd| {
-                        expansion::run_shell(editor, cmd)
+                        Ok(shell.defer(cmd))
                     })
+                    .map(Cow::into_owned)
                 })
                 .collect::<Result<Vec<_>, _>>()
             {
@@ -963,13 +965,18 @@ impl Document {
             };
 
             process
-                .args(args.iter().map(AsRef::as_ref))
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .kill_on_drop(true);
 
+            let shell_config = editor.config().shell.clone();
             let formatting_future = async move {
+                let outputs = shell.run(&shell_config).await.map_err(|err| {
+                    log::error!("Failed to expand formatter arguments: {err}");
+                    FormatterError::ExpansionFailed(err.to_string())
+                })?;
+                process.args(args.iter().map(|arg| outputs.fill_in(arg)));
                 let mut process = process
                     .spawn()
                     .map_err(|e| FormatterError::SpawningFailed {
@@ -2628,6 +2635,7 @@ pub enum FormatterError {
     InvalidUtf8Output,
     NonZeroExitStatus(Option<String>),
     TimedOut,
+    ExpansionFailed(String),
 }
 
 impl std::error::Error for FormatterError {}
@@ -2646,6 +2654,9 @@ impl Display for FormatterError {
                 write!(f, "Formatter exited with non zero exit status")
             }
             Self::TimedOut => write!(f, "Formatter took too long"),
+            Self::ExpansionFailed(err) => {
+                write!(f, "Failed to expand formatter arguments: {err}")
+            }
         }
     }
 }

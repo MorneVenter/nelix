@@ -33,14 +33,14 @@ fn config_with_key(mode: &str, commands: &str) -> anyhow::Result<Config> {
 }
 
 /// An editor whose keys are sent one part at a time, without waiting for it to be idle.
-struct Session {
-    app: Application,
+pub(super) struct Session {
+    pub app: Application,
     keys: UnboundedSender<std::io::Result<helpers::TerminalEvent>>,
     input: UnboundedReceiverStream<std::io::Result<helpers::TerminalEvent>>,
 }
 
 impl Session {
-    fn new(app: Application) -> Self {
+    pub fn new(app: Application) -> Self {
         let (keys, input) = tokio::sync::mpsc::unbounded_channel();
         Self {
             app,
@@ -49,7 +49,7 @@ impl Session {
         }
     }
 
-    fn type_keys(&self, keys: &str) -> anyhow::Result<()> {
+    pub fn type_keys(&self, keys: &str) -> anyhow::Result<()> {
         for key in nelix_view::input::parse_macro(keys)? {
             self.keys.send(Ok(helpers::key(key)))?;
         }
@@ -58,19 +58,19 @@ impl Session {
 
     /// Lets the editor run. Returns whether it became idle, which it never does while it waits for
     /// a program.
-    async fn run_for(&mut self, time: Duration) -> bool {
+    pub async fn run_for(&mut self, time: Duration) -> bool {
         let idle = self.app.event_loop_until_idle(&mut self.input);
         tokio::time::timeout(time, idle).await.is_ok()
     }
 
     /// Lets the editor run until it has finished everything.
-    async fn run(&mut self) {
+    pub async fn run(&mut self) {
         assert!(self.run_for(Duration::from_secs(30)).await, "still busy");
     }
 
     /// Presses `key` until the editor is no longer waiting for a program. It has no effect until
     /// the editor has shown that it waits.
-    async fn stop_with(&mut self, key: &str) -> anyhow::Result<()> {
+    pub async fn stop_with(&mut self, key: &str) -> anyhow::Result<()> {
         let started = Instant::now();
         while !self.run_for(Duration::from_millis(400)).await {
             assert!(started.elapsed() < Duration::from_secs(30), "still running");
@@ -79,11 +79,11 @@ impl Session {
         Ok(())
     }
 
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         doc!(self.app.editor).text().to_string()
     }
 
-    fn status(&self) -> String {
+    pub fn status(&self) -> String {
         let status = self.app.editor.get_status();
         status.map_or_else(String::new, |(message, _)| message.to_string())
     }

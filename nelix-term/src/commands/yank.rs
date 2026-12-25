@@ -1,6 +1,7 @@
 //! Copying to, pasting from and replacing with registers and the clipboard.
 
 use super::*;
+use crate::job::Finish;
 
 // Yank / Paste
 
@@ -218,28 +219,29 @@ pub(crate) fn paste_bracketed_value(cx: &mut Context, contents: String) {
 }
 
 pub(super) fn paste_clipboard_after(cx: &mut Context) {
-    paste(cx.editor, '+', Paste::After, cx.count());
+    paste(cx.editor, cx.jobs, '+', Paste::After, cx.count());
     exit_select_mode(cx);
 }
 
 pub(super) fn paste_clipboard_before(cx: &mut Context) {
-    paste(cx.editor, '+', Paste::Before, cx.count());
+    paste(cx.editor, cx.jobs, '+', Paste::Before, cx.count());
     exit_select_mode(cx);
 }
 
 pub(super) fn paste_primary_clipboard_after(cx: &mut Context) {
-    paste(cx.editor, '*', Paste::After, cx.count());
+    paste(cx.editor, cx.jobs, '*', Paste::After, cx.count());
     exit_select_mode(cx);
 }
 
 pub(super) fn paste_primary_clipboard_before(cx: &mut Context) {
-    paste(cx.editor, '*', Paste::Before, cx.count());
+    paste(cx.editor, cx.jobs, '*', Paste::Before, cx.count());
     exit_select_mode(cx);
 }
 
 pub(super) fn replace_with_yanked(cx: &mut Context) {
     replace_selections_with_register(
         cx.editor,
+        cx.jobs,
         cx.register
             .unwrap_or(cx.editor.config().default_yank_register),
         cx.count(),
@@ -247,18 +249,64 @@ pub(super) fn replace_with_yanked(cx: &mut Context) {
     exit_select_mode(cx);
 }
 
-pub(crate) fn replace_selections_with_register(editor: &mut Editor, register: char, count: usize) {
-    let Some(values) = editor
-        .registers
-        .read(register, editor)
-        .filter(|values| values.len() > 0)
-    else {
+/// Reads `register` and passes its values to `apply`. If that takes a program, this returns first,
+/// and later input is held back until the program is done.
+fn with_register(
+    editor: &mut Editor,
+    jobs: &mut Jobs,
+    register: char,
+    apply: impl FnOnce(&mut Editor, Vec<String>) + Send + 'static,
+) {
+    let Some(contents) = editor.registers.fetch_clipboard(register) else {
+        let values = editor.registers.read(register, editor);
+        let values = values.map(|values| values.map(Cow::into_owned).collect());
+        apply(editor, values.unwrap_or_default());
+        return;
+    };
+    let target = focus(editor);
+    jobs.foreground
+        .start("read the clipboard".to_owned(), move |_| async move {
+            let contents = contents.await;
+            let finish: Finish = Box::new(move |compositor, cx| {
+                // A completion that was requested earlier may have opened. It relies on the text
+                // staying as it is.
+                if let Some(view) = compositor.find::<ui::EditorView>() {
+                    view.clear_completion(cx.editor);
+                }
+                // A language server can show another document meanwhile.
+                if focus(cx.editor) != target {
+                    cx.editor
+                        .set_error("Not pasted, because another buffer was opened meanwhile");
+                    return;
+                }
+                let values = cx.editor.registers.clipboard_values(register, contents);
+                let values = values.map(Cow::into_owned).collect();
+                apply(cx.editor, values);
+                ui::EditorView::finish_edit(cx.editor);
+            });
+            Ok(finish)
+        });
+}
+
+pub(crate) fn replace_selections_with_register(
+    editor: &mut Editor,
+    jobs: &mut Jobs,
+    register: char,
+    count: usize,
+) {
+    with_register(editor, jobs, register, move |editor, values| {
+        replace_selections(editor, &values, count)
+    });
+}
+
+fn replace_selections(editor: &mut Editor, values: &[String], count: usize) {
+    let Some(last) = values.last() else {
         return;
     };
     let scrolloff = editor.config().scrolloff;
     let (view, doc) = current_ref!(editor);
 
-    let map_value = |value: &Cow<str>| {
+    let map_value = |value: &str| {
         let value = LINE_ENDING_REGEX.replace_all(value, doc.line_ending.as_str());
         let mut out = Tendril::from(value.as_ref());
         for _ in 1..count {
@@ -266,14 +314,8 @@ pub(crate) fn replace_selections_with_register(editor: &mut Editor, register: ch
         }
         out
     };
-    let mut values_rev = values.rev().peekable();
-    // `values` is asserted to have at least one entry above.
-    let last = values_rev.peek().unwrap();
     let repeat = std::iter::repeat(map_value(last));
-    let mut values = values_rev
-        .rev()
-        .map(|value| map_value(&value))
-        .chain(repeat);
+    let mut values = values.iter().map(|value| map_value(value)).chain(repeat);
     let selection = doc.selection(view.id);
     let transaction = Transaction::change_by_selection(doc.text(), selection, |range| {
         if !range.is_empty() {
@@ -291,28 +333,34 @@ pub(crate) fn replace_selections_with_register(editor: &mut Editor, register: ch
 }
 
 pub(super) fn replace_selections_with_clipboard(cx: &mut Context) {
-    replace_selections_with_register(cx.editor, '+', cx.count());
+    replace_selections_with_register(cx.editor, cx.jobs, '+', cx.count());
     exit_select_mode(cx);
 }
 
 pub(super) fn replace_selections_with_primary_clipboard(cx: &mut Context) {
-    replace_selections_with_register(cx.editor, '*', cx.count());
+    replace_selections_with_register(cx.editor, cx.jobs, '*', cx.count());
     exit_select_mode(cx);
 }
 
-pub(crate) fn paste(editor: &mut Editor, register: char, pos: Paste, count: usize) {
-    let Some(values) = editor.registers.read(register, editor) else {
-        return;
-    };
-    let values: Vec<_> = values.map(|value| value.to_string()).collect();
-
-    let (view, doc) = current!(editor);
-    paste_impl(&values, doc, view, pos, count, editor.mode);
+pub(crate) fn paste(
+    editor: &mut Editor,
+    jobs: &mut Jobs,
+    register: char,
+    pos: Paste,
+    count: usize,
+) {
+    // The caller can leave select mode before the values are there.
+    let mode = editor.mode;
+    with_register(editor, jobs, register, move |editor, values| {
+        let (view, doc) = current!(editor);
+        paste_impl(&values, doc, view, pos, count, mode);
+    });
 }
 
 pub(super) fn paste_after(cx: &mut Context) {
     paste(
         cx.editor,
+        cx.jobs,
         cx.register
             .unwrap_or(cx.editor.config().default_yank_register),
         Paste::After,
@@ -324,6 +372,7 @@ pub(super) fn paste_after(cx: &mut Context) {
 pub(super) fn paste_before(cx: &mut Context) {
     paste(
         cx.editor,
+        cx.jobs,
         cx.register
             .unwrap_or(cx.editor.config().default_yank_register),
         Paste::Before,

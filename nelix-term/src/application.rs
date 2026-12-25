@@ -317,6 +317,7 @@ impl Application {
         S: Stream<Item = std::io::Result<TerminalEvent>> + Unpin,
     {
         loop {
+            self.finish_waiting_for_writes().await;
             if self.editor.should_close() {
                 return false;
             }
@@ -395,19 +396,10 @@ impl Application {
                 if self.jobs.foreground.has_lent_terminal() {
                     self.compositor.need_full_redraw();
                 }
-                let mut cx = crate::compositor::Context {
-                    editor: &mut self.editor,
-                    jobs: &mut self.jobs,
-                    scroll: None,
-                };
-                match result {
-                    Ok(finish) => finish(&mut self.compositor, &mut cx),
+                self.stop_waiting(|compositor, cx| match result {
+                    Ok(finish) => finish(compositor, cx),
                     Err(err) => cx.editor.set_error(err.to_string()),
-                }
-                Foreground::resume(&mut self.compositor, &mut cx);
-                if self.editor.should_close() {
-                    return;
-                }
+                });
             }
             Progress::Tick => {
                 if !self.jobs.foreground.is_shown() {
@@ -422,6 +414,31 @@ impl Application {
             Progress::TerminalLent => return,
         }
         self.render().await;
+    }
+
+    /// Goes on with what waits for writes, if they are done.
+    async fn finish_waiting_for_writes(&mut self) {
+        while !self.editor.should_close()
+            && !self.jobs.is_writing(&self.editor)
+            && let Some(finish) = self.jobs.foreground.writes_done()
+        {
+            self.stop_waiting(finish);
+            self.render().await;
+        }
+    }
+
+    /// Runs `finish`, and then what was held back while the editor was waiting.
+    fn stop_waiting(
+        &mut self,
+        finish: impl FnOnce(&mut Compositor, &mut crate::compositor::Context),
+    ) {
+        let mut cx = crate::compositor::Context {
+            editor: &mut self.editor,
+            jobs: &mut self.jobs,
+            scroll: None,
+        };
+        finish(&mut self.compositor, &mut cx);
+        Foreground::resume(&mut self.compositor, &mut cx);
     }
 
     pub fn handle_config_events(&mut self, config_event: ConfigEvent) {
@@ -643,6 +660,7 @@ impl Application {
             Ok(event) => event,
             Err(err) => {
                 self.editor.set_error(err.to_string());
+                self.jobs.foreground.write_failed(err);
                 return;
             }
         };
@@ -1436,7 +1454,7 @@ impl Application {
 
         if let Err(err) = self
             .jobs
-            .finish(&mut self.editor, Some(&mut self.compositor))
+            .finish(&mut self.editor, &mut self.compositor)
             .await
         {
             log::error!("Error executing job: {}", err);
@@ -1447,6 +1465,8 @@ impl Application {
             log::error!("Error writing: {}", err);
             errs.push(err);
         }
+
+        self.editor.registers.finish_clipboard_writes().await;
 
         self.editor.close_language_servers(None).await;
 
