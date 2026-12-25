@@ -5,6 +5,7 @@ on:
   push: # also check master after a merge, which fills the caches that pull requests read
     branches: [master]
   workflow_dispatch:
+  workflow_call: # the release workflow runs these too
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
