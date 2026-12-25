@@ -3,14 +3,14 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 and M2 are done and M3 is next. All [decisions](#decisions) are made.
+**Status:** M1 to M3 are done and M4 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
 | [M1: Stabilize and modernize](#m1-stabilize-and-modernize) | A clean, fast, current base to build on | None | Done |
 | [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Done |
-| [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Not started |
+| [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Done |
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Not started |
 | [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Not started |
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Not started |
@@ -359,31 +359,53 @@ nothing read them. Upstream request: [helix#1840](https://github.com/helix-edito
 
 **Goal:** buffers stay in step with the files on disk, and unsaved work is never lost.
 
-**Where we are now:** files reload only through `:reload` and `:reload-all`.
-Saving over a file changed elsewhere is blocked, but nothing warns about it
-earlier. Language servers hear only about changes Nelix makes itself. Upstream
+**Where we started:** files reloaded only through `:reload` and `:reload-all`.
+Saving over a file changed elsewhere was blocked, but nothing warned about it
+earlier. Language servers heard only about changes Nelix made itself. Upstream
 request: [helix#1125](https://github.com/helix-editor/helix/issues/1125).
+
+**What is left:** nothing.
 
 ### 3.1 Watching files
 
-- [ ] **3.1.1** Add a file watcher service that other features can subscribe to.
-- [ ] **3.1.2** Watch open files, including through symlinks and when another program replaces the file while saving.
-- [ ] **3.1.3** Combine bursts of changes, such as a branch switch, and ignore Nelix's own saves.
-- [ ] **3.1.4** Fall back to checking on focus and at intervals where notifications don't work.
+- [x] **3.1.1** Add a file watcher service that other features can subscribe to.
+  - Completed: 2026-12-25 in #28
+  - Notes: `FileWatcher` in `nelix-view`. The file tree can subscribe to it too.
+- [x] **3.1.2** Watch open files, including through symlinks and when another program replaces the file while saving.
+  - Completed: 2026-12-25 in #28
+- [x] **3.1.3** Combine bursts of changes, such as a branch switch, and ignore Nelix's own saves.
+  - Completed: 2026-12-25 in #28
+  - Notes: Changes are collected until there were none for 100 ms, for a second at most.
+- [x] **3.1.4** Fall back to checking on focus and at intervals where notifications don't work.
+  - Completed: 2026-12-25 in #28
+  - Notes: Every 5 seconds. Not tried on a real network drive.
 
 ### 3.2 Reloading
 
-- [ ] **3.2.1** Reload unmodified buffers, keeping cursors, scroll position, folds and undo history.
-- [ ] **3.2.2** Compare file contents, so a changed timestamp alone does nothing.
-- [ ] **3.2.3** Mark buffers that conflict with the disk and offer the D10 choices.
-- [ ] **3.2.4** Handle files that are deleted, moved or changed to read-only (D12).
-- [ ] **3.2.5** Work correctly with auto-save, so it never overwrites an outside change.
+- [x] **3.2.1** Reload unmodified buffers, keeping cursors, scroll position, folds and undo history.
+  - Completed: 2026-12-25 in #28
+  - Notes: A reload is one step in the undo history.
+- [x] **3.2.2** Compare file contents, so a changed timestamp alone does nothing.
+  - Completed: 2026-12-25 in #28
+- [x] **3.2.3** Mark buffers that conflict with the disk and offer the D10 choices.
+  - Completed: 2026-12-25 in #28
+  - Notes: The choices open when `:w` is refused, so nothing pops up while typing. `:w!` and `:reload` skip them.
+- [x] **3.2.4** Handle files that are deleted, moved or changed to read-only (D12).
+  - Completed: 2026-12-25 in #28
+  - Notes: A file that was moved counts as deleted at its old place.
+- [x] **3.2.5** Work correctly with auto-save, so it never overwrites an outside change.
+  - Completed: 2026-12-25 in #28
 
 ### 3.3 Integration
 
-- [ ] **3.3.1** Tell language servers about changes made outside Nelix.
-- [ ] **3.3.2** Refresh git markers and the branch name after outside git commands.
-- [ ] **3.3.3** Document the behavior in the book.
+- [x] **3.3.1** Tell language servers about changes made outside Nelix.
+  - Completed: 2026-12-25 in #28
+  - Notes: Relative patterns, which Nelix claimed to support but ignored, work too.
+- [x] **3.3.2** Refresh git markers and the branch name after outside git commands.
+  - Completed: 2026-12-25 in #28
+- [x] **3.3.3** Document the behavior in the book.
+  - Completed: 2026-12-25 in #28
+  - Notes: `book/src/outside-changes.md`.
 
 **Done when**
 
