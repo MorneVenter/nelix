@@ -63,6 +63,7 @@ parking_lot.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+winapi-util = "0.1"
 clipboard-win = { version = "5.4", features = ["std"] }
 crossterm = { version = "0.29", optional = true }
 

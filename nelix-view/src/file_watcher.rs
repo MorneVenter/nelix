@@ -268,11 +268,13 @@ fn folder_id(folder: &Path) -> FolderId {
         let metadata = folder.metadata().ok()?;
         Some((metadata.dev(), metadata.ino()))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        let created = folder.metadata().ok()?.created().ok()?;
-        let time = created.duration_since(std::time::UNIX_EPOCH).ok()?;
-        Some((time.as_secs(), time.subsec_nanos().into()))
+        use winapi_util::{Handle, file};
+        let information = file::information(Handle::from_path_any(folder).ok()?).ok()?;
+        // The time alone can be the same if a folder is replaced quickly, and some file systems
+        // have no useful index.
+        Some((information.file_index(), information.creation_time()?))
     }
 }
 

@@ -2305,6 +2305,7 @@ dependencies = [
  "tokio-stream",
  "toml",
  "trash",
+ "winapi-util",
 ]
 
 [[package]]
