@@ -6,7 +6,8 @@ use super::{REPOSITORY, Version};
 
 const HOMEPAGE: &str = "https://morneventer.github.io/nelix/";
 const WINGET_ID: &str = "MorneVenter.Nelix";
-const WINGET_SCHEMA: &str = "1.12.0";
+/// Not the latest, because `winget validate` complains about versions that it doesn't know yet.
+const WINGET_SCHEMA: &str = "1.9.0";
 
 /// Checksums by file name.
 type Sums = BTreeMap<String, String>;

@@ -132,14 +132,15 @@ jobs:
           target: ${{ matrix.target }}
 
       # Only the built grammars, without their sources. There is no fallback to an older cache,
-      # which could contain grammars that were removed or built differently.
+      # which could contain grammars that were removed or built differently. Raise the number in
+      # the key after changing a compiler setting in this file.
       - uses: actions/cache@v6
         id: grammars
         with:
           path: |
             runtime/grammars/*
             !runtime/grammars/sources
-          key: release-grammars-${{ matrix.os }}-${{ matrix.target }}-${{ hashFiles('languages.toml', 'nelix-loader/src/grammar.rs', '.github/workflows/release.yml') }}
+          key: release-grammars-1-${{ matrix.os }}-${{ matrix.target }}-${{ hashFiles('languages.toml', 'nelix-loader/src/grammar.rs') }}
 
       - name: Build
         run: |
@@ -420,12 +421,19 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          $env:Path += ";$env:LOCALAPPDATA\Microsoft\WindowsApps"
+          # The Arm runners don't have it.
+          if (-not (Get-Command winget -ErrorAction Ignore)) {
+            Install-Module Microsoft.WinGet.Client -Force
+            Repair-WinGetPackageManager -Latest -Force
+          }
+          winget --version
           winget validate --manifest dist/channels/winget --disable-interactivity
           Copy-Item -Recurse dist/channels/winget try-winget
           $installer = 'try-winget/MorneVenter.Nelix.installer.yaml'
-          (Get-Content $installer) -replace 'https://github.com/.*/releases/download/[^/]+/', 'http://localhost:8000/' |
+          (Get-Content $installer) -replace 'https://github.com/.*/releases/download/[^/]+/', 'http://127.0.0.1:8000/' |
             Set-Content $installer
-          $server = Start-Process python -ArgumentList '-m', 'http.server', '8000', '--bind', 'localhost', '--directory', 'dist' -PassThru
+          $server = Start-Process python -ArgumentList '-m', 'http.server', '8000', '--bind', '127.0.0.1', '--directory', 'dist' -PassThru
           try {
             winget settings --enable LocalManifestFiles
             winget install --manifest try-winget --accept-package-agreements --accept-source-agreements --disable-interactivity
