@@ -28,11 +28,17 @@ pub struct Context<'a> {
 }
 
 impl Context<'_> {
-    /// Waits on all pending jobs, and then tries to flush all pending write
-    /// operations for all documents.
-    pub fn block_try_flush_writes(&mut self) -> anyhow::Result<()> {
-        tokio::task::block_in_place(|| nelix_lsp::block_on(self.jobs.finish(self.editor, None)))?;
-        tokio::task::block_in_place(|| nelix_lsp::block_on(self.editor.flush_writes()))?;
+    /// Runs `then` once all pending jobs and writes are done: at once if there are none, and
+    /// otherwise from the event loop, after this returns. An error of `then` or of a write is
+    /// returned or shown, respectively.
+    pub fn after_writes(
+        &mut self,
+        then: impl FnOnce(&mut Context) -> anyhow::Result<()> + 'static,
+    ) -> anyhow::Result<()> {
+        if !self.jobs.is_writing(self.editor) {
+            return then(self);
+        }
+        self.jobs.foreground.after_writes(|_, cx| then(cx));
         Ok(())
     }
 }

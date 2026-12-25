@@ -190,17 +190,6 @@ impl Context<'_> {
     pub fn count(&self) -> usize {
         self.count.map_or(1, |v| v.get())
     }
-
-    /// Waits on all pending jobs, and then tries to flush all pending write
-    /// operations for all documents.
-    pub fn block_try_flush_writes(&mut self) -> anyhow::Result<()> {
-        compositor::Context {
-            editor: self.editor,
-            jobs: self.jobs,
-            scroll: None,
-        }
-        .block_try_flush_writes()
-    }
 }
 
 #[inline]
@@ -1751,6 +1740,12 @@ fn select_mode(cx: &mut Context) {
     cx.editor.mode = Mode::Select;
 }
 
+/// The focused view and its document, to notice after waiting whether they are still the same.
+fn focus(editor: &Editor) -> (ViewId, DocumentId) {
+    let view = view!(editor);
+    (view.id, view.doc)
+}
+
 fn exit_select_mode(cx: &mut Context) {
     if cx.editor.mode == Mode::Select {
         cx.editor.mode = Mode::Normal;
@@ -2595,8 +2590,19 @@ fn suspend(_cx: &mut Context) {
         if is_session_leader {
             return;
         }
-        _cx.block_try_flush_writes().ok();
-        signal_hook::low_level::raise(signal_hook::consts::signal::SIGTSTP).unwrap();
+        // The shell should see what was written.
+        let mut cx = compositor::Context {
+            editor: _cx.editor,
+            jobs: _cx.jobs,
+            scroll: None,
+        };
+        let result = cx.after_writes(|_| {
+            signal_hook::low_level::raise(signal_hook::consts::signal::SIGTSTP)?;
+            Ok(())
+        });
+        if let Err(err) = result {
+            cx.editor.set_error(err.to_string());
+        }
     }
 }
 

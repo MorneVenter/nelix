@@ -54,12 +54,15 @@ pub(super) fn buffer_close_by_ids_impl(
     doc_ids: &[DocumentId],
     force: bool,
 ) -> anyhow::Result<()> {
-    cx.block_try_flush_writes()?;
+    let doc_ids = doc_ids.to_vec();
+    cx.after_writes(move |cx| close_buffers(cx.editor, &doc_ids, force))
+}
 
+fn close_buffers(editor: &mut Editor, doc_ids: &[DocumentId], force: bool) -> anyhow::Result<()> {
     let (modified_ids, modified_names): (Vec<_>, Vec<_>) = doc_ids
         .iter()
         .filter_map(|&doc_id| {
-            if let Err(CloseError::BufferModified(name)) = cx.editor.close_document(doc_id, force) {
+            if let Err(CloseError::BufferModified(name)) = editor.close_document(doc_id, force) {
                 Some((doc_id, name))
             } else {
                 None
@@ -68,11 +71,11 @@ pub(super) fn buffer_close_by_ids_impl(
         .unzip();
 
     if let Some(first) = modified_ids.first() {
-        let current = doc!(cx.editor);
+        let current = doc!(editor);
         // If the current document is unmodified, and there are modified
         // documents, switch focus to the first modified doc.
         if !modified_ids.contains(&current.id()) {
-            cx.editor.switch(*first, Action::Replace);
+            editor.switch(*first, Action::Replace);
         }
         bail!(
             "{} unsaved buffer{} remaining: {:?}",

@@ -251,8 +251,7 @@ pub(super) fn write_quit(
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
         },
     )?;
-    cx.block_try_flush_writes()?;
-    quit(cx, Args::default(), event)
+    quit_impl(cx, false)
 }
 
 pub(super) fn force_write_quit(
@@ -273,8 +272,7 @@ pub(super) fn force_write_quit(
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
         },
     )?;
-    cx.block_try_flush_writes()?;
-    force_quit(cx, Args::default(), event)
+    quit_impl(cx, true)
 }
 
 /// Results in an error if there are modified buffers remaining and sets editor
@@ -480,7 +478,7 @@ pub(super) fn write_all_quit(
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
         },
     )?;
-    quit_all_impl(cx, false)
+    quit_all_impl(cx, false, None)
 }
 
 pub(super) fn force_write_all_quit(
@@ -500,22 +498,33 @@ pub(super) fn force_write_all_quit(
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
         },
     );
-    quit_all_impl(cx, true)
+    quit_all_impl(cx, true, None)
 }
 
-pub(super) fn quit_all_impl(cx: &mut compositor::Context, force: bool) -> anyhow::Result<()> {
-    cx.block_try_flush_writes()?;
-    if !force {
-        buffers_remaining_impl(cx.editor)?;
-    }
+/// Closes all views once everything is written, and then sets the exit code.
+pub(super) fn quit_all_impl(
+    cx: &mut compositor::Context,
+    force: bool,
+    exit_code: Option<i32>,
+) -> anyhow::Result<()> {
+    cx.after_writes(move |cx| {
+        if !force {
+            buffers_remaining_impl(cx.editor)?;
+        }
 
-    // close all views
-    let views: Vec<_> = cx.editor.tree.views().map(|(view, _)| view.id).collect();
-    for view_id in views {
-        cx.editor.close(view_id);
-    }
+        // close all views
+        let views: Vec<_> = cx.editor.tree.views().map(|(view, _)| view.id).collect();
+        for view_id in views {
+            cx.editor.close(view_id);
+        }
 
-    Ok(())
+        // Set the code after quitting, otherwise a failed :cq can make :q! fail with the wrong
+        // exit code
+        if let Some(exit_code) = exit_code {
+            cx.editor.exit_code = exit_code;
+        }
+        Ok(())
+    })
 }
 
 pub(super) fn quit_all(
@@ -527,7 +536,7 @@ pub(super) fn quit_all(
         return Ok(());
     }
 
-    quit_all_impl(cx, false)
+    quit_all_impl(cx, false, None)
 }
 
 pub(super) fn force_quit_all(
@@ -539,7 +548,7 @@ pub(super) fn force_quit_all(
         return Ok(());
     }
 
-    quit_all_impl(cx, true)
+    quit_all_impl(cx, true, None)
 }
 
 pub(super) fn cquit(
@@ -556,10 +565,7 @@ pub(super) fn cquit(
         .and_then(|code| code.parse::<i32>().ok())
         .unwrap_or(1);
 
-    // Set the code after quitting, otherwise a failed :cq can make :q! fail with the wrong exit code
-    quit_all_impl(cx, false)?;
-    cx.editor.exit_code = exit_code;
-    Ok(())
+    quit_all_impl(cx, false, Some(exit_code))
 }
 
 pub(super) fn force_cquit(
@@ -575,7 +581,5 @@ pub(super) fn force_cquit(
         .first()
         .and_then(|code| code.parse::<i32>().ok())
         .unwrap_or(1);
-    cx.editor.exit_code = exit_code;
-
-    quit_all_impl(cx, true)
+    quit_all_impl(cx, true, Some(exit_code))
 }

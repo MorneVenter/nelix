@@ -1,0 +1,106 @@
+//! Waiting for writes and the arguments of formatters without blocking the editor.
+
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+
+use super::{shell::Session, *};
+
+/// Long enough for the editor to show that it waits.
+const A_WHILE: Duration = Duration::from_millis(500);
+
+/// An editor with a file that is formatted when it is saved.
+fn with_formatter(file: &Path, formatter: &str) -> anyhow::Result<Session> {
+    let languages = format!(
+        r#"
+        [[language]]
+        name = "rust"
+        auto-format = true
+        formatter = {formatter}
+        "#
+    );
+    let app = AppBuilder::new()
+        .with_file(file, None)
+        .with_lang_loader(test_syntax_loader(Some(languages)))
+        .build()?;
+    Ok(Session::new(app))
+}
+
+fn rust_file() -> std::io::Result<tempfile::NamedTempFile> {
+    tempfile::Builder::new().suffix(".rs").tempfile()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn quitting_can_be_stopped_while_a_file_is_formatted() -> anyhow::Result<()> {
+    for command in [":wq", ":x", ":w<ret>:bc", ":wqa"] {
+        let file = rust_file()?;
+        let mut session = with_formatter(file.path(), r#"{ command = "sleep", args = ["60"] }"#)?;
+        // What is typed after the command is meant for what comes after the wait.
+        session.type_keys(&format!("ihello<esc>{command}<ret>itoo late<esc>"))?;
+        assert!(!session.run_for(A_WHILE).await, "{command} did not wait");
+        assert!(session.app.editor.write_count == 0);
+
+        session.type_keys("<esc>")?;
+        assert!(session.run_for(Duration::from_secs(3)).await);
+        assert!(!session.app.editor.should_close(), "{command}");
+        assert_eq!(session.text().trim_end(), "hello", "{command}");
+        assert!(session.status().contains("Stopped waiting"), "{command}");
+
+        // The editor can be used, and the file is still saved.
+        session.type_keys("iX<esc>")?;
+        session.run().await;
+        assert!(session.text().contains('X'), "{command}");
+        let started = Instant::now();
+        while file.as_file().metadata()?.len() == 0 {
+            assert!(started.elapsed() < Duration::from_secs(20), "not saved");
+            session.type_keys("<esc>")?;
+            session.run_for(A_WHILE).await;
+        }
+        let saved = std::fs::read_to_string(file.path())?;
+        assert_eq!(saved, session.text(), "{command}");
+    }
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn keys_typed_while_a_buffer_closes_go_to_the_next_one() -> anyhow::Result<()> {
+    let mut file = rust_file()?;
+    let formatter = r#"{ command = "sh", args = ["-c", "sleep 0.4; echo formatted"] }"#;
+    let mut session = with_formatter(file.path(), formatter)?;
+    session.type_keys("ihello<esc>:w<ret>:bc<ret>inext<esc>")?;
+    session.run().await;
+    assert_eq!(session.text().trim_end(), "next");
+    assert_file_has_content(&mut file, "formatted\n")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_save_keeps_the_editor_open_and_names_the_command() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let file = dir.path().join("missing").join("file.rs");
+    let formatter = r#"{ command = "sh", args = ["-c", "sleep 0.4; echo formatted"] }"#;
+    let mut session = with_formatter(&file, formatter)?;
+    session.type_keys("ihello<esc>:wq<ret>")?;
+    session.run().await;
+    assert!(!session.app.editor.should_close());
+    let status = session.status();
+    assert!(status.contains("'write-quit': can't save file"), "{status}");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn shell_expansions_for_a_formatter_do_not_block() -> anyhow::Result<()> {
+    let mut file = rust_file()?;
+    let formatter = r#"{ command = "sh", args = ["-c", "echo %sh{sleep 2; echo %{language}}"] }"#;
+    let mut session = with_formatter(file.path(), formatter)?;
+    let started = Instant::now();
+    session.type_keys("ihello<esc>:w<ret>")?;
+    session.run_for(Duration::from_millis(200)).await;
+    assert!(started.elapsed() < Duration::from_millis(1500), "blocked");
+
+    // Quitting waits for the save.
+    session.type_keys(":q<ret>")?;
+    session.run().await;
+    assert!(session.app.editor.should_close(), "{}", session.status());
+    assert_file_has_content(&mut file, "rust\n")
+}

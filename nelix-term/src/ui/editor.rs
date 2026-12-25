@@ -987,10 +987,16 @@ impl EditorView {
             // Commands like `:reload` or `:sh` need the file that `:write` before them writes in
             // the background.
             if let Some(commands::MappableCommand::Typable { .. }) = commands.as_slice().first()
-                && (cxt.editor.write_count > 0 || !cxt.jobs.wait_futures.is_empty())
-                && let Err(err) = cxt.block_try_flush_writes()
+                && cxt.jobs.is_writing(cxt.editor)
             {
-                cxt.editor.set_error(err.to_string());
+                let rest = commands.collect();
+                let rest = Self::continuation(cxt, move |view, cxt| {
+                    view.run_commands(rest, last_mode, cxt)
+                });
+                cxt.jobs.foreground.after_writes(|compositor, cx| {
+                    rest(compositor, cx);
+                    Ok(())
+                });
                 return;
             }
 
@@ -1009,8 +1015,20 @@ impl EditorView {
         cxt: &mut commands::Context,
         rest: impl FnOnce(&mut Self, &mut commands::Context) + 'static,
     ) {
+        let rest = Self::continuation(cxt, rest);
+        cxt.jobs.foreground.defer(rest);
+    }
+
+    /// Makes `rest`, the remainder of what a key does, callable outside of the key's handler.
+    fn continuation<F>(
+        cxt: &commands::Context,
+        rest: F,
+    ) -> impl FnOnce(&mut crate::compositor::Compositor, &mut Context) + use<F>
+    where
+        F: FnOnce(&mut Self, &mut commands::Context) + 'static,
+    {
         let (count, register) = (cxt.count, cxt.register);
-        cxt.jobs.foreground.defer(move |compositor, cx| {
+        move |compositor, cx| {
             let Some(view) = compositor.find::<Self>() else {
                 return;
             };
@@ -1035,7 +1053,7 @@ impl EditorView {
             for callback in callbacks {
                 callback(compositor, cx);
             }
-        });
+        }
     }
 
     /// Scrolls to the cursor and commits an undo step, as after every key.

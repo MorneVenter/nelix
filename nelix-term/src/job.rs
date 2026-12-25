@@ -107,7 +107,7 @@ impl Jobs {
     }
 
     pub fn handle_callback(
-        &self,
+        &mut self,
         editor: &mut Editor,
         compositor: &mut Compositor,
         call: anyhow::Result<Option<Callback>>,
@@ -127,6 +127,7 @@ impl Jobs {
             },
             Err(e) => {
                 editor.set_error(format!("Async job failed: {}", e));
+                self.foreground.write_failed(e);
                 None
             }
         }
@@ -146,11 +147,16 @@ impl Jobs {
         }
     }
 
-    /// Blocks until all the jobs that need to be waited on are done.
+    /// Whether a job or write is pending that has to be done before the editor exits.
+    pub fn is_writing(&self, editor: &Editor) -> bool {
+        editor.write_count > 0 || !self.wait_futures.is_empty()
+    }
+
+    /// Waits until all the jobs that need to be waited on are done, while the editor exits.
     pub async fn finish(
         &mut self,
         editor: &mut Editor,
-        mut compositor: Option<&mut Compositor>,
+        compositor: &mut Compositor,
     ) -> anyhow::Result<()> {
         log::debug!("waiting on jobs...");
         let mut wait_futures = std::mem::take(&mut self.wait_futures);
@@ -160,12 +166,10 @@ impl Jobs {
                 Ok(callback) => {
                     wait_futures = tail;
 
-                    if let Some(callback) = callback {
-                        // clippy doesn't realize this is an error without the derefs
-                        #[allow(clippy::needless_option_as_deref)]
-                        if let Some(job) = match callback {
-                            Callback::EditorCompositor(call) if compositor.is_some() => {
-                                call(editor, compositor.as_deref_mut().unwrap());
+                    if let Some(callback) = callback
+                        && let Some(job) = match callback {
+                            Callback::EditorCompositor(call) => {
+                                call(editor, compositor);
                                 None
                             }
                             Callback::Editor(call) => {
@@ -173,13 +177,10 @@ impl Jobs {
                                 None
                             }
                             Callback::Followup(call) => call(editor),
-
-                            // skip callbacks for which we don't have the necessary references
-                            _ => None,
-                        } && job.wait
-                        {
-                            wait_futures.push(job.future);
                         }
+                        && job.wait
+                    {
+                        wait_futures.push(job.future);
                     }
                 }
                 Err(e) => {
