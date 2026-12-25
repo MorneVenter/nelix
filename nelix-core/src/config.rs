@@ -57,6 +57,13 @@ pub fn user_lang_loader(trust: &WorkspaceTrust) -> (Loader, Vec<Mistake>) {
     (loader, mistakes)
 }
 
+/// Finds the mistakes in the text of a `languages.toml`.
+pub fn mistakes_in_languages(text: &str) -> Vec<Mistake> {
+    let mut file = Lenient::parse("languages.toml", text);
+    add_languages(nelix_loader::config::default_lang_config(), &mut file);
+    file.mistakes
+}
+
 /// Adds what is valid in a `languages.toml` to the languages that are known so far.
 fn add_languages(config: Value, file: &mut Lenient) -> Value {
     let mut languages = file.keep_valid(|table| {

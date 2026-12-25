@@ -1,6 +1,7 @@
 #[cfg(target_os = "linux")]
 mod bench;
 mod docgen;
+mod docs_check;
 mod helpers;
 mod path;
 mod release;
@@ -18,6 +19,8 @@ pub mod tasks {
         use crate::docgen::*;
         write(TYPABLE_COMMANDS_MD_OUTPUT, &typable_commands()?);
         write(STATIC_COMMANDS_MD_OUTPUT, &static_commands()?);
+        write(KEYS_MD_OUTPUT, &keys()?);
+        write(USAGE_MD_OUTPUT, &usage()?);
         write(LANG_SUPPORT_MD_OUTPUT, &lang_features()?);
         write(LANG_SETUP_MD_OUTPUT, &lang_setup()?);
         write(SETTINGS_MD_OUTPUT, &settings()?);
@@ -652,6 +655,8 @@ Usage: Run with `cargo xtask <task>`, eg. `cargo xtask docgen`.
 
     Tasks:
         docgen                     Generate files to be included in the mdbook output.
+        docs-check                 Check the examples and command names in the documentation. Needs
+                                   the grammars.
         query-check [languages]    Check that tree-sitter queries are valid for the given
                                    languages, or all languages if none are specified.
         indent-check [languages]   Check indentation for the corpus files in tests/indent/
@@ -691,6 +696,7 @@ fn main() -> Result<(), DynError> {
         None => tasks::print_help(),
         Some(t) => match t.as_str() {
             "docgen" => tasks::docgen()?,
+            "docs-check" => docs_check::run()?,
             "query-check" => tasks::querycheck(args)?,
             "indent-check" => tasks::indentcheck(args)?,
             "highlight-check" => tasks::highlightcheck(args)?,

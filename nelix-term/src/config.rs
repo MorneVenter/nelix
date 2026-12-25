@@ -130,6 +130,13 @@ impl Config {
     }
 }
 
+/// Finds the mistakes in the text of a `config.toml`.
+pub fn mistakes_in(text: &str) -> Vec<Mistake> {
+    let mut mistakes = Vec::new();
+    read_text(Path::new("config.toml"), text, &mut mistakes);
+    mistakes
+}
+
 /// Reads what is valid in a config file. A missing file is an empty one.
 fn read(file: &Path, mistakes: &mut Vec<Mistake>) -> Table {
     match std::fs::read_to_string(file) {
