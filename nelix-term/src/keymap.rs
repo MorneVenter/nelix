@@ -1,4 +1,5 @@
 pub mod default;
+pub mod editing;
 pub mod macros;
 
 pub use crate::commands::MappableCommand;

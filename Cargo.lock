@@ -2187,6 +2187,7 @@ dependencies = [
  "nelix-loader",
  "nelix-lsp",
  "nelix-stdx",
+ "nelix-tools",
  "nelix-tui",
  "nelix-vcs",
  "nelix-view",

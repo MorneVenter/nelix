@@ -33,5 +33,6 @@ mod test {
     mod mappings;
     mod movement;
     mod scrolling;
+    mod settings;
     mod splits;
 }

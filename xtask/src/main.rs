@@ -18,6 +18,7 @@ pub mod tasks {
         write(TYPABLE_COMMANDS_MD_OUTPUT, &typable_commands()?);
         write(STATIC_COMMANDS_MD_OUTPUT, &static_commands()?);
         write(LANG_SUPPORT_MD_OUTPUT, &lang_features()?);
+        write(LANG_SETUP_MD_OUTPUT, &lang_setup()?);
         write(SETTINGS_MD_OUTPUT, &settings()?);
         Ok(())
     }

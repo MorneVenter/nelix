@@ -91,6 +91,7 @@ fn select(workspace: PathBuf) -> ui::Select<TrustChoice> {
                     let documents: Vec<DocumentId> = editor.documents.keys().cloned().collect();
                     for document_id in documents.iter() {
                         editor.launch_language_servers(*document_id);
+                        super::language_setup::offer(editor, *document_id);
                     }
                     let _ = editor
                         .config_events

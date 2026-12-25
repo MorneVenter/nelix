@@ -522,6 +522,18 @@ impl Editor {
         doc.reset_all_inlay_hints();
     }
 
+    /// Stops a language server, and doesn't start it again by itself.
+    pub fn stop_language_server(&mut self, name: &str) {
+        self.language_servers.stop(name);
+        for doc in self.documents_mut() {
+            if let Some(client) = doc.remove_language_server_by_name(name) {
+                doc.clear_diagnostics_for_language_server(client.id());
+                doc.reset_all_inlay_hints();
+                doc.inlay_hints_oudated = true;
+            }
+        }
+    }
+
     /// Launch a language server for a given document
     pub fn launch_language_servers(&mut self, doc_id: DocumentId) {
         if !self.config().lsp.enable {

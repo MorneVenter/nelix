@@ -709,6 +709,13 @@ impl Registry {
         }
     }
 
+    /// Forgets that a server was stopped, so that it can start by itself again.
+    pub fn allow_start(&mut self, name: &str) {
+        if self.inner_by_name.get(name).is_some_and(Vec::is_empty) {
+            self.inner_by_name.remove(name);
+        }
+    }
+
     pub fn get<'a>(
         &'a mut self,
         language_config: &'a LanguageConfiguration,

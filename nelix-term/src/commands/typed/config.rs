@@ -47,6 +47,23 @@ pub(super) fn theme(
     Ok(())
 }
 
+pub(super) fn open_settings(
+    cx: &mut compositor::Context,
+    _args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+    cx.jobs.callback(async {
+        let call = Callback::EditorCompositor(Box::new(|editor, compositor| {
+            compositor.push(Box::new(ui::settings::open(editor)));
+        }));
+        Ok(call)
+    });
+    Ok(())
+}
+
 // Fetch the current value of a config option and output as status.
 pub(super) fn get_option(
     cx: &mut compositor::Context,

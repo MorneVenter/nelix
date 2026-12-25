@@ -40,8 +40,8 @@ use buffers::{
     force_move_buffer, hsplit, hsplit_new, move_buffer, new_file, open, vsplit, vsplit_new,
 };
 use config::{
-    get_option, open_config, open_workspace_config, refresh_config, set_option, theme,
-    toggle_option,
+    get_option, open_config, open_settings, open_workspace_config, refresh_config, set_option,
+    theme, toggle_option,
 };
 use debugger::{debug_eval, debug_remote, debug_start};
 use directories::{

@@ -1,6 +1,10 @@
-use crate::config::Config;
+use crate::{
+    config::Config,
+    language_setup::{self, Status},
+};
 use nelix_core::{config::user_lang_config, syntax::config::Configuration};
 use nelix_loader::{config_file::mistakes::Mistake, grammar::load_runtime_file};
+use nelix_tools::List;
 use std::{
     collections::HashSet,
     io::{IsTerminal, Write},
@@ -106,6 +110,11 @@ pub fn general() -> std::io::Result<()> {
         writeln!(stdout, "Language file: default")?;
     }
     writeln!(stdout, "Log file: {}", log_file.display())?;
+    writeln!(
+        stdout,
+        "Installed tools: {}",
+        nelix_loader::tools::dir().display()
+    )?;
     writeln!(
         stdout,
         "Runtime directories: {}",
@@ -217,7 +226,7 @@ fn languages(selection: Option<HashSet<String>>) -> std::io::Result<()> {
         .sort_unstable_by_key(|l| l.language_id.clone());
 
     let check_binary_with_name = |cmd: Option<(&str, &str)>| match cmd {
-        Some((name, cmd)) => match nelix_stdx::env::which(cmd) {
+        Some((name, cmd)) => match nelix_loader::tools::which(cmd) {
             Ok(_) => color(fit(&format!("✓ {}", name)), ColorSpec::BRIGHT_GREEN),
             Err(_) => color(fit(&format!("✘ {}", name)), ColorSpec::BRIGHT_RED),
         },
@@ -317,6 +326,8 @@ pub fn language(lang_str: String) -> std::io::Result<()> {
         }
     };
 
+    print_setup(&mut stdout, &lang_str, &syn_loader_conf)?;
+
     probe_protocols(
         "language server",
         lang.language_servers.iter().filter_map(|ls| {
@@ -348,6 +359,30 @@ pub fn language(lang_str: String) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Says how to get a language to work, if Nelix can set it up.
+fn print_setup(
+    stdout: &mut impl Write,
+    language: &str,
+    config: &Configuration,
+) -> std::io::Result<()> {
+    let Some(language) = List::get().language(language) else {
+        return Ok(());
+    };
+    match language_setup::status(language, config, &language_setup::is_there) {
+        Status::On { .. } => writeln!(stdout, "Language support: {}", "On".green()),
+        Status::Off => writeln!(
+            stdout,
+            "Language support: {}. Turn it on under Languages in :settings",
+            "Off".yellow()
+        ),
+        Status::Unavailable(reason) => writeln!(
+            stdout,
+            "Language support: {}. {reason}",
+            "Not available yet".red()
+        ),
+    }
+}
+
 fn probe_parser(grammar_name: &str) -> std::io::Result<()> {
     let stdout = std::io::stdout();
     let mut stdout = stdout.lock();
@@ -377,7 +412,7 @@ fn probe_protocols<'a, I: Iterator<Item = (&'a str, &'a str)> + 'a>(
     writeln!(stdout)?;
 
     for (name, cmd) in server_cmds {
-        let (diag, icon) = match nelix_stdx::env::which(cmd) {
+        let (diag, icon) = match nelix_loader::tools::which(cmd) {
             Ok(path) => (path.display().to_string().green(), "✓".green()),
             Err(_) => (format!("'{}' not found in $PATH", cmd).red(), "✘".red()),
         };
@@ -399,7 +434,7 @@ fn probe_protocol(protocol_name: &str, server_cmd: Option<String>) -> std::io::R
     };
     writeln!(stdout)?;
 
-    let (diag, icon) = match nelix_stdx::env::which(&cmd) {
+    let (diag, icon) = match nelix_loader::tools::which(&cmd) {
         Ok(path) => (path.display().to_string().green(), "✓".green()),
         Err(_) => (format!("'{}' not found in $PATH", cmd).red(), "✘".red()),
     };

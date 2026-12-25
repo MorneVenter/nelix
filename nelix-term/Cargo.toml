@@ -57,6 +57,7 @@ nelix-lsp = { path = "../nelix-lsp" }
 nelix-dap = { path = "../nelix-dap" }
 nelix-vcs = { path = "../nelix-vcs" }
 nelix-loader = { path = "../nelix-loader" }
+nelix-tools = { path = "../nelix-tools" }
 
 anyhow = "1"
 
