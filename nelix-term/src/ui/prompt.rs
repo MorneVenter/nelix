@@ -111,7 +111,7 @@ fn scroll_line(line: &str, cursor: usize, anchor: usize, width: usize) -> usize 
 }
 
 /// Puts a completion that starts at `start` in place of the word at `cursor`. Returns the new line
-/// and cursor.
+/// and cursor. The cursor stays inside the quotes of a folder, so that its contents can follow.
 fn complete_line(line: &str, cursor: usize, start: usize, completion: &str) -> (String, usize) {
     let is_in_word = |grapheme: &&str| {
         let c = grapheme.chars().next();
@@ -124,13 +124,16 @@ fn complete_line(line: &str, cursor: usize, start: usize, completion: &str) -> (
         .map(str::len)
         .sum();
     let mut after = &after[word_end..];
-    if completion.ends_with(std::path::MAIN_SEPARATOR) {
+    let quoted_folder = completion
+        .strip_suffix('\'')
+        .filter(|completion| completion.ends_with(std::path::MAIN_SEPARATOR));
+    if quoted_folder.is_some() || completion.ends_with(std::path::MAIN_SEPARATOR) {
         after = after
             .strip_prefix(std::path::MAIN_SEPARATOR)
             .unwrap_or(after);
     }
     let before = &line[..start];
-    let cursor = before.len() + completion.len();
+    let cursor = before.len() + quoted_folder.unwrap_or(completion).len();
     (format!("{before}{completion}{after}"), cursor)
 }
 
@@ -824,7 +827,7 @@ mod tests {
 
     #[test]
     fn a_completion_replaces_the_word_at_the_cursor() {
-        let complete = |line: &str, start, completion| {
+        let complete = |line: &str, start, completion: &str| {
             let cursor = line.find('|').unwrap();
             let (mut line, cursor) =
                 complete_line(&line.replace('|', ""), cursor, start, completion);
@@ -845,6 +848,10 @@ mod tests {
         assert_eq!(
             complete(&format!("open s|r{sep}a"), 5, &format!("src{sep}")),
             format!("open src{sep}|a")
+        );
+        assert_eq!(
+            complete("open a|", 5, &format!("'a b{sep}'")),
+            format!("open 'a b{sep}|'")
         );
     }
 

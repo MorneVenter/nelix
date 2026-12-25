@@ -166,6 +166,8 @@ pub(super) fn paste_impl(
 
     let mut offset = 0;
     let mut ranges = SmallVec::with_capacity(selection.len());
+    // Lines pasted after a last line without a line ending have to start on a new line.
+    let mut in_unfinished_line = text.len_chars() > 0 && get_line_ending(&text.slice(..)).is_none();
 
     let mut transaction = Transaction::change_by_selection(text, selection, |range| {
         let pos = match (action, linewise) {
@@ -184,12 +186,23 @@ pub(super) fn paste_impl(
             (Paste::Cursor, _) => range.cursor(text.slice(..)),
         };
 
-        let value = values.next();
+        let mut value = values.next();
 
         let value_len = value
             .as_ref()
             .map(|content| content.chars().count())
             .unwrap_or_default();
+        if let (Paste::After, true, Some(value)) = (action, linewise, &mut value)
+            && pos == text.len_chars()
+        {
+            let ends_line = get_line_ending_of_str(value).is_some();
+            if in_unfinished_line {
+                value.insert_str(0, doc.line_ending.as_str());
+                // The added line ending stays out of the new selection.
+                offset += doc.line_ending.len_chars();
+            }
+            in_unfinished_line = !ends_line;
+        }
         let anchor = offset + pos;
 
         let new_range = Range::new(anchor, anchor + value_len).with_direction(range.direction());

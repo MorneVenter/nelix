@@ -208,3 +208,39 @@ async fn completing_an_argument_keeps_the_ones_after_it() -> anyhow::Result<()> 
     )
     .await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_in_folders_with_spaces_are_completed() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = nelix_stdx::path::canonicalize(dir.path());
+    for folder in ["one two", "it's three"] {
+        std::fs::create_dir(root.join(folder))?;
+        std::fs::write(root.join(folder).join("file.txt"), "")?;
+    }
+    let open = |keys: &str| format!(":open {}{keys}<ret>", root.join("").display());
+    let mut cases = vec![
+        (open("o<tab><tab>"), "one two"),
+        (open("o<tab>f<tab>"), "one two"),
+        (open("it<tab><tab>"), "it's three"),
+    ];
+    if cfg!(unix) {
+        cases.push((open("one\\ two/f<tab>"), "one two"));
+    }
+    for (keys, folder) in cases {
+        test_key_sequence(
+            &mut AppBuilder::new().build()?,
+            Some(&keys),
+            Some(&|app| {
+                let file = root.join(folder).join("file.txt");
+                assert_eq!(
+                    nelix_view::doc!(app.editor).path(),
+                    Some(file.as_path()),
+                    "{keys}"
+                );
+            }),
+            false,
+        )
+        .await?;
+    }
+    Ok(())
+}

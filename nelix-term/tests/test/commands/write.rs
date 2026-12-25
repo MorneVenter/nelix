@@ -857,6 +857,46 @@ async fn test_symlink_write() -> anyhow::Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn writing_through_a_chain_of_symlinks_keeps_the_links() -> anyhow::Result<()> {
+    #[cfg(unix)]
+    use std::os::unix::fs::symlink;
+    #[cfg(not(unix))]
+    use std::os::windows::fs::symlink_file as symlink;
+
+    for atomic_save in [true, false] {
+        let dir = tempfile::tempdir()?;
+        let folder = dir.path().join("folder");
+        std::fs::create_dir(&folder)?;
+        let file = folder.join("file");
+        std::fs::write(&file, "old")?;
+        let links = [dir.path().join("first"), dir.path().join("second")];
+        // Relative links start from the folder that they are in.
+        let targets = [std::path::Path::new("second"), &file];
+        for (link, target) in links.iter().zip(targets) {
+            symlink(target, link)?;
+        }
+
+        let mut config = test_config();
+        config.editor.atomic_save = atomic_save;
+        config.editor.insert_final_newline = false;
+        let mut app = AppBuilder::new()
+            .with_config(config)
+            .with_file(&links[0], None)
+            .build()?;
+        test_key_sequence(&mut app, Some("cnew<esc>:w<ret>"), None, false).await?;
+
+        assert_eq!(std::fs::read_to_string(&file)?, "newld");
+        for (link, target) in links.iter().zip(targets) {
+            assert_eq!(std::fs::read_link(link)?, target);
+        }
+        let names = std::fs::read_dir(dir.path())?.count() + std::fs::read_dir(&folder)?.count();
+        assert_eq!(names, 4, "no backup is left");
+    }
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn test_symlink_write_fail() -> anyhow::Result<()> {
     #[cfg(unix)]
     use std::os::unix::fs::symlink;

@@ -32,7 +32,7 @@ use crate::{
     compositor::{self, Compositor},
     handlers::completion::{edit_outside_completion, once_menu_closed},
     job::{self, Callback, Job},
-    ui::{self, FileLocation, Picker, Popup, PromptEvent, overlay::overlaid},
+    ui::{self, FileLocation, Picker, Popup, PreviewRange, PromptEvent, overlay::overlaid},
 };
 
 use std::{
@@ -110,11 +110,8 @@ struct PickerDiagnostic {
 
 fn location_to_file_location(location: &Location) -> Option<FileLocation<'_>> {
     let path = location.uri.as_path()?;
-    let line = Some((
-        location.range.start.line as usize,
-        location.range.end.line as usize,
-    ));
-    Some((path.into(), line))
+    let range = PreviewRange::Lsp(location.range, location.offset_encoding);
+    Some((path.into(), Some(range)))
 }
 
 fn jump_to_location(editor: &mut Editor, location: &Location, action: Action) {

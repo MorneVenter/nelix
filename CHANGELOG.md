@@ -80,6 +80,11 @@ Fixes:
 - An edit for several files from a language server is not applied at all if a part of it can't be
 - Files opened while their language server starts are sent to it once, and each project gets its own server if the server supports only one
 - Language server positions are right in files with a carriage return on its own
+- Files in folders with spaces in their name can be completed after `:open` and similar commands
+- Completions from language servers no longer repeat a prefix that is already there, such as `$` or `foo-`
+- Global search lists its results in the same order each time, sorted by path
+- The preview of a location from a language server shows the right lines in files with a carriage return on its own
+- Lines pasted after a last line without a line ending start on a new line
 - Restarting a debug session works after the program ended, and breakpoints no longer jump to the first line
 
 Updated languages and queries:

@@ -291,12 +291,16 @@ pub(super) fn quote_completion<'a>(
         }
     }
 
+    let before = token.content.get(..range.start).unwrap_or_default();
     match token.kind {
-        TokenKind::Unquoted if span.content.contains([' ', '\t', '%']) => {
+        // Blanks before the completion are escaped with backslashes, which `range` doesn't count.
+        TokenKind::Unquoted
+            if span.content.contains([' ', '\t', '%']) || before.contains([' ', '\t']) =>
+        {
             span.content = Cow::Owned(format!(
                 "'{}{}'",
                 // Escape any inner single quotes by doubling them.
-                replace(token.content[..range.start].into(), '\'', "''"),
+                replace(before.into(), '\'', "''"),
                 replace(span.content, '\'', "''")
             ));
             // Ignore `range.start` here since we're replacing the entire token. We used
@@ -306,13 +310,16 @@ pub(super) fn quote_completion<'a>(
         }
         TokenKind::Quoted(quote) => {
             span.content = replace(span.content, quote.char(), quote.escape());
-            ((range.start + offset + token.content_start).., span)
+            // `range` doesn't count the doubled quotes.
+            let start = replace(before.into(), quote.char(), quote.escape()).len();
+            ((start + offset + token.content_start).., span)
         }
         TokenKind::Expand => {
             // NOTE: `token.content_start` is already accounted for in `offset` for `Expand`
             // tokens.
             span.content = replace(span.content, '"', "\"\"");
-            ((range.start + offset).., span)
+            let start = replace(before.into(), '"', "\"\"").len();
+            ((start + offset).., span)
         }
         _ => ((range.start + offset + token.content_start).., span),
     }

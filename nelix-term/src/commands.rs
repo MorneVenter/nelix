@@ -56,7 +56,7 @@ use nelix_core::{
     history::UndoKind,
     increment,
     indent::{self, IndentStyle},
-    line_ending::{get_line_ending_of_str, line_end_char_index},
+    line_ending::{get_line_ending, get_line_ending_of_str, line_end_char_index},
     match_brackets,
     movement::{self, Direction, move_by_rows},
     object, pos_at_column, pos_at_coords,
@@ -117,7 +117,7 @@ use std::sync::LazyLock;
 
 use grep_regex::RegexMatcherBuilder;
 use grep_searcher::{BinaryDetection, SearcherBuilder, sinks};
-use ignore::{DirEntry, WalkBuilder, WalkState};
+use ignore::{DirEntry, WalkBuilder};
 
 pub type OnKeyCallback = Box<dyn FnOnce(&mut Context, KeyEvent)>;
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]

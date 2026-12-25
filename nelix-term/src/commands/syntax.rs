@@ -26,7 +26,7 @@ use nelix_view::{
 use crate::{
     filter_picker_entry,
     ui::{
-        Picker, PickerColumn,
+        Picker, PickerColumn, PreviewRange,
         overlay::overlaid,
         picker::{Injector, PathOrId},
     },
@@ -211,7 +211,10 @@ pub fn syntax_symbol_picker(cx: &mut Context) {
         },
     )
     .with_preview(|_editor, tag| {
-        Some((tag.doc.path_or_id()?, Some((tag.start_line, tag.end_line))))
+        Some((
+            tag.doc.path_or_id()?,
+            Some(PreviewRange::Lines(tag.start_line, tag.end_line)),
+        ))
     })
     .truncate_start(false);
 
@@ -456,7 +459,7 @@ pub fn syntax_workspace_symbol_picker(cx: &mut Context) {
     .with_preview(move |_editor, tag| {
         Some((
             tag.doc.path_or_id()?,
-            Some((tag.start_line, tag.end_line)),
+            Some(PreviewRange::Lines(tag.start_line, tag.end_line)),
         ))
     })
     .with_history_register(Some(reg))

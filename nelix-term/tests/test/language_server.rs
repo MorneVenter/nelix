@@ -580,3 +580,38 @@ async fn a_server_without_support_for_several_roots_is_started_for_each() -> any
     assert_ne!(opened[0].0, opened[1].0, "each root has its own server");
     server.close().await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn restarting_a_server_replaces_its_diagnostics() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "diagnostics").await?;
+    let servers = |app: &Application| -> Vec<_> {
+        let diagnostics = app.editor.diagnostics.values().flatten();
+        diagnostics
+            .map(|(_, provider)| provider.language_server_id())
+            .collect()
+    };
+    server.wait_until(|app| !servers(app).is_empty()).await;
+    let before = servers(&server.app);
+    assert_eq!(before.len(), 1);
+
+    server.press(":lsp-restart<ret>").await?;
+    // The old server exits and the new one starts in any order.
+    server
+        .wait_until(|app| {
+            let now = servers(app);
+            now.len() == 1 && now != before
+        })
+        .await;
+    assert_eq!(doc!(server.app.editor).diagnostics().len(), 1);
+    server.close().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_replaces_the_prefix_that_it_repeats() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "prefixed").await?;
+    server.release()?;
+    server.complete("$some-na").await?;
+    server.press("<tab><ret>").await?;
+    server.wait_for_text("import\n$some-name\n").await;
+    server.close().await
+}

@@ -243,11 +243,12 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
   - Completed: 2026-12-25 in #23
   - Notes: Quitting, closing and reloading wait with `Context::after_writes`, which Esc stops. Yanking runs in the background, and pasting and replacing can be stopped too. `%sh{}` in formatter arguments counts toward the 5 seconds for formatting.
   - Notes: Other uses of a clipboard register, such as in prompts, searches, macros and `%reg{+}`, still block, but for 2 seconds at most.
-- [ ] **1.4.12** Settle the smaller finds of 1.4.7.
-  - Notes: Left to fix: `:open` completion after a folder with spaces, completions that repeat a prefix such as `$` or `foo-`, and the order of global search results.
-  - Notes: Not settled: `xy10p` pasting on one line, saving through a chain of symbolic links, and repositories with V3 pack files.
-  - Notes: No committed test yet for diagnostics after `:lsp-restart`, reordering adjacent selections, and starting from a path that can't be resolved.
-  - Notes: The preview of a location picker shows the wrong lines in files with a lone `\r`, because it uses the server's line numbers without the text.
+- [x] **1.4.12** Settle the smaller finds of 1.4.7.
+  - Completed: 2026-12-25 in #24
+  - Notes: Fixed: `:open` completion after a folder with spaces, completions that repeat a prefix such as `$` or `foo-`, the order of global search results, and location previews in files with a lone `\r`.
+  - Notes: `xy10p` on a last line without a line ending still pastes on that line, because `x` selects no line ending there and a paste inserts what was yanked. Pasting whole lines after such a line joined them to it, which is fixed.
+  - Notes: Saving through a chain of symbolic links and reading V3 pack files already work, and now have tests. So do diagnostics after `:lsp-restart`, reordering adjacent selections, and finding the runtime next to an executable whose path can't be resolved.
+  - Notes: Global search now lists files on one thread to keep their order, and still searches them on several. 9,800 files took 0.15 seconds instead of 0.04.
 
 ### 1.5 Refactoring
 

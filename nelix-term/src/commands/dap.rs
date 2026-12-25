@@ -69,7 +69,7 @@ fn thread_picker(
                     .get(&thread.id)?;
                 let frame = frames.first()?;
                 let path = frame.source.as_ref()?.path.as_ref()?.as_path();
-                let pos = Some((
+                let pos = Some(ui::PreviewRange::Lines(
                     frame.line.saturating_sub(1),
                     frame.end_line.unwrap_or(frame.line).saturating_sub(1),
                 ));
@@ -800,7 +800,7 @@ pub fn dap_switch_stack_frame(cx: &mut Context) {
             source.path.as_ref().map(|path| {
                 (
                     path.as_path().into(),
-                    Some((
+                    Some(ui::PreviewRange::Lines(
                         frame.line.saturating_sub(1),
                         frame.end_line.unwrap_or(frame.line).saturating_sub(1),
                     )),
