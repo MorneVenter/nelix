@@ -21,12 +21,12 @@ paths:
 
 ## Separate deciding from doing
 
-Write the logic as a pure function over `RopeSlice`, `Range` or `Selection` that returns a value or a `Transaction`. Keep the command or handler a thin wrapper that reads state, calls the function and applies the result. The pure part can then be unit tested without an editor. `nelix-core/src/comment.rs` and its callers in `commands.rs` are a good example.
+Write the logic as a pure function over `RopeSlice`, `Range` or `Selection` that returns a value or a `Transaction`. Keep the command or handler a thin wrapper that reads state, calls the function and applies the result. The pure part can then be unit tested without an editor. `nelix-core/src/comment.rs` and its callers in `commands/comments.rs` are a good example.
 
 ## Keep modules focused
 
 - One topic per module, named after the topic. No `utils` or `helpers` modules outside tests.
-- `commands.rs`, `commands/typed.rs`, `document.rs` and `editor.rs` are still too large. Put a new group of related commands or state in its own submodule, such as `commands/<topic>.rs`, and leave only the registration in the large file.
+- Keep `commands.rs`, `commands/typed.rs`, `document.rs`, `ui/editor.rs` and `editor.rs` from growing again. Put new commands or state in the submodule for their topic, such as `commands/<topic>.rs`, or a new one if none fits, and leave only the registration in the parent.
 - Use `foo.rs` with a `foo/` directory for submodules. `ui/mod.rs` is a leftover, not a pattern to copy.
 - Start with private items. Widen to `pub(super)`, `pub(crate)`, then `pub`, only when a caller needs it.
 - Keep fields private when they must change together, and expose a method that preserves the invariant.

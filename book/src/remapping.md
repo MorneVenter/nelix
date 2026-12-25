@@ -13,8 +13,8 @@ There are three kinds of commands that can be used in keymaps:
   at the invocation of `static_commands!` macro.
 * Typable commands: commands that can be executed from command mode (`:`), for
   example `:write!`. See the [Commands](./commands.md) documentation for a
-  list of available typeable commands or the `TypableCommandList` declaration in
-  the source code at [`nelix-term/src/commands/typed.rs`](https://github.com/MorneVenter/nelix/blob/master/nelix-term/src/commands/typed.rs).
+  list of available typeable commands or the `TYPABLE_COMMAND_LIST` declaration in
+  the source code at [`nelix-term/src/commands/typed/list.rs`](https://github.com/MorneVenter/nelix/blob/master/nelix-term/src/commands/typed/list.rs).
 * Macros: sequences of keys that are executed in order. These keybindings
   start with `@` and then list any number of keys to be executed. For example
   `@miw` can be used to select the surrounding word. For now, macro keybindings
