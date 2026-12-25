@@ -168,23 +168,28 @@ fn tutor(cx: &mut compositor::Context, _args: Args, event: PromptEvent) -> anyho
 }
 
 fn abort_goto_line_number_preview(cx: &mut compositor::Context) {
-    if let Some(last_selection) = cx.editor.last_selection.take() {
+    if let Some((last_selection, last_folds)) = cx.editor.last_selection.take() {
         let scrolloff = cx.editor.config().scrolloff;
 
         let (view, doc) = current!(cx.editor);
+        doc.restore_folds(view.id, &last_folds);
         doc.set_selection(view.id, last_selection);
         view.ensure_cursor_in_view(doc, scrolloff);
     }
 }
 
 fn update_goto_line_number_preview(cx: &mut compositor::Context, args: Args) -> anyhow::Result<()> {
-    cx.editor.last_selection.get_or_insert_with(|| {
+    let (_, folds) = cx.editor.last_selection.get_or_insert_with(|| {
         let (view, doc) = current!(cx.editor);
-        doc.selection(view.id).clone()
+        (doc.selection(view.id).clone(), doc.folds_snapshot(view.id))
     });
+    let folds = folds.clone();
 
     let scrolloff = cx.editor.config().scrolloff;
     let line = args[0].parse::<usize>()?;
+    // Only the folds at the line that is typed now stay open.
+    let (view, doc) = current!(cx.editor);
+    doc.restore_folds(view.id, &folds);
     goto_line_without_jumplist(
         cx.editor,
         NonZeroUsize::new(line),
@@ -214,7 +219,7 @@ pub(super) fn goto_line_number(
             // is moved to the appropriate location.
             update_goto_line_number_preview(cx, args)?;
 
-            let last_selection = cx
+            let (last_selection, _) = cx
                 .editor
                 .last_selection
                 .take()

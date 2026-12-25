@@ -154,7 +154,7 @@
 <!-- ANCHOR: gutters -->
 | Key | Description | Values | Default |
 | --- | --- | --- | --- |
-| `layout` | The gutters to display, from left to right. Use `spacer` for space between them and before the text | A list of:<br>`diagnostics`: marks for diagnostics and other features such as breakpoints<br>`line-numbers`: line numbers<br>`spacer`: an empty column<br>`diff`: changes since the last commit<br>`code-action-hint`: a mark where a code action is available | `["diagnostics", "spacer", "line-numbers", "spacer", "diff"]` |
+| `layout` | The gutters to display, from left to right. Use `spacer` for space between them and before the text | A list of:<br>`diagnostics`: marks for diagnostics and other features such as breakpoints<br>`line-numbers`: line numbers<br>`spacer`: an empty column<br>`diff`: changes since the last commit<br>`code-action-hint`: a mark where a code action is available<br>`folds`: marks for lines that can fold, which can be clicked | `["diagnostics", "spacer", "line-numbers", "folds", "diff"]` |
 | `line-numbers.min-width` | The minimum number of characters to use for line numbers | 0 or more | `3` |
 <!-- ANCHOR_END: gutters -->
 

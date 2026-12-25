@@ -325,6 +325,27 @@ fn measure(nlx: &Path, samples: &Samples) -> Result<Vec<Measurement>, DynError> 
     record("Memory", "MB", session.peak_memory()?);
     drop(session);
 
+    let mut session = start(&samples.source)?;
+    session.highlighted_frame()?;
+    session.press(b"zF")?;
+    record(
+        "2,000 folds, scrolling by line",
+        "ms",
+        session.press_repeatedly(&[b"j"], 150)?,
+    );
+    record(
+        "2,000 folds, scrolling by half page",
+        "ms",
+        session.press_repeatedly(&[b"\x04", b"\x15"], 75)?,
+    );
+    session.press(b"O")?;
+    record(
+        "2,000 folds, typing",
+        "ms",
+        session.press_repeatedly(&[b"x"], 100)?,
+    );
+    drop(session);
+
     let mut session = start(&samples.large)?;
     record("200 MB file, opening", "ms", session.first_frame()?);
     record(

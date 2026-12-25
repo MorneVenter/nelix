@@ -19,6 +19,7 @@
   - [`[editor.gutters.diff]` Section](#editorguttersdiff-section)
   - [`[editor.gutters.spacer]` Section](#editorguttersspacer-section)
   - [`[editor.gutters.code-action-hint]` Section](#editorgutterscode-action-hint-section)
+  - [`[editor.gutters.folds]` Section](#editorguttersfolds-section)
 - [`[editor.soft-wrap]` Section](#editorsoft-wrap-section)
 - [`[editor.smart-tab]` Section](#editorsmart-tab-section)
 - [`[editor.inline-diagnostics]` Section](#editorinline-diagnostics-section)
@@ -309,6 +310,13 @@ Currently unused
 #### `[editor.gutters.code-action-hint]` Section
 
 The `code-action-hint` gutter option displays an indicator for whether a code action is available at current selection.
+
+There are currently no options for this section.
+
+#### `[editor.gutters.folds]` Section
+
+The `folds` gutter option marks lines that can [fold](./folding.md) and closed
+folds. Click a mark to close or open the fold.
 
 There are currently no options for this section.
 

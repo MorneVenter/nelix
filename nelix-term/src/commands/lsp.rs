@@ -1410,11 +1410,11 @@ fn compute_inlay_hints_for_view(
     // than computing all the hints for the full file (which could be dozens of time
     // longer than the view is).
     let view_height = view.inner_height();
-    let first_visible_line =
-        doc_text.char_to_line(doc.view_offset(view_id).anchor.min(doc_text.len_chars()));
+    let first_visible_line = view.first_doc_line(doc);
     let first_line = first_visible_line.saturating_sub(view_height);
-    let last_line = first_visible_line
-        .saturating_add(view_height.saturating_mul(2))
+    let last_line = view
+        .estimate_last_doc_line(doc)
+        .saturating_add(view_height + 1)
         .min(len_lines);
 
     let new_doc_inlay_hints_id = DocumentInlayHintsId {

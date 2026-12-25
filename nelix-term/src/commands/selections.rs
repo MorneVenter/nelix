@@ -127,6 +127,7 @@ pub(super) fn copy_selection_on_line(cx: &mut Context, direction: Direction) {
     let mut ranges = SmallVec::with_capacity(selection.ranges().len() * (copies + 1));
     ranges.extend_from_slice(selection.ranges());
     let mut primary_index = 0;
+    let folds = doc.closed_folds(view.id);
     for range in selection.iter() {
         let is_primary = *range == selection.primary();
 
@@ -144,9 +145,7 @@ pub(super) fn copy_selection_on_line(cx: &mut Context, direction: Direction) {
         let head_pos = position(head);
         let anchor_pos = position(anchor);
 
-        let height = std::cmp::max(head_pos.row, anchor_pos.row)
-            - std::cmp::min(head_pos.row, anchor_pos.row)
-            + 1;
+        let height = folds.visible_distance(text, head_pos.row, anchor_pos.row) + 1;
 
         if is_primary {
             primary_index = ranges.len();
@@ -154,23 +153,17 @@ pub(super) fn copy_selection_on_line(cx: &mut Context, direction: Direction) {
         ranges.push(*range);
 
         let mut sels = 0;
-        let mut i = 0;
+        let (mut anchor_row, mut head_row) = (anchor_pos.row, head_pos.row);
         while sels < count {
-            let offset = (i + 1) * height;
-
-            let anchor_row = match direction {
-                Direction::Forward => anchor_pos.row + offset,
-                Direction::Backward => anchor_pos.row.saturating_sub(offset),
-            };
-
-            let head_row = match direction {
-                Direction::Forward => head_pos.row + offset,
-                Direction::Backward => head_pos.row.saturating_sub(offset),
-            };
-
-            if anchor_row >= text.len_lines() || head_row >= text.len_lines() {
+            let step = |row| folds.step_lines(text, row, direction, height);
+            let (next_anchor_row, next_head_row) = (step(anchor_row), step(head_row));
+            if direction == Direction::Forward
+                && (folds.visible_distance(text, anchor_row, next_anchor_row) < height
+                    || folds.visible_distance(text, head_row, next_head_row) < height)
+            {
                 break;
             }
+            (anchor_row, head_row) = (next_anchor_row, next_head_row);
 
             let anchor = pos_at_column(text, anchor_row, anchor_pos.col, tab_width);
             let head = pos_at_column(text, head_row, head_pos.col, tab_width);
@@ -190,8 +183,6 @@ pub(super) fn copy_selection_on_line(cx: &mut Context, direction: Direction) {
             if anchor_row == 0 && head_row == 0 {
                 break;
             }
-
-            i += 1;
         }
     }
 

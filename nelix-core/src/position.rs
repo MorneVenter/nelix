@@ -144,6 +144,7 @@ pub fn visual_offset_from_block(
     text_fmt: &TextFormat,
     annotations: &TextAnnotations,
 ) -> (Position, usize) {
+    let pos = annotations.folds().visible_or_header(pos);
     let mut last_pos = Position::default();
     let mut formatter =
         DocumentFormatter::new_at_prev_checkpoint(text, text_fmt, annotations, anchor);
@@ -180,6 +181,8 @@ pub enum VisualOffsetError {
 
 /// Returns the visual offset from the start of the visual line
 /// that contains anchor.
+///
+/// A position hidden by a closed fold counts as the end of the fold's header.
 pub fn visual_offset_from_anchor(
     text: RopeSlice,
     anchor: usize,
@@ -188,6 +191,8 @@ pub fn visual_offset_from_anchor(
     annotations: &TextAnnotations,
     max_rows: usize,
 ) -> Result<(Position, usize), VisualOffsetError> {
+    let anchor = annotations.folds().visible_or_header(anchor);
+    let pos = annotations.folds().visible_or_header(pos);
     let mut formatter =
         DocumentFormatter::new_at_prev_checkpoint(text, text_fmt, annotations, anchor);
     let mut anchor_line = None;
@@ -454,7 +459,12 @@ pub fn char_idx_at_visual_block_offset(
         }
     }
 
-    (formatter.next_char_pos(), 0)
+    let end = formatter.next_char_pos();
+    if annotations.folds().is_hidden(end) {
+        // The text ends in a closed fold.
+        return (last_char_idx, 0);
+    }
+    (end, 0)
 }
 
 #[cfg(test)]

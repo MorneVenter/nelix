@@ -105,6 +105,8 @@ pub fn raw_regex_prompt(
     doc.append_changes_to_history(view);
     let saved_selection = Jump::new(doc, doc.selection(view.id).clone());
     let saved_offset = doc.view_offset(view.id);
+    // Looking for something can open folds.
+    let saved_folds = doc.folds_snapshot(view.id);
     let config = cx.editor.config();
 
     let mut prompt = Prompt::new(
@@ -121,6 +123,7 @@ pub fn raw_regex_prompt(
                 PromptEvent::Abort => {
                     let doc = doc_mut!(cx.editor, &doc_id);
                     let view = view_mut!(cx.editor, view_id);
+                    doc.restore_folds(view.id, &saved_folds);
                     doc.set_selection(view.id, snapshot.clone());
                     doc.set_view_offset(view.id, offset_snapshot);
                 }
@@ -151,6 +154,7 @@ pub fn raw_regex_prompt(
                             let view = view_mut!(cx.editor, view_id);
 
                             // revert state to what it was before the last update
+                            doc.restore_folds(view.id, &saved_folds);
                             doc.set_selection(view.id, snapshot.clone());
 
                             if event == PromptEvent::Validate {
@@ -166,6 +170,7 @@ pub fn raw_regex_prompt(
                         Err(err) => {
                             let doc = doc_mut!(cx.editor, &doc_id);
                             let view = view_mut!(cx.editor, view_id);
+                            doc.restore_folds(view.id, &saved_folds);
                             doc.set_selection(view.id, snapshot.clone());
                             doc.set_view_offset(view.id, offset_snapshot);
 

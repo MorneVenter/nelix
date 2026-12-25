@@ -58,6 +58,12 @@ are three kinds, and mixing them up is a common mistake:
   `char_idx_at_visual_offset`: the position as laid out, with soft wrap and
   virtual text. `View` builds on these for positions on the screen.
 
+`folding.rs` decides which lines can fold and keeps the closed folds of a view
+(`ClosedFolds`). `TextAnnotations` carries them to everything that lays out text,
+so positions on the screen allow for them without further work. Code that counts
+lines itself, instead of laying out text, has to use `ClosedFolds::step_lines`
+or `visible_distance`.
+
 ## View
 
 The `view` layer was supposed to be a frontend-agnostic imperative library that
@@ -82,6 +88,10 @@ and gives way when the terminal is too narrow.
 > NOTE: Multiple views are able to display the same document, so the document
 > contains selections for each view. To retrieve, `document.selection()` takes
 > a `ViewId`.
+
+Closed folds are stored for each view too (`document/folds.rs`). Setting a
+selection opens the folds that hide a cursor or an end of a range, so a command
+that moves the cursor doesn't have to.
 
 Documents are parsed on a background thread (`document/parsing.rs`), so opening
 and editing don't wait for tree-sitter. There are two ways to get the tree:

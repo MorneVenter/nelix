@@ -5,6 +5,7 @@ use std::ops::Range;
 use std::ptr::NonNull;
 
 use crate::doc_formatter::FormattedGrapheme;
+use crate::folding::ClosedFolds;
 use crate::syntax::{Highlight, OverlayHighlights};
 use crate::{Position, Tendril};
 
@@ -284,6 +285,7 @@ pub struct TextAnnotations<'a> {
     inline_annotations: Vec<Layer<'a, InlineAnnotation, Option<Highlight>>>,
     overlays: Vec<Layer<'a, Overlay, Option<Highlight>>>,
     line_annotations: Vec<(Cell<usize>, RawBox<dyn LineAnnotation + 'a>)>,
+    folds: Option<&'a ClosedFolds>,
 }
 
 impl Debug for TextAnnotations<'_> {
@@ -291,6 +293,7 @@ impl Debug for TextAnnotations<'_> {
         f.debug_struct("TextAnnotations")
             .field("inline_annotations", &self.inline_annotations)
             .field("overlays", &self.overlays)
+            .field("folds", &self.folds)
             .finish_non_exhaustive()
     }
 }
@@ -307,6 +310,10 @@ impl<'a> TextAnnotations<'a> {
 
     pub fn collect_overlay_highlights(&self, char_range: Range<usize>) -> OverlayHighlights {
         let mut highlights = Vec::new();
+        // The range can be long if most of it is folded.
+        if self.overlays.is_empty() {
+            return OverlayHighlights::Heterogenous { highlights };
+        }
         self.reset_pos(char_range.start);
         for char_idx in char_range {
             if let Some((_, Some(highlight))) = self.overlay_at(char_idx) {
@@ -373,6 +380,24 @@ impl<'a> TextAnnotations<'a> {
     /// so that virtual text lines are automatically skipped.
     pub fn clear_line_annotations(&mut self) {
         self.line_annotations.clear();
+    }
+
+    /// Hides the lines of closed folds. Their positions have to match the text that is laid out.
+    pub fn set_folds(&mut self, folds: &'a ClosedFolds) -> &mut Self {
+        self.folds = Some(folds).filter(|folds| !folds.is_empty());
+        self
+    }
+
+    pub fn folds(&self) -> &'a ClosedFolds {
+        self.folds.unwrap_or(ClosedFolds::NONE)
+    }
+
+    /// Continues at `char_idx`, after hidden text whose annotations aren't shown.
+    ///
+    /// Line annotations find out by themselves, when they see the next grapheme.
+    pub(crate) fn skip_concealed(&self, char_idx: usize) {
+        reset_pos(&self.inline_annotations, char_idx, |annot| annot.char_idx);
+        reset_pos(&self.overlays, char_idx, |annot| annot.char_idx);
     }
 
     /// The first char index at or after `char_idx` that an annotation is interested in.

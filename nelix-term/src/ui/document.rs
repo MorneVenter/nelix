@@ -1,6 +1,7 @@
 use std::{borrow::Cow, cmp::min};
 
 use nelix_core::doc_formatter::{DocumentFormatter, FormattedGrapheme, GraphemeSource, TextFormat};
+use nelix_core::folding::ClosedFolds;
 use nelix_core::graphemes::{Grapheme, render_grapheme};
 use nelix_core::str_utils::char_to_byte_idx;
 use nelix_core::syntax::{self, HighlightEvent, Highlighter, OverlayHighlights};
@@ -49,6 +50,7 @@ pub fn render_document(
     let syntax_highlighter = SyntaxHighlighter::new(
         doc,
         loader,
+        doc_annotations.folds(),
         offset.anchor,
         viewport.height,
         theme,
@@ -521,14 +523,14 @@ impl<'h, 't> SyntaxHighlighter<'h, 't> {
     fn new(
         doc: &'h Document,
         loader: &'h syntax::Loader,
+        folds: &ClosedFolds,
         anchor: usize,
         viewport_height: u16,
         theme: &'t Theme,
         text_style: Style,
     ) -> Self {
         let text = doc.text().slice(..);
-        let row = text.char_to_line(anchor.min(text.len_chars()));
-        let mut visible = EditorView::viewport_byte_range(text, row, viewport_height);
+        let mut visible = EditorView::viewport_byte_range(text, folds, anchor, viewport_height);
         let mut tree_text = text;
         let recent = doc.recent_syntax();
         if let Some(recent) = &recent {

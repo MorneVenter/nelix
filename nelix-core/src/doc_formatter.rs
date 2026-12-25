@@ -21,6 +21,7 @@ use unicode_segmentation::{Graphemes, UnicodeSegmentation};
 
 use nelix_stdx::rope::{RopeGraphemes, RopeSliceExt};
 
+use crate::folding;
 use crate::graphemes::{Grapheme, GraphemeStr};
 use crate::syntax::Highlight;
 use crate::text_annotations::TextAnnotations;
@@ -237,12 +238,15 @@ impl<'t> DocumentFormatter<'t> {
     /// This is usually just a normal line break.
     /// However very long lines are always wrapped at constant intervals that can be cheaply calculated
     /// to avoid pathological behaviour.
+    ///
+    /// If `char_idx` is hidden by a closed fold, the block is the header of the fold.
     pub fn new_at_prev_checkpoint(
         text: RopeSlice<'t>,
         text_fmt: &'t TextFormat,
         annotations: &'t TextAnnotations,
         char_idx: usize,
     ) -> Self {
+        let char_idx = annotations.folds().visible_or_header(char_idx);
         let block_line_idx = text.char_to_line(char_idx.min(text.len_chars()));
         let block_char_idx = text.line_to_char(block_line_idx);
         annotations.reset_pos(block_char_idx);
@@ -506,6 +510,26 @@ impl<'t> DocumentFormatter<'t> {
         true
     }
 
+    /// Continues below the closed fold whose header ends with the line ending at `header_end`, if
+    /// there is one. Must be called at the start of a line.
+    fn skip_fold(&mut self, header_end: usize) {
+        let Some(end) = self.annotations.folds().end_of_fold_at(header_end) else {
+            return;
+        };
+        let len = self.text.len_chars();
+        self.char_pos = folding::start_of_next_line(self.text, end);
+        self.line_pos = self.text.char_to_line(self.char_pos);
+        self.next_skip = self.char_pos;
+        self.graphemes = self.text.slice(self.char_pos..).graphemes();
+        if end >= len {
+            // The end of the text is on a hidden line.
+            self.exhausted = true;
+            self.annotations.skip_concealed(usize::MAX);
+        } else {
+            self.annotations.skip_concealed(self.char_pos);
+        }
+    }
+
     /// returns the char index at the end of the last yielded grapheme
     pub fn next_char_pos(&self) -> usize {
         self.char_pos
@@ -557,6 +581,7 @@ impl<'t> Iterator for DocumentFormatter<'t> {
             self.visual_pos.col = 0;
             if !grapheme.is_virtual() {
                 self.line_pos += 1;
+                self.skip_fold(grapheme.char_idx);
             }
         } else {
             self.visual_pos.col += grapheme.width();

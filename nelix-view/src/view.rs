@@ -12,6 +12,7 @@ use nelix_core::{
     VisualOffsetError::{PosAfterMaxRow, PosBeforeAnchorRow},
     char_idx_at_visual_offset,
     doc_formatter::TextFormat,
+    movement::Direction,
     text_annotations::TextAnnotations,
     visual_offset_from_anchor, visual_offset_from_block,
 };
@@ -363,6 +364,13 @@ impl View {
         self.offset_coords_to_in_view(doc, scrolloff).is_none()
     }
 
+    /// The document line at the top of the screen.
+    pub fn first_doc_line(&self, doc: &Document) -> usize {
+        let text = doc.text().slice(..);
+        let anchor = doc.view_offset(self.id).anchor.min(text.len_chars());
+        text.char_to_line(doc.closed_folds(self.id).visible_or_header(anchor))
+    }
+
     /// Estimates the last visible document line on screen.
     /// This estimate is an upper bound obtained by calculating the first
     /// visible line and adding the viewport height.
@@ -371,11 +379,16 @@ impl View {
     #[inline]
     pub fn estimate_last_doc_line(&self, doc: &Document) -> usize {
         let doc_text = doc.text().slice(..);
-        let line = doc_text.char_to_line(doc.view_offset(self.id).anchor.min(doc_text.len_chars()));
-        // Saturating subs to make it inclusive zero indexing.
-        (line + self.inner_height())
-            .min(doc_text.len_lines())
-            .saturating_sub(1)
+        let height = self.inner_height();
+        if height == 0 {
+            return self.first_doc_line(doc).saturating_sub(1);
+        }
+        doc.closed_folds(self.id).step_lines(
+            doc_text,
+            self.first_doc_line(doc),
+            Direction::Forward,
+            height - 1,
+        )
     }
 
     /// Calculates the last non-empty visual line on screen
@@ -391,7 +404,9 @@ impl View {
         let visual_height = doc.view_offset(self.id).vertical_offset + viewport.height as usize;
 
         // fast path when the EOF is not visible on the screen,
-        if self.estimate_last_doc_line(doc) < doc_text.len_lines() - 1 {
+        if self.estimate_last_doc_line(doc) < doc_text.len_lines() - 1
+            && !doc.closed_folds(self.id).is_hidden(doc_text.len_chars())
+        {
             return visual_height.saturating_sub(1);
         }
 
@@ -470,6 +485,7 @@ impl View {
         has_cursor: bool,
     ) -> TextAnnotations<'a> {
         let mut text_annotations = TextAnnotations::default();
+        text_annotations.set_folds(doc.closed_folds(self.id));
 
         if let Some(labels) = doc.jump_labels.get(&self.id) {
             let style = theme.and_then(|t| t.find_highlight("ui.virtual.jump-label"));
@@ -637,6 +653,20 @@ impl View {
             &self.text_annotations(doc, None),
             ignore_virtual_text,
         )
+    }
+
+    /// The gutter at a screen column.
+    pub fn gutter_at_screen_column(&self, doc: &Document, column: u16) -> Option<GutterType> {
+        if self.gutter_offset(doc) == 0 {
+            return None;
+        }
+        let mut offset = column.checked_sub(self.area.left())? as usize;
+        self.gutters().iter().copied().find(|gutter| {
+            let width = gutter.width(self, doc);
+            let found = offset < width;
+            offset = offset.saturating_sub(width);
+            found
+        })
     }
 
     /// Translates screen coordinates into coordinates on the gutter of the view.

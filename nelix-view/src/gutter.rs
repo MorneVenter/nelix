@@ -33,6 +33,7 @@ impl GutterType {
             GutterType::Spacer => padding(editor, doc, view, theme, is_focused),
             GutterType::Diff => diff(editor, doc, view, theme, is_focused),
             GutterType::CodeActionHint => code_action_hint(editor, doc, view, theme, is_focused),
+            GutterType::Folds => folds(editor, doc, view, theme, is_focused),
         }
     }
 
@@ -43,6 +44,7 @@ impl GutterType {
             GutterType::Spacer => 1,
             GutterType::Diff => 1,
             GutterType::CodeActionHint => 1,
+            GutterType::Folds => 1,
         }
     }
 }
@@ -164,6 +166,7 @@ pub fn line_numbers<'doc>(
         .text()
         .char_to_line(doc.selection(view.id).primary().cursor(text));
 
+    let folds = doc.closed_folds(view.id);
     let line_number = editor.config().line_number;
     let mode = editor.mode;
 
@@ -181,7 +184,8 @@ pub fn line_numbers<'doc>(
                     && current_line != line;
 
                 let display_num = if relative {
-                    current_line.abs_diff(line)
+                    // The count that moves the cursor there.
+                    folds.visible_distance(text, current_line, line)
                 } else {
                     line + 1
                 };
@@ -200,6 +204,42 @@ pub fn line_numbers<'doc>(
 
                 first_visual_line.then_some(style)
             }
+        },
+    )
+}
+
+pub fn folds<'doc>(
+    _editor: &'doc Editor,
+    doc: &'doc Document,
+    view: &View,
+    theme: &Theme,
+    _is_focused: bool,
+) -> GutterFn<'doc> {
+    // The broader scopes style the background of the gutter, not what is in it.
+    let exact = |scope| theme.try_get_exact(scope);
+    let open = exact("ui.gutter.fold").unwrap_or_else(|| theme.get("ui.linenr"));
+    let closed = exact("ui.gutter.fold.closed")
+        .or_else(|| exact("ui.gutter.fold"))
+        .unwrap_or_else(|| theme.get("ui.linenr.selected"));
+
+    let text = doc.text().slice(..);
+    let closed_folds = doc.closed_folds(view.id);
+    let headers = doc.visible_fold_headers(view.id, view.first_doc_line(doc), view.inner_height());
+
+    Box::new(
+        move |line: usize, _selected: bool, first_visual_line: bool, out: &mut String| {
+            if !first_visual_line {
+                return None;
+            }
+            let (symbol, style) = if closed_folds.is_header(text, line) {
+                ("▸", closed)
+            } else if headers.binary_search(&line).is_ok() {
+                ("▾", open)
+            } else {
+                return None;
+            };
+            out.push_str(symbol);
+            Some(style)
         },
     )
 }

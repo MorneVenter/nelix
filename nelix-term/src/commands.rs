@@ -4,6 +4,7 @@ pub(crate) mod dap;
 mod deleting;
 mod files;
 mod find;
+mod folding;
 mod formatting;
 mod goto;
 mod history;
@@ -37,6 +38,8 @@ use comments::*;
 pub use dap::*;
 use deleting::*;
 use find::*;
+pub(crate) use folding::toggle_fold_at_header;
+use folding::*;
 use formatting::*;
 use futures_util::FutureExt;
 use goto::*;
@@ -614,6 +617,9 @@ impl MappableCommand {
         align_view_bottom, "Align view bottom",
         scroll_up, "Scroll view up",
         scroll_down, "Scroll view down",
+        toggle_fold, "Open the fold at the cursor or close the innermost one around it",
+        fold_all, "Close all folds",
+        open_all_folds, "Open all folds",
         match_brackets, "Goto matching bracket",
         surround_add, "Surround add",
         surround_replace, "Surround replace",

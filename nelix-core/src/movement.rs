@@ -105,6 +105,7 @@ pub fn move_by_rows(
     );
     if dir == Direction::Forward && virtual_rows != 0 {
         new_pos = next_grapheme_boundary(slice, new_pos);
+        new_pos = annotations.folds().visible_or_below(slice, new_pos);
     }
     if virtual_rows != 0 || new_pos == slice.len_chars() {
         // Not the row that was asked for, so the column still has to be found.
@@ -145,10 +146,7 @@ pub fn move_vertically(
     let line_idx = slice.char_to_line(pos);
 
     // Compute the new position.
-    let mut new_line_idx = match dir {
-        Direction::Forward => line_idx.saturating_add(count),
-        Direction::Backward => line_idx.saturating_sub(count),
-    };
+    let mut new_line_idx = annotations.folds().step_lines(slice, line_idx, dir, count);
 
     let line = if new_line_idx >= slice.len_lines() - 1 {
         // there is no line terminator for the last line

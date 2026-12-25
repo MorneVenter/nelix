@@ -4,6 +4,7 @@ use nelix_core::{Range, Selection, movement::Direction};
 use nelix_view::{
     Editor,
     document::Mode,
+    editor::GutterType,
     input::{MouseButton, MouseEvent, MouseEventKind},
     keyboard::KeyModifiers,
 };
@@ -90,15 +91,24 @@ impl EditorView {
                     self.focus_view(editor, view_id);
 
                     let (view, doc) = current!(cxt.editor);
+                    let line = view
+                        .pos_at_visual_coords(doc, coords.row as u16, coords.col as u16, true)
+                        .map(|char_idx| doc.text().char_to_line(char_idx));
+
+                    if view.gutter_at_screen_column(doc, column) == Some(GutterType::Folds) {
+                        if let Some(line) = line
+                            && commands::toggle_fold_at_header(cxt.editor, view_id, line)
+                        {
+                            cxt.editor.ensure_cursor_in_view(view_id);
+                        }
+                        return EventResult::Consumed(None);
+                    }
 
                     let Some(path) = doc.path().map(ToOwned::to_owned) else {
                         return EventResult::Ignored(None);
                     };
 
-                    if let Some(char_idx) =
-                        view.pos_at_visual_coords(doc, coords.row as u16, coords.col as u16, true)
-                    {
-                        let line = doc.text().char_to_line(char_idx);
+                    if let Some(line) = line {
                         commands::dap_toggle_breakpoint_impl(cxt, path, line);
                         return EventResult::Consumed(None);
                     }

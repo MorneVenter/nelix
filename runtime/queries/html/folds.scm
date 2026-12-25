@@ -1,0 +1,8 @@
+[
+  (element)
+  (script_element)
+  (style_element)
+  (start_tag)
+  (self_closing_tag)
+  (comment)
+] @fold

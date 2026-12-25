@@ -33,6 +33,7 @@ pull request, against the commit it is based on.
 | Scrolling and typing | From a key press to the frame it causes. 99th percentile. |
 | Enter | The same for Enter, right after a letter is drawn, while its syntax tree isn't finished. |
 | Memory | The most the process used. |
+| 2,000 folds | Scrolling and typing in the same file with every function folded. |
 | 200 MB file | A log file of plain text. |
 | 1 MB line | A minified JavaScript file with a single line. |
 
@@ -66,6 +67,14 @@ and shared, so single results vary by a third or more between runs. "Before" is
 The long line varies most: before the milestone, some runs took 0.1 to 0.8
 seconds for the same steps.
 
+Milestone 2 added folding, which has little effect on the other measurements:
+
+| Measurement | Result |
+| --- | ---: |
+| 2,000 folds, scrolling by line | 3.0 ms |
+| 2,000 folds, scrolling by half page | 2.0 ms |
+| 2,000 folds, typing | 11 ms |
+
 ## What was slow
 
 - **Startup** was three quarters building the first syntax tree on the main
@@ -84,6 +93,11 @@ seconds for the same steps.
 - **Git** information was looked up by opening the repository twice for each
   file. Open repositories are now kept.
 
+- **Fold queries** run for each frame, to mark the lines that can fold. Patterns for
+  several neighboring nodes or with a wildcard at their root made tree-sitter
+  visit every node of the file, which took 33 ms in a 1 MB one. The bundled
+  queries don't use them, and `book/src/guides/folds.md` warns about them.
+
 ## Known limits
 
 - The colors of a large file can appear slightly later than before. Most of that
@@ -98,5 +112,7 @@ seconds for the same steps.
   Enter is one of them. Usually the tree is ready within a few milliseconds, but
   some mistakes outside any function, such as `fnx` for `fn`, make tree-sitter take
   0.2 to 0.9 seconds in a 10,000 line file.
+- Rainbow brackets, which are off by default, take 30 to 50 ms for each frame in the
+  middle of a block of 20,000 lines.
 - Opening a 200 MB file takes longer than 50 ms, because all of it is read
   first.

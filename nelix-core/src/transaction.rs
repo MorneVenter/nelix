@@ -72,7 +72,7 @@ impl Assoc {
 pub struct ChangeSet {
     pub(crate) changes: Vec<Operation>,
     /// The required document length. Will refuse to apply changes unless it matches.
-    len: usize,
+    pub(crate) len: usize,
     len_after: usize,
 }
 
