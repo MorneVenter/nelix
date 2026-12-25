@@ -161,7 +161,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "buffer-next",
         aliases: &["bn", "bnext"],
-        doc: "Goto next buffer.",
+        doc: "Go to next buffer.",
         fun: buffer_next,
         completer: CommandCompleter::none(),
         signature: Signature {
@@ -172,7 +172,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "buffer-previous",
         aliases: &["bp", "bprev"],
-        doc: "Goto previous buffer.",
+        doc: "Go to previous buffer.",
         fun: buffer_previous,
         completer: CommandCompleter::none(),
         signature: Signature {
@@ -207,7 +207,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "write-buffer-close",
         aliases: &["wbc"],
-        doc: "Write changes to disk and closes the buffer. Accepts an optional path (:write-buffer-close some/path.txt)",
+        doc: "Write changes to disk and close the buffer. Accepts an optional path (:write-buffer-close some/path.txt)",
         fun: write_buffer_close,
         completer: CommandCompleter::positional(&[completers::filename]),
         signature: Signature {
@@ -219,7 +219,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "write-buffer-close!",
         aliases: &["wbc!"],
-        doc: "Force write changes to disk creating necessary subdirectories and closes the buffer. Accepts an optional path (:write-buffer-close! some/path.txt)",
+        doc: "Force write changes to disk creating necessary subdirectories and close the buffer. Accepts an optional path (:write-buffer-close! some/path.txt)",
         fun: force_write_buffer_close,
         completer: CommandCompleter::positional(&[completers::filename]),
         signature: Signature {
@@ -570,7 +570,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "show-directory-stack",
         aliases: &[],
-        doc: "Show the directory stack as a <space> delimited string.",
+        doc: "Show the directory stack, separated by spaces.",
         fun: show_directory_stack,
         completer: CommandCompleter::none(),
         signature: Signature {
@@ -592,7 +592,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "pop-directory",
         aliases: &["popd"],
-        doc: "Remove the top entry from the directory stack, and cd to the new top directory..",
+        doc: "Remove the top entry from the directory stack, and change to the new top directory.",
         fun: pop_directory,
         completer: CommandCompleter::none(),
         signature: Signature {
@@ -825,7 +825,7 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
     TypableCommand {
         name: "goto",
         aliases: &["g"],
-        doc: "Goto line number.",
+        doc: "Go to line number.",
         fun: goto_line_number,
         completer: CommandCompleter::none(),
         signature: Signature {

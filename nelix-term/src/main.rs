@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use nelix_loader::{VERSION_AND_GIT_HASH, workspace_trust::WorkspaceTrust};
 use nelix_term::application::Application;
-use nelix_term::args::Args;
+use nelix_term::args::{Args, USAGE};
 use nelix_term::config::Config;
 
 fn setup_logging(verbosity: u64) -> Result<()> {
@@ -37,38 +37,15 @@ async fn main_impl() -> Result<i32> {
 {}
 {}
 
-USAGE:
-    nlx [FLAGS] [files]...
-
-ARGS:
-    <files>...    Set the input file to use, position can also be specified via file[:row[:col]]
-
-FLAGS:
-    -h, --help                     Print help information
-    --strict                       Bail on error for commands that can fail.
-    --tutor                        Load the tutorial
-    --health [CATEGORY]            Check for potential errors in editor setup
-                                   CATEGORY can be a language or one of 'clipboard', 'languages',
-                                   'all-languages' or 'all'. 'languages' is filtered according to
-                                   user config, 'all-languages' and 'all' are not. If not specified,
-                                   the default is the same as 'all', but with languages filtering.
-    -g, --grammar {{fetch|build}}    Fetch or builds tree-sitter grammars listed in languages.toml.
-    -c, --config <file>            Specify a file to use for configuration
-    -v                             Increase logging verbosity each use for up to 3 times
-    --log <file>                   Specify a file to use for logging
-                                   (default file: {})
-    -V, --version                  Print version information
-    --vsplit                       Split all given files vertically into different windows
-    --hsplit                       Split all given files horizontally into different windows
-    -w, --working-dir <path>       Specify an initial working directory
-    +[N]                           Open the first given file at line number N, or the last line, if
-                                   N is not specified.
-",
+{}",
             env!("CARGO_PKG_NAME"),
             VERSION_AND_GIT_HASH,
             env!("CARGO_PKG_AUTHORS"),
             env!("CARGO_PKG_DESCRIPTION"),
-            nelix_loader::default_log_file().display(),
+            USAGE.replace(
+                "{log-file}",
+                &nelix_loader::default_log_file().display().to_string()
+            ),
         );
         std::process::exit(0);
     }
