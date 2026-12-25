@@ -393,15 +393,24 @@ fn move_buffer_impl(
         }
     }
 
-    // A case-only rename on a case-insensitive filesystem names the same file, so compare
-    // file identity rather than paths.
-    if !options.force
-        && new_path.symlink_metadata().is_ok()
-        && !same_file::is_same_file(&old_path, &new_path).unwrap_or(false)
-    {
+    if !options.force && is_taken(&old_path, &new_path) {
         bail!("can't move file, destination exists (use :mv! to overwrite it)");
     }
 
-    let operation = FileOperation::r#move(&old_path, &new_path);
-    files::run_operation(cx, operation).context("Could not move file")
+    // What may not be replaced was found above.
+    let existing = if options.force {
+        Existing::Replace
+    } else {
+        Existing::Keep
+    };
+    let operation = FileOperation::r#move(&old_path, &new_path, existing);
+    let job = files::run_operations(cx.editor, [operation], |editor, outcome| {
+        for (_, err) in outcome.failed {
+            editor.set_error(format!("Could not move file: {err}"));
+        }
+    });
+    if let Some(job) = job {
+        cx.jobs.add(job);
+    }
+    Ok(())
 }

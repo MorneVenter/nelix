@@ -14,7 +14,7 @@ use nelix_stdx::path::home_dir;
 use nelix_view::document::{DEFAULT_LANGUAGE_NAME, read_to_string};
 use nelix_view::editor::{CloseError, ConfigEvent, settings::Setting};
 use nelix_view::expansion;
-use nelix_view::file_operations::FileOperation;
+use nelix_view::file_operations::{Existing, FileOperation, is_taken};
 use serde_json::Value;
 use ui::completers::{self, Completer};
 

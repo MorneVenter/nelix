@@ -85,7 +85,6 @@ thiserror.workspace = true
 # opening URLs
 open = "5.3.5"
 
-same-file = "1.0.1"
 
 # config
 toml.workspace = true
@@ -109,6 +108,7 @@ libc = "0.2.186"
 nelix-loader = { path = "../nelix-loader" }
 
 [dev-dependencies]
+same-file = "1.0.1"
 smallvec = "1.15"
 indoc = "2.0.6"
 tempfile.workspace = true
