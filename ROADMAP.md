@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 to M5 are done and M6 is next. All [decisions](#decisions) are made.
+**Status:** M1 to M6 are done and M7 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
@@ -13,7 +13,7 @@ order, and how we will know each part is finished.
 | [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Done |
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Done |
 | [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Done |
-| [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Not started |
+| [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Done |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Not started |
 
 Nothing is released until all seven milestones are done. The
@@ -611,32 +611,55 @@ noted it in the debug log.
 **Goal:** pushing one version tag builds, tests and publishes Nelix for every
 supported platform, with no manual steps.
 
-**Where we are now:** releases are disabled. `app-deploy.yml` runs only by hand and
-stores its packages on the workflow run. It covers Linux, macOS and Windows on
-x86-64 and Arm, with an AppImage and a Debian package for x86-64 Linux only.
-Nelix isn't in any package manager.
+**Where we are now:** done. `release.yml` builds, tests and publishes from one tag,
+and [docs/releases.md](docs/releases.md) explains it. Its one-time setup, which only
+the owner of the repository can do, is still needed before the first release.
 
 ### 6.1 Building
 
-- [ ] **6.1.1** Replace `app-deploy.yml` with a new pipeline that shares its setup with the main CI.
-- [ ] **6.1.2** Build every platform from the same commit, locked dependencies and pinned toolchain.
-- [ ] **6.1.3** Build grammars once per platform and reuse them, to cut build time.
-- [ ] **6.1.4** Provide the AppImage and Debian package for Arm Linux too.
-- [ ] **6.1.5** Install and start every package on a clean machine before publishing it.
+- [x] **6.1.1** Replace `app-deploy.yml` with a new pipeline that shares its setup with the main CI.
+  - Completed: 2026-12-25 in #32
+  - Notes: It also runs every check of the main CI before a release.
+- [x] **6.1.2** Build every platform from the same commit, locked dependencies and pinned toolchain.
+  - Completed: 2026-12-25 in #32
+- [x] **6.1.3** Build grammars once per platform and reuse them, to cut build time.
+  - Completed: 2026-12-25 in #32
+  - Notes: The built grammars are cached for each platform until they change.
+- [x] **6.1.4** Provide the AppImage and Debian package for Arm Linux too.
+  - Completed: 2026-12-25 in #32
+- [x] **6.1.5** Install and start every package on a clean machine before publishing it.
+  - Completed: 2026-12-25 in #32
+  - Notes: On Linux in empty containers, on macOS and Windows on new CI machines. Each package edits and saves a file.
+  - Notes: The Windows builds now include the C runtime, which a new Windows doesn't have.
 
 ### 6.2 Publishing
 
-- [ ] **6.2.1** Check that the tag, `Cargo.toml`, changelog and AppStream entry agree before building.
-- [ ] **6.2.2** Publish to GitHub Releases, with notes taken from the changelog.
-- [ ] **6.2.3** Publish checksums and signed build records for every file (D25).
-- [ ] **6.2.4** Publish to the other D26 channels from the same run.
-- [ ] **6.2.5** Require one approval before anything becomes public.
-- [ ] **6.2.6** Publish all files or none, and make a failed release safe to run again.
+- [x] **6.2.1** Check that the tag, `Cargo.toml`, changelog and AppStream entry agree before building.
+  - Completed: 2026-12-25 in #32
+  - Notes: `cargo xtask release-check`. The tests check it too, so a pull request can't break it.
+- [x] **6.2.2** Publish to GitHub Releases, with notes taken from the changelog.
+  - Completed: 2026-12-25 in #32
+- [x] **6.2.3** Publish checksums and signed build records for every file (D25).
+  - Completed: 2026-12-25 in #32
+  - Notes: Only a real release makes the build records, because they are public.
+- [x] **6.2.4** Publish to the other D26 channels from the same run.
+  - Completed: 2026-12-25 in #32
+  - Notes: Homebrew uses our own tap. Its main list doesn't accept new projects that few people use yet.
+  - Notes: Never tried for real yet: the push to the tap and the winget pull request. A dry run installs from both, but can't publish.
+- [x] **6.2.5** Require one approval before anything becomes public.
+  - Completed: 2026-12-25 in #32
+  - Notes: The reviewer is a repository setting. A release stops if it is missing.
+- [x] **6.2.6** Publish all files or none, and make a failed release safe to run again.
+  - Completed: 2026-12-25 in #32
+  - Notes: GitHub shows the files together, once all arrived. Homebrew and winget follow, because they download from there. If one fails, running it again finishes the rest.
 
 ### 6.3 Practice
 
-- [ ] **6.3.1** Add a dry run that does everything except publish, and run it weekly.
-- [ ] **6.3.2** Rewrite `docs/releases.md`, including how to withdraw a bad release.
+- [x] **6.3.1** Add a dry run that does everything except publish, and run it weekly.
+  - Completed: 2026-12-25 in #32
+  - Notes: It also runs for pull requests that change the packaging. Its packages can serve as the release candidate for R.2.
+- [x] **6.3.2** Rewrite `docs/releases.md`, including how to withdraw a bad release.
+  - Completed: 2026-12-25 in #32
 
 **Done when**
 

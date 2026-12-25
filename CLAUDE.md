@@ -44,12 +44,15 @@ cargo xtask query-check       # runtime/queries
 cargo xtask indent-check      # indent queries, against tests/indent
 cargo xtask highlight-check   # highlight queries, against tests/query
 cargo xtask theme-check       # themes
+cargo xtask release-check     # version in Cargo.toml, CHANGELOG.md or contrib/Nelix.appdata.xml
 cargo deny check              # dependencies; needs cargo-deny
 cargo xtask tools-update <name>  # nelix-tools/tools.toml: fills in checksums and lock files
 cargo xtask tools-check <name>   # installs the tool and tries it; downloads a lot without a name
 ```
 
 `cargo xtask bench <nlx> [<baseline nlx>]` measures speed on Linux; see `docs/performance.md`.
+
+`.github/workflows/release.yml` builds and publishes releases; see `docs/releases.md`.
 
 ## Architecture
 
