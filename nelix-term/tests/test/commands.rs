@@ -1151,3 +1151,42 @@ async fn a_line_ending_added_by_a_paste_is_like_the_others() -> anyhow::Result<(
     }
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn global_search_lists_files_in_order() -> anyhow::Result<()> {
+    let first = ignore::WalkBuilder::new(nelix_stdx::env::current_working_dir())
+        .sort_by_file_name(|a, b| a.cmp(b))
+        .build()
+        .filter_map(Result::ok)
+        .find(|entry| {
+            std::fs::read_to_string(entry.path())
+                .is_ok_and(|text| text.lines().any(|line| line.starts_with("use super::")))
+        })
+        .map(|entry| nelix_stdx::path::canonicalize(entry.path()))
+        .expect("tests run in the folder of the crate");
+
+    // Accepting does nothing until there are results, and the first file comes first.
+    let started = std::time::Instant::now();
+    loop {
+        let mut app = AppBuilder::new().build()?;
+        let opened = std::cell::OnceCell::new();
+        let check = |app: &Application| {
+            if let Some(path) = nelix_view::doc!(app.editor).path() {
+                opened.set(path.to_owned()).unwrap();
+            }
+        };
+        let steps = vec![
+            (Some(" /^use super::"), None),
+            (None, None),
+            (None, None),
+            (None, None),
+            (Some("<ret>"), Some(&check as &dyn Fn(&Application))),
+        ];
+        test_key_sequences(&mut app, steps, false).await?;
+        if let Some(opened) = opened.into_inner() {
+            assert_eq!(opened, first);
+            return Ok(());
+        }
+        assert!(started.elapsed().as_secs() < 30, "nothing was found");
+    }
+}

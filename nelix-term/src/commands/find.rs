@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod ordered;
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn search_impl(
     editor: &mut Editor,
@@ -400,7 +402,7 @@ pub(super) fn global_search(cx: &mut Context) {
                 .binary_detection(BinaryDetection::quit(b'\x00'))
                 .multi_line(true)
                 .build();
-            WalkBuilder::new(search_root)
+            let files = WalkBuilder::new(search_root)
                 .hidden(config.file_picker_config.hidden)
                 .parents(config.file_picker_config.parents)
                 .ignore(config.file_picker_config.ignore)
@@ -414,31 +416,30 @@ pub(super) fn global_search(cx: &mut Context) {
                 })
                 .add_custom_ignore_filename(nelix_loader::config_dir().join("ignore"))
                 .add_custom_ignore_filename(".nelix/ignore")
-                .build_parallel()
-                .run(|| {
+                .sort_by_file_name(|name1, name2| name1.cmp(name2))
+                .build()
+                .filter_map(Result::ok);
+            // The results of a file are added at once, in the order of the files. Otherwise they
+            // would be in a different order for each search.
+            ordered::map_in_order(
+                files,
+                || {
                     let mut searcher = searcher.clone();
                     let matcher = matcher.clone();
-                    let injector = injector.clone();
                     let documents = &documents;
-                    Box::new(move |entry: Result<DirEntry, ignore::Error>| -> WalkState {
-                        let entry = match entry {
-                            Ok(entry) => entry,
-                            Err(_) => return WalkState::Continue,
-                        };
-
-                        if !entry.path().is_file() {
-                            return WalkState::Continue;
+                    let injector = &injector;
+                    move |entry: DirEntry| -> Vec<FileResult> {
+                        let mut results = Vec::new();
+                        if injector.is_shut_down() || !entry.path().is_file() {
+                            return results;
                         }
 
-                        let mut stop = false;
                         let sink = sinks::UTF8(|line_start, line_content| {
                             let line_start = line_start as usize - 1;
                             let line_end = line_start + line_content.lines().count() - 1;
-                            stop = injector
-                                .push(FileResult::new(entry.path(), line_start, line_end))
-                                .is_err();
+                            results.push(FileResult::new(entry.path(), line_start, line_end));
 
-                            Ok(!stop)
+                            Ok(!injector.is_shut_down())
                         });
                         let doc = documents.iter().find(|&(doc_path, _)| {
                             doc_path
@@ -469,13 +470,16 @@ pub(super) fn global_search(cx: &mut Context) {
                         if let Err(err) = result {
                             log::error!("Global search error: {}, {}", entry.path().display(), err);
                         }
-                        if stop {
-                            WalkState::Quit
-                        } else {
-                            WalkState::Continue
-                        }
-                    })
-                });
+                        results
+                    }
+                },
+                |results| {
+                    !injector.is_shut_down()
+                        && results
+                            .into_iter()
+                            .all(|result| injector.push(result).is_ok())
+                },
+            );
             Ok(())
         }
         .boxed()

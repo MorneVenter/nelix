@@ -176,8 +176,13 @@ impl<I, D> Clone for Injector<I, D> {
 pub struct InjectorShutdown;
 
 impl<T, D> Injector<T, D> {
+    /// Whether the picker closed or has a new query, so that it takes no more items.
+    pub fn is_shut_down(&self) -> bool {
+        self.version != self.picker_version.load(atomic::Ordering::Relaxed)
+    }
+
     pub fn push(&self, item: T) -> Result<(), InjectorShutdown> {
-        if self.version != self.picker_version.load(atomic::Ordering::Relaxed) {
+        if self.is_shut_down() {
             return Err(InjectorShutdown);
         }
 
