@@ -227,7 +227,7 @@ pub(super) fn buffer_picker(cx: &mut Context) {
         let doc = &editor.documents.get(&meta.id)?;
         let lines = doc.selections().values().next().map(|selection| {
             let cursor_line = selection.primary().cursor_line(doc.text().slice(..));
-            (cursor_line, cursor_line)
+            ui::PreviewRange::Lines(cursor_line, cursor_line)
         });
         Some((meta.id.into(), lines))
     });
@@ -310,7 +310,7 @@ pub(super) fn jumplist_picker(cx: &mut Context) {
     .with_preview(|editor, meta| {
         let doc = &editor.documents.get(&meta.id)?;
         let line = meta.selection.primary().cursor_line(doc.text().slice(..));
-        Some((meta.id.into(), Some((line, line))))
+        Some((meta.id.into(), Some(ui::PreviewRange::Lines(line, line))))
     });
     cx.push_layer(Box::new(overlaid(picker)));
 }

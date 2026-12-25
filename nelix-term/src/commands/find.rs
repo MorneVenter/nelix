@@ -536,7 +536,12 @@ pub(super) fn global_search(cx: &mut Context) {
              line_start,
              line_end,
              ..
-         }| { Some((path.as_ref().into(), Some((*line_start, *line_end)))) },
+         }| {
+            Some((
+                path.as_ref().into(),
+                Some(ui::PreviewRange::Lines(*line_start, *line_end)),
+            ))
+        },
     )
     .with_history_register(Some(reg))
     .with_dynamic_query(get_files, Some(275));

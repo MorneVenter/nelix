@@ -40,9 +40,10 @@ use std::{
 
 use crate::ui::{Prompt, PromptEvent};
 use nelix_core::{
-    Position, char_idx_at_visual_offset, fuzzy::MATCHER, movement::Direction,
+    Position, Rope, char_idx_at_visual_offset, fuzzy::MATCHER, movement::Direction,
     text_annotations::TextAnnotations, unicode::segmentation::UnicodeSegmentation,
 };
+use nelix_lsp::{OffsetEncoding, lsp, util::lsp_range_to_range};
 use nelix_view::{
     Document, DocumentId, Editor,
     editor::Action,
@@ -83,7 +84,32 @@ impl From<DocumentId> for PathOrId<'_> {
 type FileCallback<T> = Box<dyn for<'a> Fn(&'a Editor, &'a T) -> Option<FileLocation<'a>>>;
 
 /// File path and range of lines (used to align and highlight lines)
-pub type FileLocation<'a> = (PathOrId<'a>, Option<(usize, usize)>);
+pub type FileLocation<'a> = (PathOrId<'a>, Option<PreviewRange>);
+
+/// The lines to show in a preview, with the last one included.
+#[derive(Debug, Clone, Copy)]
+pub enum PreviewRange {
+    Lines(usize, usize),
+    /// Language servers can count lines differently, so these need the text.
+    Lsp(lsp::Range, OffsetEncoding),
+}
+
+impl PreviewRange {
+    fn lines(self, text: &Rope) -> Option<(usize, usize)> {
+        match self {
+            Self::Lines(start, end) => {
+                (start <= end && end <= text.len_lines()).then_some((start, end))
+            }
+            Self::Lsp(range, offset_encoding) => {
+                let range = lsp_range_to_range(text, range, offset_encoding)?;
+                Some((
+                    text.char_to_line(range.from()),
+                    text.char_to_line(range.to()),
+                ))
+            }
+        }
+    }
+}
 
 pub enum CachedPreview {
     Document(Box<Document>),
@@ -587,7 +613,7 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
     fn get_preview<'picker, 'editor>(
         &'picker mut self,
         editor: &'editor Editor,
-    ) -> Option<(Preview<'picker, 'editor>, Option<(usize, usize)>)> {
+    ) -> Option<(Preview<'picker, 'editor>, Option<PreviewRange>)> {
         let current = self.selection()?;
         let (path_or_id, range) = (self.file_fn.as_ref()?)(editor, current)?;
 
@@ -899,15 +925,13 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
         BLOCK.render(area, surface);
 
         if let Some((preview, range)) = self.get_preview(cx.editor) {
-            let doc = match preview.document() {
-                Some(doc)
-                    if range.is_none_or(|(start, end)| {
-                        start <= end && end <= doc.text().len_lines()
-                    }) =>
-                {
-                    doc
-                }
-                _ => {
+            let lines = preview.document().and_then(|doc| match range {
+                Some(range) => Some((doc, Some(range.lines(doc.text())?))),
+                None => Some((doc, None)),
+            });
+            let (doc, range) = match lines {
+                Some(lines) => lines,
+                None => {
                     if let Some(dir_content) = preview.dir_content() {
                         for (i, (path, is_dir)) in
                             dir_content.iter().take(inner.height as usize).enumerate()
@@ -1203,3 +1227,33 @@ impl<T: 'static + Send + Sync, D> Drop for Picker<T, D> {
 }
 
 type PickerCallback<T> = Box<dyn Fn(&mut Context, &T, Action)>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_lines_of_a_server_follow_the_text() {
+        let range = |start, end| {
+            let [start, end] = [start, end].map(|line| lsp::Position::new(line, 0));
+            PreviewRange::Lsp(lsp::Range::new(start, end), OffsetEncoding::Utf16)
+        };
+        let text = Rope::from("one\ntwo\nthree");
+        assert_eq!(range(1, 2).lines(&text), Some((1, 2)));
+        // The text may have become shorter.
+        assert_eq!(range(7, 9).lines(&text), Some((2, 2)));
+
+        // For the protocol, `\r` ends a line too.
+        let text = Rope::from("one\rtwo\nthree\nfour");
+        let three = text.char_to_line(8);
+        assert_eq!(range(2, 2).lines(&text), Some((three, three)));
+    }
+
+    #[test]
+    fn preview_lines_outside_of_the_text_are_ignored() {
+        let text = Rope::from("one\ntwo");
+        assert_eq!(PreviewRange::Lines(0, 1).lines(&text), Some((0, 1)));
+        assert_eq!(PreviewRange::Lines(1, 0).lines(&text), None);
+        assert_eq!(PreviewRange::Lines(5, 5).lines(&text), None);
+    }
+}
