@@ -3,13 +3,13 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 is done and M2 is next. All [decisions](#decisions) are made.
+**Status:** M1 and M2 are done and M3 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
 | [M1: Stabilize and modernize](#m1-stabilize-and-modernize) | A clean, fast, current base to build on | None | Done |
-| [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Not started |
+| [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Done |
 | [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Not started |
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Not started |
 | [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Not started |
@@ -304,29 +304,50 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
 **Goal:** collapse and expand functions, classes, blocks and comments, with
 predictable movement and editing around them.
 
-**Where we are now:** no folding support. Some languages ship fold queries, but
-nothing reads them. Upstream request: [helix#1840](https://github.com/helix-editor/helix/issues/1840).
+**Where we started:** no folding support. Some languages shipped fold queries, but
+nothing read them. Upstream request: [helix#1840](https://github.com/helix-editor/helix/issues/1840).
+
+**What is left:** nothing.
 
 ### 2.1 Foundation
 
-- [ ] **2.1.1** Store folds for each view, so two splits of one file can fold differently.
-- [ ] **2.1.2** Keep folds in place through edits, undo and reload.
-- [ ] **2.1.3** Teach the text layout to skip folded lines, including with soft wrap and inline hints.
+- [x] **2.1.1** Store folds for each view, so two splits of one file can fold differently.
+  - Completed: 2026-12-25 in #27
+- [x] **2.1.2** Keep folds in place through edits, undo and reload.
+  - Completed: 2026-12-25 in #27
+  - Notes: Setting a selection opens the folds that hide one of its ends, so commands don't have to.
+- [x] **2.1.3** Teach the text layout to skip folded lines, including with soft wrap and inline hints.
+  - Completed: 2026-12-25 in #27
+  - Notes: Code that counts lines without laying out text has to use `ClosedFolds::step_lines`. See `docs/architecture.md`.
 
 ### 2.2 Finding folds
 
-- [ ] **2.2.1** Read fold ranges from tree-sitter queries and update them as the text changes.
-- [ ] **2.2.2** Fall back to indentation for languages without a query.
-- [ ] **2.2.3** Write fold queries for the D20 languages.
-- [ ] **2.2.4** Check fold queries in `cargo xtask query-check` and list support in the generated language table.
+- [x] **2.2.1** Read fold ranges from tree-sitter queries and update them as the text changes.
+  - Completed: 2026-12-25 in #27
+  - Notes: The query runs for the visible lines of each frame. `book/src/guides/folds.md` says which patterns are too slow for that.
+- [x] **2.2.2** Fall back to indentation for languages without a query.
+  - Completed: 2026-12-25 in #27
+- [x] **2.2.3** Write fold queries for the D20 languages.
+  - Completed: 2026-12-25 in #27
+  - Notes: `nelix-core/tests/folds.rs` shows what folds in each language.
+- [x] **2.2.4** Check fold queries in `cargo xtask query-check` and list support in the generated language table.
+  - Completed: 2026-12-25 in #27
+  - Notes: The queries of Blade, Just and LaTeX weren't valid and are fixed.
 
 ### 2.3 Using folds
 
-- [ ] **2.3.1** Add commands and keys to toggle a fold, fold all and open all (D8).
-- [ ] **2.3.2** Show closed folds with a summary such as `… 24 lines`, and add gutter markers that can be clicked.
-- [ ] **2.3.3** Apply the D9 rules to movement, search, jumps, diagnostics and multiple selections.
-- [ ] **2.3.4** Add theme colors for folds, with sensible fallbacks for themes that don't set them.
-- [ ] **2.3.5** Document folding in the book and the tutor.
+- [x] **2.3.1** Add commands and keys to toggle a fold, fold all and open all (D8).
+  - Completed: 2026-12-25 in #27
+- [x] **2.3.2** Show closed folds with a summary such as `… 24 lines`, and add gutter markers that can be clicked.
+  - Completed: 2026-12-25 in #27
+  - Notes: The markers use the blank column after the line numbers, as a new gutter type `folds`.
+- [x] **2.3.3** Apply the D9 rules to movement, search, jumps, diagnostics and multiple selections.
+  - Completed: 2026-12-25 in #27
+  - Notes: `x` on a closed fold selects its first line only. Selecting past the fold includes the hidden lines.
+- [x] **2.3.4** Add theme colors for folds, with sensible fallbacks for themes that don't set them.
+  - Completed: 2026-12-25 in #27
+- [x] **2.3.5** Document folding in the book and the tutor.
+  - Completed: 2026-12-25 in #27
 
 **Done when**
 
