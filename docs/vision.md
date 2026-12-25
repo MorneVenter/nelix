@@ -1,24 +1,35 @@
-The Nelix project still has a ways to go before reaching its goals.  This document outlines some of those goals and the overall vision for the project.
+# What we aim for
 
-# Vision
+Nelix is a text editor for the terminal that works well straight after install. This
+page helps to decide what belongs in it. The [roadmap](../ROADMAP.md) says what comes
+next.
 
-An efficient, batteries-included editor you can take anywhere and be productive... if it's your kind of thing.
+## What Nelix is
 
-* **Cross-platform.**  Whether on Linux, Windows, or OSX, you should be able to take your editor with you.
-* **Terminal first.**  Not all environments have a windowing system, and you shouldn't have to abandon your preferred editor in those cases.
-* **Native.**  No Electron or HTML DOM here.  We want an efficient, native-compiled editor that can run with minimal resources when needed.  If you're working on a Raspberry Pi, your editor shouldn't consume half of your RAM.
-* **Batteries included.**  Both the default configuration and bundled features should be enough to have a good editing experience and be productive.  You shouldn't need a massive custom config or external executables and plugins for basic features and functionality.
-* **Don't try to be everything for everyone.**  There are many great editors out there to choose from.  Let's make Nelix *one of* those great options, with its own take on things.
+- **Ready to use.** Features are built in and have a good default. Nobody should need a
+  long configuration file, or a list of plugins, before they can work.
+- **Select first, then act.** You see what a command will change before it does. This is
+  the core of the editor, and it isn't configurable.
+- **At home in a terminal.** It works over SSH, on a server and on a small computer, and
+  on Linux, macOS and Windows alike.
+- **Fast.** Typing never waits for anything. We [measure it](performance.md).
+- **Safe with your work.** It doesn't overwrite, delete or run anything without asking.
 
-# Goals
+## How we decide
 
-Vision statements are all well and good, but are also vague and subjective.  Here is a (non-exhaustive) list of some of Nelix's more concrete goals, to help give a clearer idea of the project's direction:
+- **Good defaults before settings.** Add a setting only if people have a real reason to
+  differ. If most people would change a default, change it for them.
+- **Consistent keys before short ones.** Keys that are easy to remember are worth more
+  than one key press less.
+- **Whole projects, not single files.** Finding files, moving through code and working
+  with language servers are part of the editor.
+- **Anything you come across while coding.** That includes a very large file, one very
+  long line, and old text encodings. It doesn't include every special case.
+- **Code that is easy to read.** Speed or correctness sometimes matters more. Then a
+  comment says why.
 
-* **Modal.**  Vim is a great idea.
-* **Selection -> Action**, not Verb -> Object.  Interaction models aren't linguistics, and "selection first" lets you see what you're doing (among other benefits).
-* **We aren't playing code golf.**  It's more important for the keymap to be consistent and easy to memorize than it is to save a key stroke or two when editing.
-* **Built-in tools** for working with code bases efficiently.  Most projects aren't a single file, and an editor should handle that as a first-class use case.  In Nelix's case, this means (among other things) a fuzzy-search file navigator and LSP support.
-* **Edit anything** that comes up when coding, within reason.  Whether it's a 200 MB XML file, a megabyte of minified javascript on a single line, or Japanese text encoded in ShiftJIS, you should be able to open it and edit it without problems.  (Note: this doesn't mean handle every esoteric use case.  Sometimes you do just need a specialized tool, and Nelix isn't that.)
-* **Configurable**, within reason.  Although the defaults should be good, not everyone will agree on what "good" is.  Within the bounds of Nelix's core interaction models, it should be reasonably configurable so that it can be "good" for more people.  This means, for example, custom key maps among other things.
-* **Extensible**, within reason.  Although we want Nelix to be productive out-of-the-box, it's not practical or desirable to cram every useful feature and use case into the core editor.  The basics should be built-in, but you should be able to extend it with additional functionality as needed.
-* **Clean code base.**  Sometimes other factors (e.g. significant performance gains, important features, correctness, etc.) will trump strict readability, but we nevertheless want to keep the code base straightforward and easy to understand to the extent we can.
+## What Nelix isn't
+
+Nelix doesn't try to suit everyone. There are many good editors, and it is fine if
+another one fits better. Turning down a feature is a normal outcome, and says nothing
+about how good the idea is.

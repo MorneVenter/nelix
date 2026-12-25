@@ -1,50 +1,57 @@
-# Language servers
+# Code with language servers
 
-Nelix has built-in support for the [Language Server Protocol][lsp], providing
-IDE-like features — diagnostics, completion, goto-definition, rename and more,
-for any language that has a server. Nelix can install the server for common
-languages, and finds the ones you installed yourself. See
-[Language support](./lang-support.md).
+A language server finds mistakes, completes code and knows where everything is defined.
+Nelix can [set one up for you](./language-setup.md), or use one that you installed. After
+that, it starts by itself when you open a file of its language.
 
-Run `nlx --health <language>` to check whether Nelix found the configured server
-for a language. After changing a server's configuration, `:lsp-restart` reloads
-it and `:lsp-stop` stops it; `:lsp-workspace-command` runs a command the server
-exposes for the workspace.
+## What you can do
 
-## Features
-
-Most features are bound by default (see the [keymap](./keymap.md)); the relevant
-keys are listed below.
-
-| Feature | Default key / command |
+| To | Use |
 | --- | --- |
-| Diagnostics — shown inline and in the gutter | navigate with `[d` / `]d`; `Space-d` / `Space-D` open the document / workspace pickers |
-| Completion | automatic while typing; `Ctrl-x` triggers it manually |
-| Hover documentation | `Space-k` |
-| Signature help (parameter hints) | automatic while typing arguments |
-| Goto definition / declaration / type / references / implementation | `gd` / `gD` / `gy` / `gr` / `gi` |
-| Rename symbol | `Space-r` |
-| Code actions | `Space-a` |
-| Document / workspace symbols | `Space-s` / `Space-S` |
-| Format document | `:format`, or turn on **Format when saving** for the language in the settings menu |
-| Inlay hints | enable with `display-inlay-hints` (see below) |
+| Complete code | Type, or press `Ctrl-x` in insert mode |
+| See the parameters of a function | Type `(` after its name |
+| Read the documentation | `Space k` |
+| Go to the definition | `gd` |
+| Go to the declaration, type or implementation | `gD`, `gy`, `gi` |
+| List where it is used | `gr` |
+| Select every use in this file | `Space h` |
+| Go to the next or previous problem | `]d`, `[d` |
+| List the problems in this file, or in the project | `Space d`, `Space D` |
+| Fix a problem or change the code | `Space a` |
+| Rename everywhere | `Space r` |
+| Find a function or type in this file, or in the project | `Space s`, `Space S` |
+| Format the file, or the selection | `:format`, `=` |
 
-## Configuration
+What works depends on the server. After `gd`, `Ctrl-o` brings you back.
 
-You can change all of this in the [settings menu](./configuration.md#settings-menu), on
-the Languages page. The rest of this section is about the config files.
+## Format when you save
 
-The [`[editor.lsp]`](./editor.md#editorlsp-section) section of `config.toml`
-toggles LSP behaviour — `display-inlay-hints`, `auto-signature-help`,
-`auto-document-highlight`, `snippets`, and `enable` to disable LSP entirely. How
-much diagnostic detail is shown inline at the cursor is configured separately in
-[`[editor.inline-diagnostics]`](./editor.md#editorinline-diagnostics-section).
+Open the settings with `Space ,`, go to **Languages**, press `Enter` on the language and
+turn on **Format when saving**.
 
-Which server(s) a language uses, the server's command and arguments, and any
-language-specific settings are configured in `languages.toml` (see
-[Language Server configuration](./languages.md#language-server-configuration)). A
-language may use [several servers](./languages.md#configuring-language-servers-for-a-language):
-for each request the first server in the list that supports it is used, and a
-server's features can be limited with `only-features` / `except-features`.
+## Problems
 
-[lsp]: https://microsoft.github.io/language-server-protocol/
+A mark beside the line shows that there is a problem, and the message is at the end of
+the line. To see more of it below the line, use the [settings for
+problems](./editor.md#editorinline-diagnostics-section).
+
+`:yank-diagnostic` copies the message, for example to search for it.
+
+## Extra hints
+
+Turn on `lsp.display-inlay-hints` to show types and names of parameters between the
+code, and `lsp.auto-document-highlight` to highlight the other uses of the name under the
+cursor. All of these are under [language servers](./editor.md#editorlsp-section) in the
+settings.
+
+## When something is wrong
+
+- `nlx --health rust` shows whether Nelix finds the server for a language.
+- The status line has a spinner while a server is busy. A large project can take a
+  few minutes the first time.
+- `:lsp-restart` starts the server again. `:lsp-stop` stops it.
+- `:log-open` shows what went wrong. Start Nelix with `nlx -v` to get more in the log.
+- `[⚠]` in the corner means that the [workspace isn't trusted](./workspace-trust.md).
+
+To use another server, several at once, or options of a server, see
+[languages.toml](./languages.md#language-servers).

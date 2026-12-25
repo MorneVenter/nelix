@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 to M6 are done and M7 is next. All [decisions](#decisions) are made.
+**Status:** M1 to M7 are done and M8 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
@@ -14,9 +14,10 @@ order, and how we will know each part is finished.
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Done |
 | [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Done |
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Done |
-| [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Not started |
+| [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Done |
+| [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Not started |
 
-Nothing is released until all seven milestones are done. The
+Nothing is released until all eight milestones are done. The
 [first release](#first-release) follows them.
 
 ## How to use this document
@@ -144,7 +145,7 @@ The code also had about 190 `TODO` and `FIXME` notes, one benchmark, and a few
 very large files. `commands.rs` alone was over 7,000 lines.
 
 **What is left:** nothing. The grammar updates that 1.3.7 couldn't finish are now
-step 7.5.1.
+step 8.1.1.
 
 ### 1.1 Baseline and triage
 
@@ -204,7 +205,7 @@ step 7.5.1.
 - [x] **1.3.7** Update tree-sitter grammars, GitHub Actions, the Nix flake and mdBook.
   - Completed: 2026-12-25 in #26
   - Notes: GitHub Actions, the Nix flake and mdBook were updated in #6, and 154 grammars in #7. Every D20 language is up to date.
-  - Notes: The remaining grammars moved to 7.5.1, because nothing before the release depends on them.
+  - Notes: The remaining grammars moved to 8.1.1, because nothing before the release depends on them.
 
 ### 1.4 Known bugs
 
@@ -671,58 +672,92 @@ the owner of the repository can do, is still needed before the first release.
 **Goal:** a documentation site written and designed for Nelix, where a new user
 can find what they need and everything on it is correct.
 
-**Where we are now:** the site is an mdBook with our logo and colors, but its
-structure and most of its roughly 20,000 words are inherited from Helix. It has
-unfinished sections marked `TODO`, and it links to releases that don't exist yet.
+**Where we are now:** done. The site has its own design and structure, every page is
+written for Nelix, and CI checks its links, spelling, commands and config examples.
+Writing it follows [our style guide](docs/writing.md).
 
 ### 7.1 Plan
 
-- [ ] **7.1.1** Review every page against the editor and mark it keep, rewrite, merge or delete.
-- [ ] **7.1.2** Define the new structure around what readers want to do: install, learn, configure, look up, contribute.
-- [ ] **7.1.3** Write a short style guide covering voice, terms, key notation and examples.
+- [x] **7.1.1** Review every page against the editor and mark it keep, rewrite, merge or delete.
+  - Completed: 2026-12-25 in #33
+  - Notes: Only the pages about folding, the file tree and changes by other programs were kept, with small edits, because they were written for Nelix. The title page, usage, pickers, surround, text objects, syntax motions, jumplist, remapping, language support and package managers became part of other pages. All others were rewritten.
+- [x] **7.1.2** Define the new structure around what readers want to do: install, learn, configure, look up, contribute.
+  - Completed: 2026-12-25 in #33
+  - Notes: The parts are Start here, Use Nelix, Make it yours, Look it up and Contribute.
+- [x] **7.1.3** Write a short style guide covering voice, terms, key notation and examples.
+  - Completed: 2026-12-25 in #33
+  - Notes: `docs/writing.md`.
 
 ### 7.2 Design
 
-- [ ] **7.2.1** Design a home page that shows what Nelix is, with screenshots or recordings and install steps.
-- [ ] **7.2.2** Replace the inherited theme with our own light and dark styles (D27).
-- [ ] **7.2.3** Make it work well on phones, with a keyboard and with screen readers.
+- [x] **7.2.1** Design a home page that shows what Nelix is, with screenshots or recordings and install steps.
+  - Completed: 2026-12-25 in #33
+  - Notes: Screenshots rather than recordings, because they load faster and can be read at one's own speed. They show the real editor.
+- [x] **7.2.2** Replace the inherited theme with our own light and dark styles (D27).
+  - Completed: 2026-12-25 in #33
+  - Notes: Two color schemes instead of mdBook's five. The site follows the system unless the reader chooses one.
+- [x] **7.2.3** Make it work well on phones, with a keyboard and with screen readers.
+  - Completed: 2026-12-25 in #33
+  - Notes: Every page was checked with axe in both color schemes, on a phone and on a desktop size. mdBook's button for the table of contents couldn't be reached with a keyboard, so ours replaces it.
 
 ### 7.3 Content
 
-- [ ] **7.3.1** Rewrite installation, including how to get past the unsigned app warnings (D25), and a first-hour guide for people new to modal editing.
-- [ ] **7.3.2** Rewrite the usage chapters, including folding, reload, the file tree and settings.
-- [ ] **7.3.3** Rewrite the Vim migration guide and add one for Helix users.
-- [ ] **7.3.4** Rewrite the reference pages, generating keys, commands, settings and languages from the code.
-- [ ] **7.3.5** Rewrite the contributor guides and the `:tutor` text to match.
+- [x] **7.3.1** Rewrite installation, including how to get past the unsigned app warnings (D25), and a first-hour guide for people new to modal editing.
+  - Completed: 2026-12-25 in #33
+  - Notes: The commands to install a release can only be tried by readers once there is one. Until then the page says so and leads to building from source.
+- [x] **7.3.2** Rewrite the usage chapters, including folding, reload, the file tree and settings.
+  - Completed: 2026-12-25 in #33
+  - Notes: There are also new pages about splits and the debugger.
+- [x] **7.3.3** Rewrite the Vim migration guide and add one for Helix users.
+  - Completed: 2026-12-25 in #33
+- [x] **7.3.4** Rewrite the reference pages, generating keys, commands, settings and languages from the code.
+  - Completed: 2026-12-25 in #33
+  - Notes: The default keys and the options of `nlx` are generated now too. The descriptions of commands and settings were rewritten, because the reference is made from them.
+- [x] **7.3.5** Rewrite the contributor guides and the `:tutor` text to match.
+  - Completed: 2026-12-25 in #33
+  - Notes: The exercises of the tutorial were tried in the editor.
 
 ### 7.4 Publishing
 
-- [ ] **7.4.1** Check links, spelling and code examples in CI.
-- [ ] **7.4.2** Show the docs for the latest release by default, with the development version one click away.
-- [ ] **7.4.3** Redirect old page addresses that moved.
-
-### 7.5 Later fixes
-
-These have nothing to do with the site. They were moved here from earlier
-milestones to be fixed before the first release.
-
-- [ ] **7.5.1** Update the tree-sitter grammars that 1.3.7 left out.
-  - Notes: Not checked, because Codeberg refused the connection: go-format-string, gnuplot, lua-format-string, mail, prolog, proverif, ptx, shellcheckrc and spade.
-  - Notes: Kept on their old revision. The new one is unsafe: mojo, snakemake (buffer overflow), vento (endless recursion). It has no `parser.c`: latex, rpmspec, ripple. It is older than ours: esdl, gas, odin. It parses or highlights worse, or breaks our queries: csv, gomod, kdl, powershell, scheme, verilog. It couldn't be reviewed or looks wrong: embedded-template, lean.
-  - Notes: The Python, Swift, Gren, Typst and VHDL scanners can read or write outside their buffers on unusual input, in the old revisions too. Report these upstream.
-  - Notes: The TSX grammar hangs on some broken code, such as ``"interface<!--\ne`a\nm/*`({h:${}).p((_,*/"``, where `\n` is a line break. Nelix gives up after 3 seconds, and the file has no colors until the code changes.
-  - Notes: The Nix flake was only evaluated (its development shell). Build the package with `nix build` once.
+- [x] **7.4.1** Check links, spelling and code examples in CI.
+  - Completed: 2026-12-25 in #33
+  - Notes: `cargo xtask docs-check` reads config examples with the code of the editor, compiles query examples and looks up `:` commands. Links to other sites are checked every week and not in pull requests, because those sites can be down.
+- [x] **7.4.2** Show the docs for the latest release by default, with the development version one click away.
+  - Completed: 2026-12-25 in #33
+  - Notes: Until the first release, both addresses have the development version and a line on each page says that there is no release yet.
+- [x] **7.4.3** Redirect old page addresses that moved.
+  - Completed: 2026-12-25 in #33
+  - Notes: The old addresses are in `book/book.toml`.
 
 **Done when**
 
 - Every page has been rewritten or deliberately kept, and no `TODO` is left.
 - Helix is mentioned only for credit, licensing, the `helix` theme and the migration guide.
 - Someone new to Nelix can install it and make a first edit using only the site.
-- The fixes in 7.5 are done.
+
+## M8: General cleanup
+
+**Goal:** the loose ends of earlier milestones are tied up before the first
+release.
+
+### 8.1 Grammars
+
+- [ ] **8.1.1** Update the tree-sitter grammars that 1.3.7 left out.
+  - Notes: Not checked, because Codeberg refused the connection: go-format-string, gnuplot, lua-format-string, mail, prolog, proverif, ptx, shellcheckrc and spade.
+  - Notes: Kept on their old revision. The new one is unsafe: mojo, snakemake (buffer overflow), vento (endless recursion). It has no `parser.c`: latex, rpmspec, ripple. It is older than ours: esdl, gas, odin. It parses or highlights worse, or breaks our queries: csv, gomod, kdl, powershell, scheme, verilog. It couldn't be reviewed or looks wrong: embedded-template, lean.
+  - Notes: The Python, Swift, Gren, Typst and VHDL scanners can read or write outside their buffers on unusual input, in the old revisions too. Report these upstream.
+  - Notes: The TSX grammar hangs on some broken code, such as ``"interface<!--\ne`a\nm/*`({h:${}).p((_,*/"``, where `\n` is a line break. Nelix gives up after 3 seconds, and the file has no colors until the code changes.
+  - Notes: The Nix flake was only evaluated (its development shell). Build the package with `nix build` once.
+  - Notes: Moved here from 7.5.1, because it has nothing to do with the documentation site.
+
+**Done when**
+
+- Every grammar is current, or its entry says why it isn't.
+- A file in any bundled language opens without a crash or a hang.
 
 ## First release
 
-Starts when M1 to M7 are done.
+Starts when M1 to M8 are done.
 
 - [ ] **R.1** Set the version to the release month. `Cargo.toml` and the changelog currently say `26.12`.
 - [ ] **R.2** Run a release candidate through the M6 pipeline and use it daily for two weeks.

@@ -1,10 +1,14 @@
+# Publishes the documentation of the latest release, and that of master below /master/.
 # Needs "GitHub Actions" as the source in the repository's Pages settings.
 name: Docs deploy
 
 on:
   push:
     branches: [master]
-    paths: ['book/**', '.github/workflows/docs-deploy.yml']
+    paths: ['book/**', '.github/scripts/build-site.sh', '.github/workflows/docs-deploy.yml']
+  workflow_run: # a new release changes which version is shown first
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +21,11 @@ permissions:
 jobs:
   deploy:
     name: Deploy to GitHub Pages
-    if: github.repository == 'MorneVenter/nelix' && github.ref == 'refs/heads/master'
+    # The release workflow also has dry runs, which publish nothing.
+    if: >-
+      github.repository == 'MorneVenter/nelix' && github.ref == 'refs/heads/master' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -31,19 +39,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0 # with the tags, to build the docs of the latest release
 
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
           tool: mdbook@0.5.4
 
-      - name: Build the docs
-        run: mdbook build book
-
-      # Until there is a release, the site root serves the same docs as /master.
-      - name: Assemble the site
+      - name: Build the site
         run: |
-          cp -r book/book site
-          cp -r book/book site/master
+          release=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName,isLatest \
+            --jq '.[] | select(.isLatest).tagName')
+          .github/scripts/build-site.sh site "$release"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - uses: actions/upload-pages-artifact@v5
         with:

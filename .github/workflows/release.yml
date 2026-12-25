@@ -440,8 +440,9 @@ jobs:
           } finally {
             Stop-Process $server
           }
-          # A new terminal would have the changed PATH.
-          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
+          # A new terminal would have the changed PATH. It goes last, because the user's part has a
+          # python.exe that only opens the Microsoft Store.
+          $env:Path += ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
           python .github/scripts/try-package.py $env:VERSION $env:GITHUB_SHA nlx
 
   publish:

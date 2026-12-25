@@ -1,54 +1,70 @@
-## Registers
+# Registers and macros
 
-- [User-defined registers](#user-defined-registers)
-- [Default registers](#default-registers)
-- [Special registers](#special-registers)
+A register is a named place for text. You can forget about them until you want to
+keep more than one thing at a time.
 
-In Nelix, registers are storage locations for text and other data, such as the
-result of a search. Registers can be used to cut, copy, and paste text, similar
-to the clipboard in other text editors. Usage is similar to Vim, with `"` being
-used to select a register.
+## Copy and paste
 
-### User-defined registers
+`y` copies the selection and `d` and `c` cut it. `p` pastes after the selection and
+`P` before it. `R` replaces the selection with what you copied.
 
-Nelix allows you to create your own named registers for storing text, for
-example:
+This stays inside Nelix. To exchange text with other programs, use the system
+clipboard:
 
-- `"ay` - Yank the current selection to register `a`.
-- `"op` - Paste the text in register `o` after the selection.
+| Keys | What it does |
+| --- | --- |
+| `Space y` | Copy the selections to the clipboard |
+| `Space p`, `Space P` | Paste the clipboard after or before the selection |
+| `Space R` | Replace the selection with the clipboard |
 
-If a register is selected before invoking a change or delete command, the selection will be stored in the register and the action will be carried out:
+To always use the system clipboard, set `default-yank-register` to `+` in the
+[settings](./editor.md).
 
-- `"hc` - Store the selection in register `h` and then change it (delete and enter insert mode).
-- `"md` - Store the selection in register `m` and delete it.
+With several selections, each is copied on its own. When you paste over the same
+number of selections, each gets its own text back.
 
-### Default registers
+To delete or change text without copying it, use `Alt-d` or `Alt-c`.
 
-Commands that use registers, like yank (`y`), use a default register if none is specified.
-These registers are used as defaults:
+## Named registers
 
-| Register character | Contains              |
-| ---                | ---                   |
-| `/`                | Last search           |
-| `:`                | Last executed command |
-| `"`                | Last yanked text      |
-| `@`                | Last recorded macro   |
+Press `"` and a character before a command to use that register:
 
-### Special registers
+- `"ay` copies the selection to register `a`.
+- `"ap` pastes from register `a`.
+- `"ad` deletes the selection and keeps it in register `a`.
 
-Some registers have special behavior when read from and written to.
+In insert mode and in prompts, `Ctrl-r` and a character insert what is in that register.
+`:clear-register` empties one, or all of them.
 
-| Register character | When read              | When written             |
-| ---                | ---                    | ---                      |
-| `_`                | No values are returned | All values are discarded |
-| `#`                | Selection indices (first selection is `1`, second is `2`, etc.) | This register is not writable |
-| `.`                | Contents of the current selections | This register is not writable |
-| `%`                | Name of the current file | This register is not writable |
-| `+`                | Reads from the system clipboard | Joins and yanks to the system clipboard |
-| `*`                | Reads from the primary clipboard | Joins and yanks to the primary clipboard |
+These have a purpose of their own:
 
-When yanking multiple selections to the clipboard registers, the selections
-are joined with newlines. Pasting from these registers will paste multiple
-selections if the clipboard was last yanked to by the Nelix session. Otherwise
-the clipboard contents are pasted as one selection.
+| Register | What is in it |
+| --- | --- |
+| `"` | The text you copied last. Used when you don't choose a register |
+| `/` | The last search |
+| `:` | The last `:` command |
+| `@` | The last macro |
+| `+` | The system clipboard |
+| `*` | The primary clipboard: on Linux, the text you selected last in any program |
+| `_` | Nothing. What you put in it is thrown away |
+| `.` | The text of the selections |
+| `%` | The name of the file |
+| `#` | The number of each selection: 1 for the first, 2 for the second |
 
+You can't write to the last three. `#` can number lines: select them,
+split them with `Alt-s`, and use `Ctrl-r #` in insert mode.
+
+## Macros
+
+A macro records the keys you press and plays them again.
+
+1. Press `Q`. The status line shows `[@]`.
+2. Do what you want to repeat.
+3. Press `Q` again to stop.
+4. Press `q` to play it, or `5q` to play it five times.
+
+To keep a macro, record it in a register of your own: `"mQ` records in `m`, and `"mq`
+plays it.
+
+Often you don't need a macro. If you can select all the places first, [do it once
+at all of them](./editing.md#several-selections).

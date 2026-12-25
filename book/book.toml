@@ -1,16 +1,39 @@
 [book]
+title = "Nelix"
+description = "How to install, use and configure Nelix, a modal text editor for the terminal."
 authors = ["Morné Venter"]
 language = "en"
 src = "src"
 
 [output.html]
 site-url = "/nelix/"
-default-theme = "colibri"
-preferred-dark-theme = "colibri"
+default-theme = "light"
+preferred-dark-theme = "dark"
 git-repository-url = "https://github.com/MorneVenter/nelix"
 edit-url-template = "https://github.com/MorneVenter/nelix/edit/master/book/{path}"
-additional-css = ["custom.css"]
-additional-js = ["ts-query.js", "version.js"]
+additional-css = ["theme/site.css"]
+no-section-label = true
+# `theme/index.hbs` says when each one runs.
+additional-js = ["theme/tree-sitter-query.js", "theme/site.js"]
+
+[output.html.print]
+enable = false
+
+[output.html.playground]
+runnable = false
 
 [output.html.search]
 use-boolean-and = true
+
+# Pages that moved, so that old links and bookmarks keep working.
+[output.html.redirect]
+"/title-page.html" = "index.html"
+"/package-managers.html" = "install.html"
+"/usage.html" = "editing.html"
+"/surround.html" = "editing.html#pairs"
+"/textobjects.html" = "editing.html#text-objects"
+"/syntax-aware-motions.html" = "editing.html#the-syntax-tree"
+"/jumplist.html" = "moving-around.html#the-jumplist"
+"/pickers.html" = "finding-things.html"
+"/remapping.html" = "key-bindings.html"
+"/lang-support.html" = "language-setup.html"

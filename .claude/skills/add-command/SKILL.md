@@ -60,5 +60,5 @@ Add it to `nelix-term/src/keymap/default.rs`. Consistency matters more than savi
 
 1. Add an integration test that presses the key or runs the `:` command, including several selections.
 2. Run `cargo xtask docgen` and commit the result.
-3. Update `book/src/keymap.md` or `commands.md`, and `CHANGELOG.md`.
+3. Mention it in the guide of the book for its topic, such as `editing.md` or `files-and-splits.md`, and in `CHANGELOG.md`. The lists of keys and commands are generated.
 4. Try it in the editor with the `run-nelix` skill.

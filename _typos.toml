@@ -1,0 +1,40 @@
+# Spelling of what people read: the documentation and the text in the editor.
+# Run `typos` in this folder. It comes from https://github.com/crate-ci/typos.
+
+[files]
+extend-exclude = [
+  "/*",
+  "!/.claude",
+  "!/.github",
+  "!/book",
+  "!/docs",
+  "!/*.md",
+  "!/nelix-term",
+  "/nelix-term/*",
+  "!/nelix-term/src",
+  "/nelix-term/src/*",
+  "!/nelix-term/src/args.rs",
+  "!/nelix-term/src/commands.rs",
+  "!/nelix-term/src/commands",
+  "/nelix-term/src/commands/*",
+  "!/nelix-term/src/commands/typed",
+  "!/nelix-view",
+  "/nelix-view/*",
+  "!/nelix-view/src",
+  "/nelix-view/src/*",
+  "!/nelix-view/src/editor",
+  "/nelix-view/src/editor/*",
+  "!/nelix-view/src/editor/settings.rs",
+  "!/runtime",
+  "/runtime/*",
+  "!/runtime/tutor",
+]
+ignore-hidden = false
+
+[default]
+# Lines to correct in the tutorial, the notation of selections in tests, and mdBook's name for a
+# color.
+extend-ignore-re = ["(?m)^ --> .*$", "#[\\[(].*", "--sidebar-non-existant"]
+
+[default.extend-words]
+protols = "protols" # a language server

@@ -2,7 +2,21 @@ name: Docs check
 
 on:
   pull_request:
-    paths: ['book/**', '.github/workflows/docs-*.yml']
+    paths:
+      - 'book/**'
+      - 'docs/**'
+      - '**.md'
+      - 'runtime/tutor'
+      - '_typos.toml'
+      - 'nelix-term/src/args.rs'
+      - 'nelix-term/src/commands.rs'
+      - 'nelix-term/src/commands/typed/**'
+      - 'nelix-view/src/editor/settings.rs'
+      - '.github/scripts/check-site.py'
+      - '.github/workflows/docs-*.yml'
+  schedule:
+    - cron: '23 3 * * 1' # every Monday, for links to other sites
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,7 +37,20 @@ jobs:
 
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
-          tool: mdbook@0.5.4
+          tool: mdbook@0.5.4,typos@1.53.0
 
       - name: Build the docs
         run: mdbook build book
+
+      - name: Check links
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check-site.py
+
+      - name: Check spelling
+        if: ${{ !cancelled() }}
+        run: typos
+
+      # Other sites can be down or move at any time, so this doesn't hold up pull requests.
+      - name: Check links to other sites
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: python3 .github/scripts/check-site.py --external

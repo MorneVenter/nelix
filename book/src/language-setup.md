@@ -1,10 +1,11 @@
-# Language support
+# Set up a language
 
-Nelix colors, indents and selects code in hundreds of languages by itself. To
-find mistakes, complete code, jump to definitions and format, it needs a language
-server for each language. Nelix can install one for the languages below.
+Nelix colors and indents [hundreds of languages](./supported-languages.md) by itself.
+To find mistakes, complete code, go to definitions and format, it needs a
+*language server*: a program that knows one language well. Nelix can install one for
+the languages below.
 
-## Set up a language
+## Languages that Nelix sets up
 
 When you open the first file of one of these languages, Nelix offers to set it
 up. Choose **Set up**, and it works a moment later in the files that are open. You
@@ -53,11 +54,16 @@ the menu shows its language as on.
 
 ## Set up another language
 
-For any other language, install its language server yourself. The table below has
-the command that Nelix looks for. If it is in your `PATH`, there is nothing more
-to do. Otherwise, add the server [in `languages.toml`](./languages.md#language-server-configuration).
+For any other language, install its language server yourself.
 
-If your language isn't in the table, see
-[Adding languages](./guides/adding_languages.md).
+1. Find your language in the [languages table](./supported-languages.md). It has the
+   command that Nelix looks for.
+2. Install that server as its own documentation says, so that the command is in your
+   `PATH`.
+3. Open a file of that language, or run `:lsp-restart` if one is open.
 
-{{#include ./generated/lang-support.md}}
+`nlx --health <language>` shows whether Nelix finds it. To use another server than the
+one in the table, [add it to `languages.toml`](./languages.md#language-servers).
+
+If your language isn't in the table at all, see [Add a
+language](./guides/adding_languages.md).

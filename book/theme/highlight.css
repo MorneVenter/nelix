@@ -1,0 +1,17 @@
+/* Code colors for both styles. `css/variables.css` sets the colors. */
+
+.hljs {
+    color: var(--fg);
+    background: var(--raised-bg);
+}
+
+.hljs-comment, .hljs-quote { color: var(--code-comment); }
+.hljs-keyword, .hljs-name, .hljs-selector-tag, .hljs-deletion { color: var(--code-red); }
+.hljs-string, .hljs-bullet, .hljs-link, .hljs-addition { color: var(--code-green); }
+.hljs-title, .hljs-section, .hljs-type, .hljs-class { color: var(--code-yellow); }
+.hljs-variable, .hljs-template-variable { color: var(--code-blue); }
+.hljs-number, .hljs-literal, .hljs-params { color: var(--code-purple); }
+.hljs-meta, .hljs-attribute, .hljs-attr, .hljs-operator, .hljs-tag { color: var(--code-aqua); }
+.hljs-built_in, .hljs-symbol, .hljs-regexp { color: var(--code-orange); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }

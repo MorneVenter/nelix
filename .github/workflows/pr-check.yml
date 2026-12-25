@@ -111,6 +111,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo xtask theme-check
 
+      - name: Check commands and examples in the docs
+        if: ${{ !cancelled() }}
+        run: cargo xtask docs-check
+
       - name: Check that generated docs are up to date
         if: ${{ !cancelled() }}
         run: |

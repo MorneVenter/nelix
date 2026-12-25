@@ -1,315 +1,259 @@
-# Languages
+# languages.toml
 
-> 💡 For common languages you don't need this page. Nelix
-> [sets them up for you](./lang-support.md#set-up-a-language) and writes what it
-> needs to `languages.toml`.
+`languages.toml` tells Nelix about languages and the programs that go with them. You
+rarely need it: for common languages, Nelix [sets everything up](./language-setup.md)
+and writes this file for you. Use it for other language servers, for formatters, and
+for options that the settings menu doesn't have.
 
-Language-specific settings and settings for language servers are configured
-in `languages.toml` files. Use them for languages that Nelix can't set up, or for
-options that the settings menu doesn't have.
+## Where it is
 
-## `languages.toml` files
+1. Nelix has a [built-in one](https://github.com/MorneVenter/nelix/blob/master/languages.toml)
+   with every language it knows.
+2. Yours is in the [config directory](./configuration.md#config-files), such as
+   `~/.config/nelix/languages.toml`.
+3. A project can have one in `.nelix/languages.toml`, if you
+   [trust](./workspace-trust.md) it.
 
-There are three possible locations for a `languages.toml` file:
-
-1. In the Nelix source code, which lives in the
-   [Nelix repository](https://github.com/MorneVenter/nelix/blob/master/languages.toml).
-   It provides the default configurations for languages and language servers.
-
-2. In your [configuration directory](./configuration.md). This overrides values
-   from the built-in language configuration. For example, to disable
-   auto-formatting for Rust:
-
-   ```toml
-   # in <config_dir>/nelix/languages.toml
-
-   [language-server.mylang-lsp]
-   command = "mylang-lsp"
-
-   [[language]]
-   name = "rust"
-   auto-format = false
-   ```
-
-3. In a `.nelix` folder in your project. Language configuration may also be
-   overridden local to a project by creating a `languages.toml` file in a
-   `.nelix` folder. Its settings will be merged with the language configuration
-   in the configuration directory and the built-in configuration.
-
-## Language configuration
-
-Each language is configured by adding a `[[language]]` section to a
-`languages.toml` file. For example:
+Each adds to the one before. Write only what is different. This makes no other change
+to Rust than its line length:
 
 ```toml
 [[language]]
-name = "mylang"
-scope = "source.mylang"
-injection-regex = "mylang"
-file-types = ["mylang", "myl"]
-comment-tokens = "#"
-indent = { tab-width = 2, unit = "  " }
-formatter = { command = "mylang-formatter" , args = ["--stdin"] }
-language-servers = [ "mylang-lsp" ]
+name = "rust"
+text-width = 100
 ```
 
-These configuration keys are available:
+After you edit a file, run `:config-reload`.
 
-| Key                   | Description                                                   |
-| ----                  | -----------                                                   |
-| `name`                | The name of the language                                      |
-| `language-id`         | The language-id for language servers, checkout the table at [TextDocumentItem](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocumentItem) for the right id |
-| `scope`               | A string like `source.js` that identifies the language. Currently, we strive to match the scope names used by popular TextMate grammars and by the Linguist library. Usually `source.<name>` or `text.<name>` in case of markup languages |
-| `injection-regex`     | regex pattern that will be tested against a language name in order to determine whether this language should be used for a potential [language injection][treesitter-language-injection] site. |
-| `file-types`          | The filetypes of the language, for example `["yml", "yaml"]`. See the file-type detection section below. |
-| `shebangs`            | The interpreters from the shebang line, for example `["sh", "bash"]` |
-| `roots`               | A set of marker files used for LSP working directory selection. Nelix starts at the file, walks upward, and remembers the *topmost* i.e. *last* directory that contains a marker file. For example Cargo.lock, yarn.lock |
-| `auto-format`         | Whether to autoformat this language when saving               |
-| `diagnostic-severity` | Minimal severity of diagnostic for it to be displayed. (Allowed values: `error`, `warning`, `info`, `hint`) |
-| `comment-tokens`      | The tokens to use as a comment token, either a single token `"//"` or an array `["//", "///", "//!"]` (the first token will be used for commenting). Also configurable as `comment-token` for backwards compatibility|
-| `block-comment-tokens`| The start and end tokens for a multiline comment either an array or single table of `{ start = "/*", end = "*/"}`. The first set of tokens will be used for commenting, any pairs in the array can be uncommented |
-| `indent`              | The indent to use. Has sub keys `unit` (the text inserted into the document when indenting; usually set to N spaces or `"\t"` for tabs) and `tab-width` (the number of spaces rendered for a tab) |
-| `language-servers`    | The Language Servers used for this language. See below for more information in the section [Configuring Language Servers for a language](#configuring-language-servers-for-a-language)   |
-| `grammar`             | The tree-sitter grammar to use (defaults to the value of `name`) |
-| `formatter`           | The formatter for the language, it will take precedence over the lsp when defined. The formatter must be able to take the original file as input from stdin and write the formatted file to stdout. The filename of the current buffer can be passed as argument by using the `%{buffer_name}` expansion variable. See below for more information in the [Configuring the formatter command](#configuring-the-formatter-command) |
-| `soft-wrap`           | [editor.softwrap](./editor.md#editorsoft-wrap-section)
-| `text-width`          |  Maximum line length. Used for the `:reflow` command and soft-wrapping if `soft-wrap.wrap-at-text-width` is set, defaults to `editor.text-width`   |
-| `rulers`              | Overrides the `editor.rulers` config key for the language. |
-| `path-completion`     | Overrides the `editor.path-completion` config key for the language. |
-| `word-completion`     | Overrides the [`editor.word-completion`](./editor.md#editorword-completion-section) configuration for the language. |
-| `workspace-lsp-roots`     | Directories (relative to the workspace root) that stop the upward root search early. Meant for project-specific hard overrides in a local `.nelix/config.toml`; |
-| `persistent-diagnostic-sources` | An array of LSP diagnostic sources assumed unchanged when the language server resends the same set of diagnostics. Nelix can track the position for these diagnostics internally instead. Useful for diagnostics that are recomputed on save.
-| `rainbow-brackets` | Overrides the `editor.rainbow-brackets` config key for the language |
-| `code-actions-on-save`    | List of LSP code actions to be run in order on save, for example `["source.organizeImports"]` |
+## Recipes
 
-## Project and LSP root selection
+### Use another formatter
 
-This is the model Nelix uses:
-
-- The **workspace root** is found once by walking upward from the current
-  working directory and picking the first directory that contains `.git`, `.svn`,
-  `.jj`, or `.nelix`. If none are found, the current working directory is the
-  workspace root.
-- Root markers (`roots`) are used only for LSP root selection and are found by
-  starting at the **file**, not the folder Nelix was opened in.
-- We use the **topmost** directory that has a root marker (we stop the search at
-  the workspace root).
-- In most cases, root markers are enough. In some repos there are multiple
-  nested root markers and whether you want the inner or outer one is project
-  specific. For these situations, use `workspace-lsp-roots` to stop the search
-  early in a particular directory.
-- `workspace-lsp-roots` is meant to be set in the **project-specific** config:
-  `$PROJECT/.nelix/config.toml`.
-
-Interaction with `required-root-patterns` (a language_server configuration key):
-
-- After the LSP root is selected, Nelix checks for `required-root-patterns` in
-  that directory. If none match, the server is not started.
-- This is validation, not root detection.
-
-### File-type detection and the `file-types` key
-
-Nelix determines which language configuration to use based on the `file-types` key
-from the above section. `file-types` is a list of strings or tables, for
-example:
+A formatter gets the text on its standard input and writes the result to its standard
+output. It is used instead of the language server.
 
 ```toml
-file-types = ["toml", { glob = "Makefile" }, { glob = ".git/config" }, { glob = ".github/workflows/*.yaml" } ]
+[[language]]
+name = "python"
+auto-format = true
+formatter = { command = "black", args = ["--quiet", "-"] }
 ```
 
-When determining a language configuration to use, Nelix searches the file-types
-with the following priorities:
-
-1. Glob: values in `glob` tables are checked against the full path of the given
-   file. Globs are standard Unix-style path globs (e.g. the kind you use in Shell)
-   and can be used to match paths for a specific prefix, suffix, directory, etc.
-   In the above example, the `{ glob = "Makefile" }` config would match files
-   with the name `Makefile`, the `{ glob = ".git/config" }` config would match
-   `config` files in `.git` directories, and the `{ glob = ".github/workflows/*.yaml" }`
-   config would match any `yaml` files in `.github/workflow` directories. Note
-   that globs should always use the Unix path separator `/` even on Windows systems;
-   the matcher will automatically take the machine-specific separators into account.
-   If the glob isn't an absolute path or doesn't already start with a glob prefix,
-   `*/` will automatically be added to ensure it matches for any subdirectory.
-2. Extension: if there are no glob matches, any `file-types` string that matches
-   the file extension of a given file wins. In the example above, the `"toml"`
-   config matches files like `Cargo.toml` or `languages.toml`.
-
-### Configuring the formatter command
-
-[Command line expansions](./command-line.md#expansions) are supported in the arguments
-of the formatter command. In particular, the `%{buffer_name}` variable can be passed as
-argument to the formatter:
+If it needs the name of the file, use an [expansion](./command-line.md#expansions):
 
 ```toml
-formatter = { command = "mylang-formatter" , args = ["--stdin", "--stdin-filename", "%{buffer_name}"] }
+[[language]]
+name = "typescript"
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
 ```
 
-### Configuring code actions on save
+### Use another language server
 
-The `code-actions-on-save` key lists LSP code actions to run (in order) when
-the buffer is saved. The available actions depend on available language servers,
-below are common examples and may need adjusting for your setup.
+Define the server and give its name to the language.
 
 ```toml
-# Python with ruff
+[language-server.pylsp]
+command = "pylsp"
+
 [[language]]
 name = "python"
-code-actions-on-save = ["source.organizeImports", "source.fixAll"]
-
-# TS/JS with tsserver
-[[language]]
-name = "typescript"
-code-actions-on-save = ["source.addMissingImports.ts"]
-
-# TS/JS with eslint
-[[language]]
-name = "javascript"
-code-actions-on-save = ["source.fixAll.eslint", "source.organizeImports"]
+language-servers = ["pylsp"]
 ```
 
-## Language Server configuration
+### Change an option of a language server
 
-Language servers are configured separately in the table `language-server` in the same file as the languages `languages.toml`
-
-For example:
+What goes under `config` is in the documentation of the server.
 
 ```toml
-[language-server.mylang-lsp]
-command = "mylang-lsp"
-args = ["--stdio"]
-config = { provideFormatter = true }
-environment = { "ENV1" = "value1", "ENV2" = "value2" }
+[language-server.rust-analyzer.config]
+check.command = "clippy"
+```
 
-[language-server.efm-lsp-prettier]
+### Use several language servers
+
+The first one in the list that can do something does it. Problems, completions, code
+actions and symbols come from all of them together.
+
+To give a server only some of the work, use `only-features` or `except-features`. This
+takes formatting from one and everything else from the other:
+
+```toml
+[language-server.efm]
 command = "efm-langserver"
 
-[language-server.efm-lsp-prettier.config]
-documentFormatting = true
-languages = { typescript = [ { formatCommand ="prettier --stdin-filepath ${INPUT}", formatStdin = true } ] }
+[[language]]
+name = "typescript"
+language-servers = [
+  { name = "typescript-language-server", except-features = ["format"] },
+  { name = "efm", only-features = ["format"] },
+]
 ```
 
-These are the available options for a language server.
+These are the [names of the features](#features-of-language-servers).
 
-| Key                        | Description                                                                                                                       |
-| ----                       | -----------                                                                                                                       |
-| `command`                  | The name or path of the language server binary to execute. A name is looked up among the tools Nelix installed and then in `$PATH`                                            |
-| `args`                     | A list of arguments to pass to the language server binary                                                                         |
-| `config`                   | Language server initialization options                                                                                            |
-| `timeout`                  | The maximum time a request to the language server may take, in seconds. Defaults to `20`                                          |
-| `environment`              | Any environment variables that will be used when starting the language server `{ "KEY1" = "Value1", "KEY2" = "Value2" }`          |
-| `required-root-patterns`   | A list of `glob` patterns to look for in the working directory of the lsp. The language server is only started if at least one of them is found. |
+### Do something each time you save
 
-A `format` sub-table within `config` can be used to pass extra formatting options to
-[Document Formatting Requests](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_formatting).
-For example, with typescript:
-
-```toml
-[language-server.typescript-language-server]
-# pass format options according to https://github.com/typescript-language-server/typescript-language-server#workspacedidchangeconfiguration omitting the "[language].format." prefix.
-config = { format = { "semicolons" = "insert", "insertSpaceBeforeFunctionParenthesis" = true } }
-```
-
-### Configuring Language Servers for a language
-
-The `language-servers` attribute in a language tells nelix which language servers are used for this language.
-
-They have to be defined in the `[language-server]` table as described in the previous section.
-
-Different languages can use the same language server instance, e.g. `typescript-language-server` is used for javascript, jsx, tsx and typescript by default.
-
-The definition order of language servers affects the order in the results list of code action menu.
-
-In case multiple language servers are specified in the `language-servers` attribute of a `language`,
-it's often useful to only enable/disable certain language-server features for these language servers.
-
-As an example, `efm-lsp-prettier` of the previous example is used only with a formatting command `prettier`,
-so everything else should be handled by the `typescript-language-server` (which is configured by default).
-The language configuration for typescript could look like this:
+Language servers offer actions such as sorting the imports. These run in this order
+before the file is formatted and saved:
 
 ```toml
 [[language]]
 name = "typescript"
-language-servers = [ { name = "efm-lsp-prettier", only-features = [ "format" ] }, "typescript-language-server" ]
+code-actions-on-save = ["source.addMissingImports.ts", "source.organizeImports"]
 ```
 
-or equivalent:
+### Use a language for more files
+
+`file-types` replaces the built-in list, so repeat what you want to keep. Text is the end
+of the name after the dot, and a `glob` is matched with the path.
 
 ```toml
 [[language]]
-name = "typescript"
-language-servers = [ { name = "typescript-language-server", except-features = [ "format" ] }, "efm-lsp-prettier" ]
+name = "json"
+file-types = ["json", "jsonc", { glob = ".prettierrc" }, { glob = "config/*.conf" }]
 ```
 
-Each requested LSP feature is prioritized in the order of the `language-servers` array.
-For example, the first `goto-definition` supported language server (in this case `typescript-language-server`) will be taken for the relevant LSP request (command `goto_definition`).
-The features `diagnostics`, `code-action`, `completion`, `document-symbols` and `workspace-symbols` are an exception to that rule, as they are working for all language servers at the same time and are merged together, if enabled for the language.
-If no `except-features` or `only-features` is given, all features for the language server are enabled.
-If a language server itself doesn't support a feature, the next language server array entry will be tried (and so on).
+A glob that matches wins from an ending. Always write `/` between folders, also on
+Windows. To set the language of one open file, use `:lang json`.
 
-The list of supported features is:
+## Languages
 
-- `format`
-- `goto-declaration`
-- `goto-definition`
-- `goto-type-definition`
-- `goto-reference`
-- `goto-implementation`
-- `signature-help`
-- `hover`
-- `document-highlight`
-- `completion`
-- `code-action`
-- `document-links`
-- `workspace-command`
-- `document-symbols`
-- `workspace-symbols`
-- `diagnostics`
-- `pull-diagnostics`
-- `rename-symbol`
-- `inlay-hints`
-- `document-colors`
-- `call-hierarchy`
+Each language starts with `[[language]]`. Only `name` is required for one that Nelix
+knows. A new one also needs `scope` and `file-types`.
 
-## Tree-sitter grammar configuration
+| Key | What it sets |
+| --- | --- |
+| `name` | The name of the language |
+| `scope` | A name such as `source.js` that identifies the language, or `text.html` for markup |
+| `file-types` | [Which files](#use-a-language-for-more-files) are in this language |
+| `shebangs` | Programs in the first line of a script that mean this language, such as `["sh", "bash"]` |
+| `language-id` | The name that language servers use, if it is another one. [The usual names](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocumentItem) |
+| `language-servers` | Names of the [language servers](#language-servers), the most important one first |
+| `formatter` | A program that formats the text: `{ command = "…", args = ["…"] }` |
+| `auto-format` | Whether to format when saving |
+| `code-actions-on-save` | [Actions to run when saving](#do-something-each-time-you-save) |
+| `indent` | `tab-width` is the width of a tab, and `unit` what to insert for one level, such as `"  "` or `"\t"` |
+| `comment-tokens` | What starts a comment: `"//"`, or a list. The first one is used for new comments |
+| `block-comment-tokens` | What starts and ends a comment: `{ start = "/*", end = "*/" }`, or a list |
+| `roots` | Files that mark the [root of a project](#the-root-of-a-project), such as `Cargo.lock` |
+| `diagnostic-severity` | Show only problems at least this serious: `hint`, `info`, `warning` or `error` |
+| `persistent-diagnostic-sources` | Sources whose problems are only checked when you save. Nelix keeps them at the right place while you type |
+| `debugger` | The [debug adapter](#debuggers) |
+| `grammar` | The name of the [grammar](#grammars), if it isn't the name of the language |
+| `injection-regex` | A pattern for names that mean this language inside another one, such as in a Markdown code block |
 
-The source for a language's tree-sitter grammar is specified in a `[[grammar]]`
-section in `languages.toml`. For example:
+These replace a setting of the [editor](./editor.md) for this language: `auto-pairs`,
+`path-completion`, `rainbow-brackets`, `rulers`, `soft-wrap`, `text-width`,
+`word-completion` and `workspace-lsp-roots`.
+
+## Language servers
+
+Each language server has a table with its name.
+
+```toml
+[language-server.my-server]
+command = "my-server"
+args = ["--stdio"]
+environment = { MY_SERVER_LOG = "warn" }
+timeout = 60
+```
+
+| Key | What it sets |
+| --- | --- |
+| `command` | The program to start. Nelix looks for it among the [tools it installed](./language-setup.md#installed-tools), then in your `PATH` |
+| `args` | Its arguments |
+| `environment` | Environment variables for it |
+| `config` | Its options. Under `format` you can give options for formatting |
+| `timeout` | Seconds to wait for an answer. 20 if not set |
+| `required-root-patterns` | Start only if one of these files is in the [root of the project](#the-root-of-a-project), such as `["deno.json"]` |
+
+### Features of language servers
+
+These are the names for `only-features` and `except-features`:
+
+`call-hierarchy`, `code-action`, `completion`, `diagnostics`, `document-colors`,
+`document-highlight`, `document-links`, `document-symbols`, `format`,
+`goto-declaration`, `goto-definition`, `goto-implementation`, `goto-reference`,
+`goto-type-definition`, `hover`, `inlay-hints`, `pull-diagnostics`, `rename-symbol`,
+`signature-help`, `workspace-command`, `workspace-symbols`
+
+### The root of a project
+
+A language server wants to know where the project starts. Nelix goes up from the file
+to the root of the workspace, and takes the *highest* folder that has one of the files
+in `roots`.
+
+If that isn't right, for example because a repository has several projects in it, name
+the folders in the project's `.nelix/config.toml`. Nelix goes no higher than these:
+
+```toml
+[editor]
+workspace-lsp-roots = ["services/api", "website"]
+```
+
+## Debuggers
+
+`debugger` has the program to start and a few templates, which are the ways to start a
+program with it. This is the one for Go, shortened:
+
+```toml
+[[language]]
+name = "go"
+
+[language.debugger]
+name = "go"
+transport = "tcp"
+command = "dlv"
+args = ["dap"]
+port-arg = "-l 127.0.0.1:{}"
+
+[[language.debugger.templates]]
+name = "source"
+request = "launch"
+completion = [{ name = "entrypoint", completion = "filename", default = "." }]
+args = { mode = "debug", program = "{0}" }
+```
+
+| Key | What it sets |
+| --- | --- |
+| `name` | The name of the adapter |
+| `transport` | `stdio`, or `tcp` for an adapter that listens on a port |
+| `command`, `args` | The program and its arguments |
+| `port-arg` | For `tcp`, the argument with the port. `{}` is replaced by a free one |
+| `templates` | `name` is what you see in the menu. `request` is `launch` or `attach`. `completion` are the questions to ask, and `{0}`, `{1}` and so on in `args` are the answers |
+
+## Grammars
+
+A grammar tells Nelix how a language is built up. It comes from a git repository or
+a folder.
 
 ```toml
 [[grammar]]
 name = "mylang"
-source = { git = "https://github.com/example/mylang", rev = "a250c4582510ff34767ec3b7dcdd3c24e8c8aa68" }
+source = { git = "https://github.com/example/tree-sitter-mylang", rev = "a250c4582510ff34767ec3b7dcdd3c24e8c8aa68" }
 ```
 
-Grammar configuration takes these keys:
+| Key in `source` | What it sets |
+| --- | --- |
+| `git` | The address of the repository |
+| `rev` | The commit or tag to use |
+| `subpath` | The folder of the grammar, if it isn't at the top of the repository |
+| `path` | A folder on your computer, instead of the other three |
 
-| Key      | Description                                                              |
-| ---      | -----------                                                              |
-| `name`   | The name of the tree-sitter grammar                                      |
-| `source` | The method of fetching the grammar - a table with a schema defined below |
+Then get and build it:
 
-Where `source` is a table with either these keys when using a grammar from a
-git repository:
-
-| Key    | Description                                               |
-| ---    | -----------                                               |
-| `git`  | A git remote URL from which the grammar should be cloned  |
-| `rev`  | The revision (commit hash or tag) which should be fetched |
-| `subpath` | A path within the grammar directory which should be built. Some grammar repositories host multiple grammars (for example `tree-sitter-typescript` and `tree-sitter-ocaml`) in subdirectories. This key is used to point `nlx --grammar build` to the correct path for compilation. When omitted, the root of repository is used |
+```sh
+nlx --grammar fetch
+nlx --grammar build
+```
 
 ### Choosing grammars
 
-You may use a top-level `use-grammars` key to control which grammars are
-fetched and built when using `nlx --grammar fetch` and `nlx --grammar build`.
+`use-grammars` limits which ones those commands get and build. Put it at the top of the
+file, before any `[[language]]`:
 
 ```toml
-# Note: this key must come **before** the [[language]] and [[grammar]] sections
-use-grammars = { only = [ "rust", "c", "cpp" ] }
-# or
-use-grammars = { except = [ "yaml", "json" ] }
+use-grammars = { only = ["rust", "c", "cpp"] }
 ```
 
-When omitted, all grammars are fetched and built.
-
-[treesitter-language-injection]: https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html#language-injection
+To leave some out instead, write `use-grammars = { except = ["yaml", "json"] }`.

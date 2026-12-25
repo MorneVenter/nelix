@@ -1,52 +1,38 @@
-## Adding textobject queries
+# Text object queries
 
-Nelix supports textobjects that are language specific, such as functions, classes, etc.
-These textobjects require an accompanying tree-sitter grammar and a `textobjects.scm` query file
-to work properly. Tree-sitter allows us to query the source code syntax tree
-and capture specific parts of it. The queries are written in a lisp dialect.
-More information on how to write queries can be found in the [official tree-sitter
-documentation][tree-sitter-queries].
+`textobjects.scm` says what a function, an argument and so on are in this language. It is
+used to [select](../editing.md#text-objects) them, as in `mif`, and to go to the next
+one, as in `]f`.
 
-Query files should be placed in `runtime/queries/{language}/textobjects.scm`
-when contributing to Nelix. Note that to test the query files locally you should put
-them under your local runtime directory (`~/.config/nelix/runtime` on Linux
-for example).
+```tsq,rust
+(function_item
+  body: (_) @function.inside) @function.around
 
-The following [captures][tree-sitter-captures] are recognized:
+(parameters
+  ((_) @parameter.inside . ","? @parameter.around) @parameter.around)
 
-| Capture Name       |
-| ---                |
-| `function.inside`  |
-| `function.around`  |
-| `class.inside`     |
-| `class.around`     |
-| `test.inside`      |
-| `test.around`      |
-| `parameter.inside` |
-| `parameter.around` |
-| `comment.inside`   |
-| `comment.around`   |
-| `entry.inside`     |
-| `entry.around`     |
-| `xml-element.inside` |
-| `xml-element.around` |
+(line_comment) @comment.inside
+(line_comment)+ @comment.around
+```
 
-[Example query files][textobject-examples] can be found in the nelix GitHub repository.
+Each object has a part inside and a part around it. If several captures in one match have
+the same name, the object goes from the first to the last. The arguments above use that to
+include the comma.
 
-## Queries for textobject based navigation
+| Object | Keys | Captures |
+| --- | --- | --- |
+| Function | `f` | `@function.inside`, `@function.around` |
+| Type, such as a class or struct | `t` | `@class.inside`, `@class.around` |
+| Argument or parameter | `a` | `@parameter.inside`, `@parameter.around` |
+| Comment | `c` | `@comment.inside`, `@comment.around` |
+| Test | `T` | `@test.inside`, `@test.around` |
+| Entry, such as an item of a list | `e` | `@entry.inside`, `@entry.around` |
+| Element in HTML or XML | `x` | `@xml-element.inside`, `@xml-element.around` |
 
-Tree-sitter based navigation in Nelix is done using captures in the
-following order:
+`]f` and the like go to what is around the object. If that isn't a good place to go, add
+`@function.movement` for it. The same works for the other objects.
 
-- `object.movement`
-- `object.around`
-- `object.inside`
+## Test it
 
-For example if a `function.around` capture has been already defined for a language
-in its `textobjects.scm` file, function navigation should also work automatically.
-`function.movement` should be defined only if the node captured by `function.around`
-doesn't make sense in a navigation context.
-
-[tree-sitter-queries]: https://tree-sitter.github.io/tree-sitter/using-parsers/queries/1-syntax.html
-[tree-sitter-captures]: https://tree-sitter.github.io/tree-sitter/using-parsers/queries/2-operators.html#capturing-nodes
-[textobject-examples]: https://github.com/MorneVenter/nelix/tree/master/runtime/queries
+`cargo xtask query-check <language>` checks that the query fits the grammar. Then try `mif`,
+`maf` and `]f` in a file.
