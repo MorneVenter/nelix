@@ -81,7 +81,7 @@ pub enum OffsetEncoding {
 pub mod util {
     use super::*;
     use crate::lines::Lines;
-    use nelix_core::snippets::{RenderedSnippet, Snippet, SnippetRenderCtx};
+    use nelix_core::snippets::{RenderedSnippet, Snippet, SnippetElement, SnippetRenderCtx};
     use nelix_core::{Range, Rope, Selection, Tendril, Transaction, diagnostic::NumberOrString};
     use nelix_core::{RopeSlice, chars};
 
@@ -255,13 +255,21 @@ pub mod util {
     /// If the LS did not provide a range for the completion or the range of the
     /// primary cursor can not be used for the secondary cursor, this function
     /// can be used to find the completion range for a cursor
-    fn find_completion_range(text: RopeSlice, replace_mode: bool, cursor: usize) -> (usize, usize) {
-        let start = cursor
+    ///
+    /// The range is the word at the cursor, along with the text before it that `new_text` repeats.
+    fn find_completion_range(
+        text: RopeSlice,
+        replace_mode: bool,
+        cursor: usize,
+        new_text: &str,
+    ) -> (usize, usize) {
+        let word_start = cursor
             - text
                 .chars_at(cursor)
                 .reversed()
                 .take_while(|ch| chars::char_is_word(*ch))
                 .count();
+        let start = word_start - repeated_prefix_len(text.slice(..word_start), new_text);
         let mut end = cursor;
         if replace_mode {
             end += text
@@ -271,11 +279,35 @@ pub mod util {
         }
         (start, end)
     }
+
+    /// How many chars at the end of `before` are also the start of `new_text`.
+    ///
+    /// Servers may call `$name` or `some-name` a word, but `$` and `-` don't belong to one here.
+    /// Brackets and quotes don't count, because a value such as `(a, b)` can follow another `(`.
+    fn repeated_prefix_len(before: RopeSlice, new_text: &str) -> usize {
+        let new_text: Vec<char> = new_text
+            .chars()
+            .take_while(|ch| !ch.is_whitespace() && !"()[]{}<>'\"`".contains(*ch))
+            .collect();
+        let max_len = new_text.len().min(before.len_chars());
+        (1..=max_len)
+            .rev()
+            .find(|&len| {
+                let start = before.len_chars() - len;
+                let splits_word = chars::char_is_word(new_text[0])
+                    && start > 0
+                    && chars::char_is_word(before.char(start - 1));
+                !splits_word && before.chars_at(start).eq(new_text[..len].iter().copied())
+            })
+            .unwrap_or(0)
+    }
+
     fn completion_range(
         text: RopeSlice,
         edit_offset: Option<(i128, i128)>,
         replace_mode: bool,
         cursor: usize,
+        new_text: &str,
     ) -> Option<(usize, usize)> {
         let res = match edit_offset {
             Some((start_offset, end_offset)) => {
@@ -289,7 +321,7 @@ pub mod util {
                 }
                 (start_offset as usize, end_offset as usize)
             }
-            None => find_completion_range(text, replace_mode, cursor),
+            None => find_completion_range(text, replace_mode, cursor, new_text),
         };
         Some(res)
     }
@@ -306,7 +338,7 @@ pub mod util {
         let replacement: Option<Tendril> = if new_text.is_empty() {
             None
         } else {
-            Some(new_text.into())
+            Some(new_text.as_str().into())
         };
 
         let text = doc.slice(..);
@@ -315,6 +347,7 @@ pub mod util {
             edit_offset,
             replace_mode,
             selection.primary().cursor(text),
+            &new_text,
         )
         .expect("transaction must be valid for primary selection");
         let removed_text = text.slice(removed_start..removed_end);
@@ -324,9 +357,9 @@ pub mod util {
             selection,
             |range| {
                 let cursor = range.cursor(text);
-                completion_range(text, edit_offset, replace_mode, cursor)
+                completion_range(text, edit_offset, replace_mode, cursor, &new_text)
                     .filter(|(start, end)| text.slice(start..end) == removed_text)
-                    .unwrap_or_else(|| find_completion_range(text, replace_mode, cursor))
+                    .unwrap_or_else(|| find_completion_range(text, replace_mode, cursor, &new_text))
             },
             |_, _| replacement.clone(),
         );
@@ -348,11 +381,17 @@ pub mod util {
         cx: &mut SnippetRenderCtx,
     ) -> (Transaction, RenderedSnippet) {
         let text = doc.slice(..);
+        // Only text that the snippet always starts with can be repeated.
+        let new_text = match snippet.elements().first() {
+            Some(SnippetElement::Text(start)) => start.clone(),
+            _ => Tendril::new(),
+        };
         let (removed_start, removed_end) = completion_range(
             text,
             edit_offset,
             replace_mode,
             selection.primary().cursor(text),
+            &new_text,
         )
         .expect("transaction must be valid for primary selection");
         let removed_text = text.slice(removed_start..removed_end);
@@ -361,9 +400,9 @@ pub mod util {
             selection,
             |range| {
                 let cursor = range.cursor(text);
-                completion_range(text, edit_offset, replace_mode, cursor)
+                completion_range(text, edit_offset, replace_mode, cursor, &new_text)
                     .filter(|(start, end)| text.slice(start..end) == removed_text)
-                    .unwrap_or_else(|| find_completion_range(text, replace_mode, cursor))
+                    .unwrap_or_else(|| find_completion_range(text, replace_mode, cursor, &new_text))
             },
             cx,
         );
@@ -1136,5 +1175,57 @@ mod tests {
         let transaction = generate_transaction_from_edits(&source, edits, OffsetEncoding::Utf16);
         assert!(transaction.apply(&mut source));
         assert_eq!(source, "XbcdYf");
+    }
+
+    #[test]
+    fn a_completion_does_not_repeat_the_text_before_the_word() {
+        use nelix_core::{
+            Selection,
+            indent::IndentStyle,
+            snippets::{Snippet, SnippetRenderCtx},
+        };
+
+        let cases = [
+            ("$na", "$name", "$name"),
+            ("$", "$name", "$name"),
+            ("a $n", "$name", "a $name"),
+            ("foo-b", "foo-bar", "foo-bar"),
+            ("foo-", "foo-bar", "foo-bar"),
+            ("--ve", "--version", "--version"),
+            ("é-b", "é-bar", "é-bar"),
+            // Only part of a word is the same.
+            ("xfoo-b", "foo-bar", "xfoo-foo-bar"),
+            ("foo-b", "bar", "foo-bar"),
+            ("foo -b", "foo-bar", "foo -foo-bar"),
+            // The bracket belongs to the call, not to the value.
+            ("f(", "(a, b)", "f((a, b)"),
+        ];
+        for (before, new_text, after) in cases {
+            let doc = Rope::from(before);
+            let selection = Selection::point(doc.len_chars());
+            let completion = generate_transaction_from_completion_edit(
+                &doc,
+                &selection,
+                None,
+                false,
+                new_text.to_owned(),
+            );
+            let mut text = doc.clone();
+            assert!(completion.apply(&mut text));
+            assert_eq!(text, after, "{new_text:?} after {before:?}");
+
+            let snippet = Snippet::parse(&new_text.replace('$', "\\$")).unwrap();
+            let mut cx = SnippetRenderCtx {
+                resolve_var: Box::new(|_| None),
+                tab_width: 4,
+                indent_style: IndentStyle::Tabs,
+                line_ending: "\n",
+            };
+            let (completion, _) =
+                generate_transaction_from_snippet(&doc, &selection, None, false, snippet, &mut cx);
+            let mut text = doc.clone();
+            assert!(completion.apply(&mut text));
+            assert_eq!(text, after, "snippet {new_text:?} after {before:?}");
+        }
     }
 }

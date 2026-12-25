@@ -580,3 +580,13 @@ async fn a_server_without_support_for_several_roots_is_started_for_each() -> any
     assert_ne!(opened[0].0, opened[1].0, "each root has its own server");
     server.close().await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_completion_replaces_the_prefix_that_it_repeats() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("\n", "prefixed").await?;
+    server.release()?;
+    server.complete("$some-na").await?;
+    server.press("<tab><ret>").await?;
+    server.wait_for_text("import\n$some-name\n").await;
+    server.close().await
+}

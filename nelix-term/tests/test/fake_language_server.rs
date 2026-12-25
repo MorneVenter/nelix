@@ -8,6 +8,7 @@
 //! - `outdated-once`: like a server that gives up the first time because the text changed
 //! - `then-completions`: with an edit, and completions after the first come a little later
 //! - `exit`: not at all, because the server exits
+//! - `prefixed`: with an edit, and the completion is `$some-name`
 //! - `slow-start`: with an edit, and the server isn't initialized before the release file exists
 //!
 //! It adds a line to `<release file>.opened` for each file that is opened: its process, version and
@@ -54,6 +55,10 @@ fn main() -> io::Result<()> {
         let params = &message["params"];
         if method == "textDocument/completion" {
             completions += 1;
+            if reply == "prefixed" {
+                send(json!({ "id": id, "result": [{ "label": "$some-name" }] }))?;
+                continue;
+            }
             if completions > 1 && reply == "then-completions" {
                 let answer = json!({ "id": id, "result": result(method, params) });
                 let release = release.clone();
