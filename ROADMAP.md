@@ -15,8 +15,9 @@ order, and how we will know each part is finished.
 | [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Done |
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Done |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Not started |
+| [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Not started |
 
-Nothing is released until all seven milestones are done. The
+Nothing is released until all eight milestones are done. The
 [first release](#first-release) follows them.
 
 ## How to use this document
@@ -701,28 +702,35 @@ unfinished sections marked `TODO`, and it links to releases that don't exist yet
 - [ ] **7.4.2** Show the docs for the latest release by default, with the development version one click away.
 - [ ] **7.4.3** Redirect old page addresses that moved.
 
-### 7.5 Later fixes
-
-These have nothing to do with the site. They were moved here from earlier
-milestones to be fixed before the first release.
-
-- [ ] **7.5.1** Update the tree-sitter grammars that 1.3.7 left out.
-  - Notes: Not checked, because Codeberg refused the connection: go-format-string, gnuplot, lua-format-string, mail, prolog, proverif, ptx, shellcheckrc and spade.
-  - Notes: Kept on their old revision. The new one is unsafe: mojo, snakemake (buffer overflow), vento (endless recursion). It has no `parser.c`: latex, rpmspec, ripple. It is older than ours: esdl, gas, odin. It parses or highlights worse, or breaks our queries: csv, gomod, kdl, powershell, scheme, verilog. It couldn't be reviewed or looks wrong: embedded-template, lean.
-  - Notes: The Python, Swift, Gren, Typst and VHDL scanners can read or write outside their buffers on unusual input, in the old revisions too. Report these upstream.
-  - Notes: The TSX grammar hangs on some broken code, such as ``"interface<!--\ne`a\nm/*`({h:${}).p((_,*/"``, where `\n` is a line break. Nelix gives up after 3 seconds, and the file has no colors until the code changes.
-  - Notes: The Nix flake was only evaluated (its development shell). Build the package with `nix build` once.
-
 **Done when**
 
 - Every page has been rewritten or deliberately kept, and no `TODO` is left.
 - Helix is mentioned only for credit, licensing, the `helix` theme and the migration guide.
 - Someone new to Nelix can install it and make a first edit using only the site.
-- The fixes in 7.5 are done.
+
+## M8: General cleanup
+
+**Goal:** the loose ends of earlier milestones are tied up before the first
+release.
+
+### 8.1 Grammars
+
+- [ ] **8.1.1** Update the tree-sitter grammars that 1.3.7 left out.
+  - Notes: Not checked, because Codeberg refused the connection: go-format-string, gnuplot, lua-format-string, mail, prolog, proverif, ptx, shellcheckrc and spade.
+  - Notes: Kept on their old revision. The new one is unsafe: mojo, snakemake (buffer overflow), vento (endless recursion). It has no `parser.c`: latex, rpmspec, ripple. It is older than ours: esdl, gas, odin. It parses or highlights worse, or breaks our queries: csv, gomod, kdl, powershell, scheme, verilog. It couldn't be reviewed or looks wrong: embedded-template, lean.
+  - Notes: The Python, Swift, Gren, Typst and VHDL scanners can read or write outside their buffers on unusual input, in the old revisions too. Report these upstream.
+  - Notes: The TSX grammar hangs on some broken code, such as ``"interface<!--\ne`a\nm/*`({h:${}).p((_,*/"``, where `\n` is a line break. Nelix gives up after 3 seconds, and the file has no colors until the code changes.
+  - Notes: The Nix flake was only evaluated (its development shell). Build the package with `nix build` once.
+  - Notes: Moved here from 7.5.1, because it has nothing to do with the documentation site.
+
+**Done when**
+
+- Every grammar is current, or its entry says why it isn't.
+- A file in any bundled language opens without a crash or a hang.
 
 ## First release
 
-Starts when M1 to M7 are done.
+Starts when M1 to M8 are done.
 
 - [ ] **R.1** Set the version to the release month. `Cargo.toml` and the changelog currently say `26.12`.
 - [ ] **R.2** Run a release candidate through the M6 pipeline and use it daily for two weeks.
