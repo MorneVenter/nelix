@@ -2,47 +2,41 @@
 
 <h1><img alt="Nelix" width="640" src="logo.svg"></h1>
 
-**A post-post-modern modal text editor.**
+**A text editor for the terminal that works straight after install.**
 
 [![PR check](https://github.com/MorneVenter/nelix/actions/workflows/pr-check.yml/badge.svg?branch=master)](https://github.com/MorneVenter/nelix/actions)
 
 </div>
 
-Nelix, short for *neo helix*, is a modal, terminal-based text editor written in
-Rust. You select first, then act: every command works on a selection you can
-already see.
+![Nelix with the file tree on the left and a Rust file on the right, in which every use of one name is selected](./book/src/images/editor.png)
 
-# Features
+In Nelix, you select first and then act, so you always see what a command will change.
 
-- Vim-like modal editing with a selection-first model
-- Multiple selections
-- Built-in language server support, set up with one key press for common languages
-- A menu for every setting, theme and key binding
-- Debug adapter support
-- Smart, incremental syntax highlighting and code editing via tree-sitter
+- **Edit in many places at once.** Every command works with several selections.
+- **Work with code.** Go to definitions, complete, rename and format. Nelix installs what
+  it needs for 15 common languages, and asks first.
+- **Find your way.** Search files, text and symbols, browse the file tree, and fold what
+  you don't need.
+- **Set it up in a menu.** Every setting, theme and key is there, with an explanation.
+- **Keep your work.** Open files follow changes by other programs, and nothing is
+  overwritten without asking.
 
-# Getting started
+# Get started
 
-Nelix is currently installed [from source](./book/src/building-from-source.md):
+Nelix has no release yet. Until then, you can
+[build it from source](https://morneventer.github.io/nelix/building-from-source.html).
 
-```sh
-git clone https://github.com/MorneVenter/nelix
-cd nelix
-cargo install --path nelix-term --locked
-```
-
-This builds the `nlx` command. Follow the guide above to set up the runtime
-files, then run `nlx --health` to check your setup and `nlx --tutor` for an
-interactive introduction.
+Then run `nlx --tutor`. It teaches the basics in half an hour.
 
 # Documentation
 
-Read the documentation at <https://morneventer.github.io/nelix/>. Its source is in
-[`book/src`](./book/src/SUMMARY.md). Good places to start are the [usage guide](./book/src/usage.md), the
-[keymap](./book/src/keymap.md) and [configuration](./book/src/configuration.md).
+Everything is at **<https://morneventer.github.io/nelix/>**. Good places to start:
 
-To work on Nelix itself, see [CONTRIBUTING.md](./docs/CONTRIBUTING.md) and the
-[architecture overview](./docs/architecture.md).
+- [Your first hour](https://morneventer.github.io/nelix/first-hour.html)
+- [Coming from Vim](https://morneventer.github.io/nelix/from-vim.html)
+- [All keys](https://morneventer.github.io/nelix/keymap.html)
+
+To help with Nelix, read [CONTRIBUTING.md](./docs/CONTRIBUTING.md).
 
 # Roadmap
 

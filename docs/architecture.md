@@ -1,23 +1,24 @@
+# Overview of the code
 
-| Crate           | Description                                                      |
-| -----------     | -----------                                                      |
-| nelix-stdx      | Extensions to the standard library (similar to [`rust-analyzer`'s](https://github.com/rust-lang/rust-analyzer/blob/ea413f67a8f730b4211c09e103f8207c62e7dbc3/crates/stdx/Cargo.toml#L5)) |
-| nelix-core      | Core editing primitives, functional.                             |
-| nelix-lsp       | Language server client                                           |
-| nelix-lsp-types | Language Server Protocol type definitions                        |
-| nelix-dap       | Debug Adapter Protocol (DAP) client                              |
-| nelix-event     | Primitives for defining and handling events within the editor    |
-| nelix-loader    | Functions for building, fetching, and loading external resources |
-| nelix-tools     | Installs language servers, linters and formatters               |
-| nelix-view      | UI abstractions for use in backends, imperative shell.           |
-| nelix-term      | Terminal UI                                                      |
-| nelix-tui       | TUI primitives, forked from tui-rs, inspired by Cursive          |
+This describes how Nelix is built, for people who want to change it. Run
+`cargo doc --open` for the documentation of the types and functions.
 
+Roughly from the bottom up:
 
-This document contains a high-level overview of Nelix internals.
-
-> NOTE: Use `cargo doc --open` for API documentation as well as dependency
-> documentation.
+| Crate | What it does |
+| --- | --- |
+| `nelix-stdx` | Extends the standard library and `ropey`: paths, environment, text |
+| `nelix-core` | Text, selections, changes and syntax, as functions without state |
+| `nelix-event` | Events, and hooks that react to them |
+| `nelix-loader` | Finds and edits config files, and builds grammars |
+| `nelix-tools` | Installs language servers, linters and formatters |
+| `nelix-lsp-types` | The types of the Language Server Protocol |
+| `nelix-lsp` | Talks to language servers |
+| `nelix-dap` | Talks to debuggers |
+| `nelix-vcs` | Asks git what changed |
+| `nelix-view` | The state of the editor: documents, splits and settings |
+| `nelix-tui` | Draws to the terminal. It began as a copy of tui-rs |
+| `nelix-term` | The program itself: commands, keys and everything you see |
 
 ## Core
 
@@ -36,7 +37,7 @@ represented by a `Selection`. Each `Range` in the selection consists of a moving
 a selection with a single range, with the head and the anchor in the same
 position.
 
-Ropes are modified by constructing an OT-like `Transaction`. It represents
+Ropes are modified by constructing a `Transaction`. It represents
 a single coherent change to the document and can be applied to the rope.
 A transaction can be inverted to produce an undo. Selections and marks can be
 mapped over a transaction to translate to a position in the new text state after
@@ -93,9 +94,8 @@ CI job does the latter for all tools and platforms every week.
 
 ## View
 
-The `view` layer was supposed to be a frontend-agnostic imperative library that
-would build on top of `core` to provide the common editor logic. Currently it's
-tied to the terminal UI.
+This crate has the state of the editor and everything that changes it. It doesn't
+handle keys, but it isn't independent of the terminal either.
 
 A `Document` ties together the `Rope`, `Selection`(s), `Syntax`, document
 `History`, language server (etc.) into a comprehensive representation of an open
@@ -191,16 +191,17 @@ on top of one another. Hence we get a file picker displayed over the
 editor, etc.
 
 The `Editor` holds the global state: all the open documents, a tree
-representation of all the view splits, the configuration, and a registry of 
-language servers. To open or close files, interact with the editor.
+representation of all the view splits, the configuration, and a registry of
+language servers. Use it to open and close files.
 
 ## LSP
 
-A language server protocol client.
+`nelix-lsp` starts language servers and exchanges messages with them. A `Client` is
+the connection to one server, and the `Registry` has all of them. What the answers
+mean for the editor is decided in `nelix-term/src/commands/lsp.rs` and in the
+handlers.
 
 ## Term
-
-The terminal frontend.
 
 The `main` function sets up a new `Application` that runs the event loop.
 

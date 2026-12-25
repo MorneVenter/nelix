@@ -45,4 +45,4 @@ Key handling, commands, hooks and rendering all run on it.
 
 - Draw through the `Component` trait, and only inside the `area` you were given. Handle an area too small to draw in.
 - Compute in event handlers and store the result. `render` runs every frame, so keep it cheap and free of side effects.
-- Take styles from `editor.theme` with scopes documented in `book/src/themes.md`, never fixed colors.
+- Take styles from `editor.theme` with scopes documented in `book/src/theme-scopes.md`, never fixed colors.

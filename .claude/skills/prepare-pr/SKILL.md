@@ -33,7 +33,7 @@ cargo integration-test --locked
 | Highlight queries | `cargo xtask highlight-check` |
 | Indent queries | `cargo xtask indent-check` |
 | Themes | `cargo xtask theme-check` |
-| `book/` | `mdbook build book` |
+| `book/`, `docs/`, `README.md` | `cargo xtask docs-check`, `mdbook build book`, `python3 .github/scripts/check-site.py`, `typos` |
 | `Cargo.toml` or `Cargo.lock` | `cargo deny check` |
 | Startup, drawing or typing | `cargo xtask bench <nlx> <baseline nlx>`, against a build of `master` |
 

@@ -40,6 +40,7 @@ Run the matching task after changing these; CI checks them all:
 
 ```sh
 cargo xtask docgen            # commands, default keymap, settings or languages.toml: regenerates book/src/generated
+cargo xtask docs-check        # book: commands and config examples, needs grammars
 cargo xtask query-check       # runtime/queries
 cargo xtask indent-check      # indent queries, against tests/indent
 cargo xtask highlight-check   # highlight queries, against tests/query
