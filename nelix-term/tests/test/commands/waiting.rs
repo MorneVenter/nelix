@@ -60,8 +60,7 @@ async fn quitting_can_be_stopped_while_a_file_is_formatted() -> anyhow::Result<(
         assert!(!session.run_for(A_WHILE).await, "{command} did not wait");
         assert!(session.app.editor.write_count == 0);
 
-        session.type_keys("<esc>")?;
-        assert!(session.run_for(Duration::from_secs(3)).await);
+        session.stop_with("<esc>").await?;
         assert!(!session.app.editor.should_close(), "{command}");
         assert_eq!(session.text().trim_end(), "hello", "{command}");
         assert!(session.status().contains("Stopped waiting"), "{command}");
