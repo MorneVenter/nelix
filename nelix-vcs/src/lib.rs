@@ -61,6 +61,16 @@ impl DiffProviderRegistry {
         })
     }
 
+    /// The files that tell which commit and branch is checked out. When one of them changes, so
+    /// may the results of [`Self::get_diff_base`] and [`Self::get_current_head_name`]. Some may
+    /// not exist.
+    pub fn get_head_files(&self, file: &Path, trust_full: bool) -> Vec<PathBuf> {
+        self.providers
+            .iter()
+            .find_map(|provider| provider.get_head_files(file, trust_full).ok())
+            .unwrap_or_default()
+    }
+
     /// Fire-and-forget changed file iteration. Runs everything in a background task. Keeps
     /// iteration until `on_change` returns `false`.
     pub fn for_each_changed_file(
@@ -125,6 +135,14 @@ impl DiffProvider {
         match self {
             #[cfg(feature = "git")]
             Self::Git => git::get_current_head_name(file, trust_full),
+            Self::None => bail!("No diff support compiled in"),
+        }
+    }
+
+    fn get_head_files(&self, file: &Path, trust_full: bool) -> Result<Vec<PathBuf>> {
+        match self {
+            #[cfg(feature = "git")]
+            Self::Git => git::get_head_files(file, trust_full),
             Self::None => bail!("No diff support compiled in"),
         }
     }

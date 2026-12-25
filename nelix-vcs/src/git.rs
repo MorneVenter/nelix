@@ -91,6 +91,24 @@ pub fn get_current_head_name(file: &Path, trust_full: bool) -> Result<Arc<ArcSwa
     Ok(Arc::new(ArcSwap::from_pointee(name.into_boxed_str())))
 }
 
+pub fn get_head_files(file: &Path, trust_full: bool) -> Result<Vec<PathBuf>> {
+    // The file itself can be deleted, but still be part of the repository.
+    let file = gix::path::realpath(file).unwrap_or_else(|_| file.to_owned());
+    let repo = open_repo(get_repo_dir(&file)?, trust_full)?.to_thread_local();
+    // These differ in a linked worktree.
+    let (own, common) = (repo.git_dir(), repo.common_dir());
+    let mut files = vec![
+        own.join("HEAD"),
+        // Changes with every commit, however the repository stores its branches.
+        own.join("logs").join("HEAD"),
+        common.join("packed-refs"),
+    ];
+    if let Some(branch) = repo.head_name()? {
+        files.push(common.join(gix::path::from_bstr(branch.as_bstr())?));
+    }
+    Ok(files.iter().map(nelix_stdx::path::normalize).collect())
+}
+
 pub fn for_each_changed_file(
     cwd: &Path,
     trust_full: bool,
