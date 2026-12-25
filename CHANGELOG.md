@@ -111,5 +111,8 @@ Updated languages and queries:
 
 Packaging:
 
+- Nelix can be installed with a script on Linux and macOS, with Homebrew on macOS and with winget on Windows
+- The Debian package and the AppImage are also available for Arm
+- Every download has a checksum and a signed build record
 - Building needs Rust 1.100.1 or newer
 - The Nix flake evaluates again

@@ -3,6 +3,7 @@ mod bench;
 mod docgen;
 mod helpers;
 mod path;
+mod release;
 mod tools;
 
 use std::{env, error::Error};
@@ -671,6 +672,11 @@ Usage: Run with `cargo xtask <task>`, eg. `cargo xtask docgen`.
                                    Go, and downloads every build.
         tools-check [tools]        Install the given tools, or all, in an empty folder and start them.
                                    Needs Rust, Go, Java and .NET.
+        release-check [tag]        Check that Cargo.toml, the changelog and the AppStream file agree
+                                   on the version, and print it. With a tag, also check that the
+                                   release is ready to publish.
+        release-files <dir>        Add the install script, checksums, release notes and package
+                                   manager files to a directory with all packages.
         bench <nlx> [<baseline>]   Measure startup, latency and memory of an nlx binary. With a
                                    baseline binary, fail if the first is much slower (Linux only).
 "
@@ -691,6 +697,8 @@ fn main() -> Result<(), DynError> {
             "theme-check" => tasks::themecheck(args)?,
             "tools-update" => tools::update(&args.collect::<Vec<_>>())?,
             "tools-check" => tools::check(&args.collect::<Vec<_>>())?,
+            "release-check" => release::check(args)?,
+            "release-files" => release::files(args)?,
             #[cfg(target_os = "linux")]
             "bench" => bench::run(args)?,
             invalid => return Err(format!("Invalid task name: {}", invalid).into()),

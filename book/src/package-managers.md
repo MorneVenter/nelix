@@ -1,34 +1,49 @@
 # Packages
 
-Nelix is not published to any distribution or third-party package repository
-yet. The options below come from the Nelix repository itself.
+> Nelix has no release yet. Until the first one, only the Nix flake works.
 
-- [Nix](#nix)
+- [Homebrew](#homebrew)
+- [winget](#winget)
 - [Debian/Ubuntu/Mint](#debianubuntumint)
 - [AppImage](#appimage)
+- [Nix](#nix)
 
-## Nix
+These come from the Nelix project. Packages anywhere else are made by volunteers.
 
-Nelix is available as a [flake](https://wiki.nixos.org/wiki/Flakes) in the
-project root:
+## Homebrew
+
+On macOS:
 
 ```sh
-nix run github:MorneVenter/nelix
+brew install morneventer/nelix/nelix
 ```
 
-Use `nix develop` in a checkout to spin up a reproducible development shell.
+## winget
+
+On Windows:
+
+```sh
+winget install MorneVenter.Nelix
+```
+
+A new version appears here a few days after its release.
 
 ## Debian/Ubuntu/Mint
 
-When a release is available, its `.deb` file is on the
-[releases page](https://github.com/MorneVenter/nelix/releases). You can also
-build the package locally
+Download the `.deb` file for your processor from the
+[releases page](https://github.com/MorneVenter/nelix/releases), and install it:
+
+```sh
+sudo apt install ./nelix-*.deb
+```
+
+It needs Ubuntu 22.04, Debian 12 or newer. For an older system, build the package
 [from source](./building-from-source.md#building-the-debian-package).
 
 ## AppImage
 
-When a release is available, download its [AppImage](https://appimage.org/) from
-the [releases page](https://github.com/MorneVenter/nelix/releases).
+Download the [AppImage](https://appimage.org/) for your processor from the
+[releases page](https://github.com/MorneVenter/nelix/releases).
 
 ```sh
 chmod +x nelix-*.AppImage # change permission for executable mode
@@ -43,3 +58,14 @@ mv nelix-*.AppImage "$HOME/.local/bin/nlx"
 ```
 
 and make sure `~/.local/bin` is in your `PATH`.
+
+## Nix
+
+Nelix is available as a [flake](https://wiki.nixos.org/wiki/Flakes) in the
+project root:
+
+```sh
+nix run github:MorneVenter/nelix
+```
+
+Use `nix develop` in a checkout to spin up a reproducible development shell.

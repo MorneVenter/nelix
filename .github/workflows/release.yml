@@ -1,0 +1,517 @@
+# Builds, tests and publishes Nelix. See docs/releases.md.
+#
+# Pushing a version tag publishes a release, after one approval. Every other way to start this is
+# a dry run, which does the same but stops before publishing.
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]*']
+  schedule:
+    - cron: '41 2 * * 3' # every Wednesday
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/scripts/**'
+      - '.github/actions/**'
+      - 'contrib/**'
+      - 'nelix-term/Cargo.toml'
+      - 'xtask/src/release/**'
+      - 'xtask/src/release.rs'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check the version
+    # Forks don't need dry runs, and can't publish.
+    if: github.repository == 'MorneVenter/nelix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # see who has to approve a release
+    env:
+      NELIX_DISABLE_AUTO_GRAMMAR_BUILD: 1
+      TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Without a reviewer, GitHub would publish without asking anyone.
+      - name: Check that publishing needs an approval
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' || true)
+          if [[ $reviewers != 1 ]]; then
+            message="The 'release' environment has no required reviewer. docs/releases.md says how to set it up"
+            [[ -z $TAG ]] || { echo "::error::$message"; exit 1; }
+            echo "::warning::$message"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Check that the tag is on master
+        if: env.TAG != ''
+        run: |
+          git merge-base --is-ancestor HEAD origin/master || {
+            echo "::error::Only commits on master can be released"
+            exit 1
+          }
+
+      - uses: ./.github/actions/rust-setup
+
+      - name: Check that the release files agree on the version
+        id: version
+        run: |
+          version=$(cargo xtask release-check ${TAG:+"$TAG"})
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  # A pull request runs these by itself.
+  test:
+    name: Test
+    needs: check
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/pr-check.yml
+
+  package:
+    name: Package (${{ matrix.platform }})
+    needs: check
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false # don't cancel other platforms if one fails
+      matrix:
+        include:
+          # The Linux packages need at least the glibc version of the runner they are built
+          # on, so use the oldest one available.
+          - platform: x86_64-linux
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - platform: aarch64-linux
+            os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - platform: x86_64-macos
+            os: macos-latest
+            target: x86_64-apple-darwin
+          - platform: aarch64-macos
+            os: macos-latest
+            target: aarch64-apple-darwin
+          - platform: x86_64-windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - platform: aarch64-windows
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    env:
+      BUILD_DIR: target/${{ matrix.target }}/opt
+      TARGET: ${{ matrix.target }}
+      NAME: nelix-${{ needs.check.outputs.version }}-${{ matrix.platform }}
+      MACOSX_DEPLOYMENT_TARGET: '11.0' # or the grammars need the version of the runner
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust-setup
+        with:
+          target: ${{ matrix.target }}
+
+      # Only the built grammars, without their sources. There is no fallback to an older cache,
+      # which could contain grammars that were removed or built differently. Raise the number in
+      # the key after changing a compiler setting in this file.
+      - uses: actions/cache@v6
+        id: grammars
+        with:
+          path: |
+            runtime/grammars/*
+            !runtime/grammars/sources
+          key: release-grammars-1-${{ matrix.os }}-${{ matrix.target }}-${{ hashFiles('languages.toml', 'nelix-loader/src/grammar.rs') }}
+
+      - name: Build
+        run: |
+          if [[ $GRAMMARS_CACHED == true ]]; then
+            export NELIX_DISABLE_AUTO_GRAMMAR_BUILD=1
+          fi
+          if [[ $RUNNER_OS == Windows ]]; then
+            # Include the C runtime, which a new Windows doesn't have. This variable replaces
+            # the flags in .cargo/config.toml.
+            export RUSTFLAGS='--cfg tokio_unstable -C target-feature=+crt-static'
+          fi
+          cargo build --locked --profile opt --target "$TARGET"
+          rm -rf runtime/grammars/sources
+        env:
+          GRAMMARS_CACHED: ${{ steps.grammars.outputs.cache-hit }}
+
+      - name: Check that Windows needs no C runtime
+        if: runner.os == 'Windows'
+        run: |
+          if grep --files-with-matches --ignore-case --binary-files=text 'vcruntime140.*\.dll' \
+            "$BUILD_DIR/nlx.exe" runtime/grammars/*.dll; then
+            echo "::error::These files need the Visual C++ runtime"
+            exit 1
+          fi
+
+      - name: Create the archive
+        run: |
+          mkdir -p dist "$NAME/contrib"
+          cp -r LICENSE README.md runtime "$NAME"
+          cp -r contrib/completion "$NAME/contrib"
+          if [[ $RUNNER_OS == Windows ]]; then
+            cp "$BUILD_DIR/nlx.exe" "$NAME"
+            7z a "dist/$NAME.zip" "$NAME"
+          else
+            cp "$BUILD_DIR/nlx" "$NAME"
+            tar cJf "dist/$NAME.tar.xz" "$NAME"
+          fi
+
+      - name: Create the Debian package
+        if: runner.os == 'Linux'
+        run: |
+          # The prebuilt binary needs a newer glibc than the runner has.
+          cargo install cargo-deb@3.7.0 --locked
+          cargo deb --no-build --locked --profile opt --target "$TARGET" --output "dist/$NAME.deb"
+
+      - name: Create the AppImage
+        if: runner.os == 'Linux'
+        run: contrib/build-appimage.sh "$BUILD_DIR/nlx" "dist/$NAME.AppImage"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nelix-${{ matrix.platform }}
+          path: dist
+          if-no-files-found: error
+          overwrite: true # when this job runs again
+
+  source:
+    name: Package (source)
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NAME: nelix-${{ needs.check.outputs.version }}-source
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust-setup
+
+      - name: Fetch grammars
+        run: cargo run --locked --package nelix-loader --bin nlx-loader
+
+      # Includes the grammar sources, so that Nelix can be built offline.
+      - name: Create the archive
+        run: |
+          mkdir -p dist "$NAME/runtime/grammars"
+          git archive HEAD | tar x -C "$NAME"
+          mv runtime/grammars/sources "$NAME/runtime/grammars"
+          tar cJf "dist/$NAME.tar.xz" "$NAME"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nelix-source
+          path: dist
+          if-no-files-found: error
+          overwrite: true
+
+  assemble:
+    name: Put the release together
+    needs: [package, source]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NELIX_DISABLE_AUTO_GRAMMAR_BUILD: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust-setup
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: nelix-*
+          merge-multiple: true
+
+      # Fails if a package is missing.
+      - name: Add checksums and package manager files
+        run: cargo xtask release-files dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: |
+            dist/SHA256SUMS
+            dist/install.sh
+            dist/channels
+          if-no-files-found: error
+          overwrite: true
+
+  try-linux:
+    name: Try (${{ matrix.arch }}-linux)
+    needs: [check, assemble]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: ubuntu-latest
+          - arch: aarch64
+            os: ubuntu-24.04-arm
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      NAME: nelix-${{ needs.check.outputs.version }}-${{ matrix.arch }}-linux
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: '{nelix-${{ matrix.arch }}-linux,release-files}'
+          merge-multiple: true
+
+      # Each package gets a container of its own, with nothing but the base system.
+      - name: Archive, on Ubuntu 22.04
+        run: |
+          tar xf "dist/$NAME.tar.xz"
+          docker run --detach --name archive --volume "$PWD:$PWD" --workdir "$PWD" ubuntu:22.04 sleep infinity
+          python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" \
+            docker exec -it archive "$PWD/$NAME/nlx"
+
+      - name: Debian package, on Debian
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --detach --name deb --volume "$PWD:$PWD" --workdir "$PWD" debian:stable-slim sleep infinity
+          docker exec deb sh -c "apt-get update && apt-get install --yes ./dist/$NAME.deb"
+          python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" docker exec -it deb nlx
+
+      - name: AppImage, on Fedora
+        if: ${{ !cancelled() }}
+        run: |
+          chmod +x "dist/$NAME.AppImage"
+          # Containers have no FUSE.
+          docker run --detach --name appimage --env APPIMAGE_EXTRACT_AND_RUN=1 \
+            --volume "$PWD:$PWD" --workdir "$PWD" fedora:latest sleep infinity
+          python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" \
+            docker exec -it appimage "$PWD/dist/$NAME.AppImage"
+
+      # Twice, because the second time is an update.
+      - name: Install script, on Debian
+        if: ${{ !cancelled() }}
+        run: |
+          docker run --detach --name script --volume "$PWD:$PWD" --workdir "$PWD" debian:stable-slim sleep infinity
+          docker exec script sh -c "apt-get update && apt-get install --yes curl xz-utils"
+          for _ in 1 2; do
+            docker exec --env NELIX_DOWNLOAD_URL="file://$PWD/dist" script sh dist/install.sh
+          done
+          python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" \
+            docker exec -it script /root/.local/bin/nlx
+
+  try-macos:
+    name: Try (${{ matrix.arch }}-macos)
+    needs: [check, assemble]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: macos-15-intel
+          - arch: aarch64
+            os: macos-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      NAME: nelix-${{ needs.check.outputs.version }}-${{ matrix.arch }}-macos
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: '{nelix-${{ matrix.arch }}-macos,release-files}'
+          merge-multiple: true
+
+      - name: Archive
+        run: |
+          tar xf "dist/$NAME.tar.xz"
+          python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" "$PWD/$NAME/nlx"
+
+      - name: Install script
+        if: ${{ !cancelled() }}
+        run: |
+          for _ in 1 2; do
+            NELIX_DOWNLOAD_URL="file://$PWD/dist" sh dist/install.sh
+          done
+          python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" ~/.local/bin/nlx
+
+      # The formula as it will be published, except that it finds the archive here.
+      - name: Homebrew
+        if: ${{ !cancelled() }}
+        run: |
+          brew tap-new --no-git nelix/try
+          formula=$(brew --repository nelix/try)/Formula/nelix.rb
+          sed "s|https://github.com/.*/releases/download/$VERSION/|file://$PWD/dist/|" \
+            dist/channels/nelix.rb > "$formula"
+          brew install nelix/try/nelix
+          brew test nelix/try/nelix
+          python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" "$(brew --prefix)/bin/nlx"
+
+  try-windows:
+    name: Try (${{ matrix.arch }}-windows)
+    needs: [check, assemble]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: windows-latest
+          - arch: aarch64
+            os: windows-11-arm
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      NAME: nelix-${{ needs.check.outputs.version }}-${{ matrix.arch }}-windows
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: '{nelix-${{ matrix.arch }}-windows,release-files}'
+          merge-multiple: true
+
+      - name: Install the terminal for the test
+        run: python -m pip install --only-binary=pywinpty pywinpty==3.1.2
+
+      - name: Archive
+        run: |
+          7z x "dist/$NAME.zip"
+          python .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" "$NAME/nlx.exe"
+
+      # The manifests as they will be published, except that they find the archive here.
+      - name: winget
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:Path += ";$env:LOCALAPPDATA\Microsoft\WindowsApps"
+          # The Arm runners don't have it.
+          if (-not (Get-Command winget -ErrorAction Ignore)) {
+            Install-Module Microsoft.WinGet.Client -Force
+            Repair-WinGetPackageManager -Latest -Force
+          }
+          winget --version
+          winget validate --manifest dist/channels/winget --disable-interactivity
+          Copy-Item -Recurse dist/channels/winget try-winget
+          $installer = 'try-winget/MorneVenter.Nelix.installer.yaml'
+          (Get-Content $installer) -replace 'https://github.com/.*/releases/download/[^/]+/', 'http://127.0.0.1:8000/' |
+            Set-Content $installer
+          $server = Start-Process python -ArgumentList '-m', 'http.server', '8000', '--bind', '127.0.0.1', '--directory', 'dist' -PassThru
+          try {
+            winget settings --enable LocalManifestFiles
+            winget install --manifest try-winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+          } finally {
+            Stop-Process $server
+          }
+          # A new terminal would have the changed PATH.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
+          python .github/scripts/try-package.py $env:VERSION $env:GITHUB_SHA nlx
+
+  publish:
+    name: Publish
+    needs: [check, test, assemble, try-linux, try-macos, try-windows]
+    if: github.event_name == 'push' && github.repository == 'MorneVenter/nelix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: release # waits for an approval, and has the secrets
+      url: https://github.com/MorneVenter/nelix/releases/tag/${{ github.ref_name }}
+    permissions:
+      contents: write # create the release
+      id-token: write # prove that the files come from this workflow
+      attestations: write # store the build records
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      # Before anything is public.
+      - name: Check that the secrets are set
+        run: |
+          [[ -n $HOMEBREW_TAP_KEY && -n $WINGET_TOKEN ]] || {
+            echo "::error::The 'release' environment needs the secrets HOMEBREW_TAP_KEY and WINGET_TOKEN. See docs/releases.md"
+            exit 1
+          }
+        env:
+          HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: MorneVenter/homebrew-nelix
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+          path: tap
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: '{nelix-*,release-files}'
+          merge-multiple: true
+
+      - name: Verify the checksums
+        run: cd dist && sha256sum --check --strict SHA256SUMS
+
+      - name: Sign the build records
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/nelix-*
+            dist/install.sh
+            dist/SHA256SUMS
+
+      - name: Publish on GitHub
+        id: github
+        run: .github/scripts/publish-github.sh dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+      # The channels below download from the public release, so they come after it.
+      - name: Publish on Homebrew
+        run: .github/scripts/publish-homebrew.sh dist/channels/nelix.rb tap
+
+      - name: Publish on winget
+        if: ${{ !cancelled() && steps.github.outcome == 'success' }}
+        run: .github/scripts/publish-winget.sh dist/channels/winget
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          FORK_OWNER: ${{ github.repository_owner }}
