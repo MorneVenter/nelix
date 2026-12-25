@@ -1110,3 +1110,44 @@ async fn selecting_and_splitting_keep_the_primary_selection_and_directions() -> 
     test(("#(a|)#\n#[|b\nc\n]#", "<A-s>", "#(a|)#\n#[|b]#\n#(|c)#\n")).await?;
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn lines_are_pasted_below_a_last_line_without_a_line_ending() -> anyhow::Result<()> {
+    // The default line feed handling would add a line ending.
+    let native = |text: &str| text.replace('\n', nelix_core::NATIVE_LINE_ENDING.as_str());
+    let test = |input, keys, output| {
+        let (input, output) = (native(input), native(output));
+        test((input, keys, output, LineFeedHandling::AsIs))
+    };
+    test("#[o|]#ne\ntwo", "xyjp", "one\ntwo\n#[one\n|]#").await?;
+    test("#[o|]#ne\ntwo", "xyj2p", "one\ntwo\n#[one\none\n|]#").await?;
+    test("#[o|]#ne\ntwo", "xyjP", "one\n#[one\n|]#two").await?;
+    // Each cursor gets its own lines.
+    test(
+        "#[o|]#ne\n#(t|)#wo\nthree",
+        "xygexsh|r<ret>p",
+        "one\ntwo\nthree\n#[one\n|]##(two\n|)#",
+    )
+    .await?;
+    // Text without a line ending is pasted as it was yanked.
+    test("#[o|]#ne", "xy2p", "one#[oneone|]#").await?;
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_line_ending_added_by_a_paste_is_like_the_others() -> anyhow::Result<()> {
+    for text in ["one\ntwo", "one\r\ntwo"] {
+        let file = temp_file_with_contents(text)?;
+        let mut app = AppBuilder::new().with_file(file.path(), None).build()?;
+        let line_ending = text.trim_start_matches("one").trim_end_matches("two");
+        let pasted = format!("{text}{line_ending}one{line_ending}");
+        test_key_sequence(
+            &mut app,
+            Some("xyjp"),
+            Some(&|app| assert_eq!(*nelix_view::doc!(app.editor).text(), pasted)),
+            false,
+        )
+        .await?;
+    }
+    Ok(())
+}
