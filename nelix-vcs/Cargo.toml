@@ -12,6 +12,7 @@ homepage.workspace = true
 [dependencies]
 nelix-core = { path = "../nelix-core" }
 nelix-event = { path = "../nelix-event" }
+nelix-stdx = { path = "../nelix-stdx" }
 
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "sync", "parking_lot", "macros"] }
 parking_lot = { workspace = true, features = ["send_guard"] }
