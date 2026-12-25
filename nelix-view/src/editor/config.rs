@@ -452,6 +452,7 @@ pub fn get_terminal_provider() -> Option<TerminalConfig> {
 #[serde(default, rename_all = "kebab-case", deny_unknown_fields)]
 pub struct LspConfig {
     pub enable: bool,
+    pub offer_setup: bool,
     pub display_progress_messages: bool,
     pub display_messages: bool,
     pub auto_signature_help: bool,
@@ -468,6 +469,7 @@ impl Default for LspConfig {
     fn default() -> Self {
         Self {
             enable: true,
+            offer_setup: true,
             display_progress_messages: false,
             display_messages: true,
             auto_signature_help: true,

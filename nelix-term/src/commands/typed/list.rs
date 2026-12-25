@@ -938,6 +938,17 @@ pub const TYPABLE_COMMAND_LIST: &[TypableCommand] = &[
         },
     },
     TypableCommand {
+        name: "settings",
+        aliases: &[],
+        doc: "Open the settings menu, which also has themes, key bindings and languages.",
+        fun: open_settings,
+        completer: CommandCompleter::none(),
+        signature: Signature {
+            positionals: (0, Some(0)),
+            ..Signature::DEFAULT
+        },
+    },
+    TypableCommand {
         name: "config-open",
         aliases: &[],
         doc: "Open the user config.toml file.",

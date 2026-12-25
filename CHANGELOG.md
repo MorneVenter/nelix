@@ -40,11 +40,17 @@ Features:
 - Open files follow changes that other programs make. Unsaved changes are never overwritten: the file is marked `[conflict]`, and `:w` lets you compare the versions and choose one. Files that are gone are marked `[deleted]` and stay open
 - The change marks in the gutter and the branch name follow git commands that you run elsewhere
 - Language servers hear about files that other programs change
+- A settings menu, opened with `Space ,` or `:settings`. It has every setting with its description, shows a change while you choose it, and saves to your config files without touching the rest of them
+- A theme browser and a key binding editor in the settings menu, which shows what new keys would replace
+- Nelix sets up 15 languages by itself: Rust, Python, TypeScript, JavaScript, Go, C, C++, Java, C#, Lua, Bash, HTML, CSS, JSON and YAML. It offers this when you open a file, and installs the language server, linter and formatter
+- Installed tools can be updated, rolled back and removed on the Languages page of the menu
+- A mistake in `config.toml` or `languages.toml` no longer turns off the whole file. Nelix leaves out the wrong value, names its line and offers to correct it
 
 Commands:
 
 - `toggle_fold`, `fold_all` and `open_all_folds`
 - `file_tree`
+- `:settings` and `settings_menu` on `Space ,`
 - `:reload-all` keeps buffers with unsaved changes and lists them, instead of discarding the changes
 
 Usability improvements:
@@ -62,6 +68,8 @@ Usability improvements:
 - A slow or silent debug adapter no longer freezes the editor
 - A formatter that hangs no longer blocks saving or quitting. After 5 seconds the file is saved unformatted
 - Commands run from the command palette can open pickers and prompts
+- `:config-reload` starts language servers that were added or turned on
+- `nlx --health <language>` says how to get a language to work
 
 Fixes:
 

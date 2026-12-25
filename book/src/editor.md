@@ -26,6 +26,10 @@
 - [`[editor.word-completion]` Section](#editorword-completion-section)
 - [`[editor.workspace-trust]` Section](#editorworkspace-trust-section)
 
+This page lists every setting in the `[editor]` tables of `config.toml`. You can
+change them all in the [settings menu](./configuration.md#settings-menu) too, with
+`Space ,`.
+
 ### `[editor]` Section
 
 {{#include ./generated/settings.md:editor}}

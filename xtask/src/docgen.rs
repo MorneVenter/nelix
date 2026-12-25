@@ -5,6 +5,7 @@ use crate::path;
 use nelix_term::commands::MappableCommand;
 use nelix_term::commands::TYPABLE_COMMAND_LIST;
 use nelix_term::health::TsFeature;
+use nelix_tools::List;
 use nelix_view::document::Mode;
 use nelix_view::editor::settings::{Choice, Kind, SETTINGS, STATUSLINE_ELEMENTS};
 
@@ -14,6 +15,7 @@ use std::fs;
 pub const TYPABLE_COMMANDS_MD_OUTPUT: &str = "typable-cmd.md";
 pub const STATIC_COMMANDS_MD_OUTPUT: &str = "static-cmd.md";
 pub const LANG_SUPPORT_MD_OUTPUT: &str = "lang-support.md";
+pub const LANG_SETUP_MD_OUTPUT: &str = "lang-setup.md";
 pub const SETTINGS_MD_OUTPUT: &str = "settings.md";
 
 fn md_table_heading(cols: &[String]) -> String {
@@ -115,6 +117,54 @@ pub fn static_commands() -> Result<String, DynError> {
         ]));
     }
 
+    Ok(md)
+}
+
+/// The languages that Nelix can set up, with their tools.
+pub fn lang_setup() -> Result<String, DynError> {
+    let list = List::get();
+    let mut md = md_table_heading(
+        &[
+            "Language",
+            "Language server",
+            "Linter",
+            "Formatter",
+            "Install this first",
+        ]
+        .map(str::to_owned),
+    );
+    for language in &list.languages {
+        let join = |names: Vec<&str>| names.join(", ");
+        let programs = language.servers.iter().flat_map(|option| option.tools());
+        let mut programs: Vec<_> = programs
+            .filter_map(|tool| list.tool(tool))
+            .flat_map(|tool| &tool.requires)
+            .filter_map(|command| list.program(command))
+            .map(|program| match program.min_version {
+                Some(version) => format!("[{} {version}]({})", program.name, program.homepage),
+                None => format!("[{}]({})", program.name, program.homepage),
+            })
+            .collect();
+        programs.dedup();
+        let formatter = if language.formatters.is_empty() {
+            "The language server".to_owned()
+        } else {
+            join(
+                language
+                    .formatters
+                    .iter()
+                    .map(|f| f.name.as_str())
+                    .collect(),
+            )
+        };
+        md.push_str(&md_table_row(&[
+            language.name.clone(),
+            join(language.servers.iter().map(|s| s.name()).collect()),
+            join(language.linters.iter().map(|s| s.name()).collect()),
+            formatter,
+            programs.join(", "),
+        ]));
+    }
     Ok(md)
 }
 

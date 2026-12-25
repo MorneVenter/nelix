@@ -1,6 +1,7 @@
 use arc_swap::{ArcSwap, access::Map};
 use futures_util::{FutureExt, Stream, StreamExt};
 use nelix_core::{Range, Selection, diagnostic::Severity, pos_at_coords, syntax};
+use nelix_loader::config_file::mistakes::Mistake;
 use nelix_lsp::{
     LanguageServerId, LspProgressMap,
     lsp::{self, notification::Notification},
@@ -481,55 +482,66 @@ impl Application {
         }
     }
 
+    /// Offers to correct mistakes that were found in the config files at start.
+    pub fn show_config_mistakes(&mut self, mistakes: Vec<Mistake>) {
+        if !mistakes.is_empty() {
+            self.compositor.push(ui::config_mistakes::prompt(mistakes));
+        }
+    }
+
     fn refresh_config(&mut self) {
-        let mut refresh_config = || -> Result<(), Error> {
-            let default_config = Config::load_default()
-                .map_err(|err| anyhow::anyhow!("Failed to load config: {}", err))?;
+        let (config, mut mistakes) = Config::load();
 
-            // Apply any change to editor.workspace_trust before reading local language config.
-            self.editor
-                .workspace_trust
-                .set_config((&default_config.editor.workspace_trust).into());
+        // Apply any change to editor.workspace_trust before reading local language config.
+        self.editor
+            .workspace_trust
+            .set_config((&config.editor.workspace_trust).into());
 
-            // Update the syntax language loader before setting the theme. Setting the theme will
-            // call `Loader::set_scopes` which must be done before the documents are re-parsed for
-            // the sake of locals highlighting.
-            let lang_loader = nelix_core::config::user_lang_loader(&self.editor.workspace_trust)?;
-            self.editor.syn_loader.store(Arc::new(lang_loader));
-            Self::load_configured_theme(
-                &mut self.editor,
-                &default_config,
-                &mut self.terminal,
-                self.theme_mode,
+        // Update the syntax language loader before setting the theme. Setting the theme will
+        // call `Loader::set_scopes` which must be done before the documents are re-parsed for
+        // the sake of locals highlighting.
+        let (lang_loader, language_mistakes) =
+            nelix_core::config::user_lang_loader(&self.editor.workspace_trust);
+        mistakes.extend(language_mistakes);
+        self.editor.syn_loader.store(Arc::new(lang_loader));
+        Self::load_configured_theme(
+            &mut self.editor,
+            &config,
+            &mut self.terminal,
+            self.theme_mode,
+        );
+
+        // Re-parse any open documents with the new language config.
+        let lang_loader = self.editor.syn_loader.load();
+        for document in self.editor.documents.values_mut() {
+            // Re-detect .editorconfig
+            document.detect_editor_config();
+            document.detect_language(&lang_loader);
+            let diagnostics = Editor::doc_diagnostics(
+                &self.editor.language_servers,
+                &self.editor.diagnostics,
+                document,
             );
+            document.replace_diagnostics(diagnostics, &[], None);
+        }
 
-            // Re-parse any open documents with the new language config.
-            let lang_loader = self.editor.syn_loader.load();
-            for document in self.editor.documents.values_mut() {
-                // Re-detect .editorconfig
-                document.detect_editor_config();
-                document.detect_language(&lang_loader);
-                let diagnostics = Editor::doc_diagnostics(
-                    &self.editor.language_servers,
-                    &self.editor.diagnostics,
-                    document,
-                );
-                document.replace_diagnostics(diagnostics, &[], None);
-            }
+        let result = self.terminal.reconfigure((&config.editor).into());
+        self.config.store(Arc::new(config));
 
-            self.terminal.reconfigure((&default_config.editor).into())?;
-            // Store new config
-            self.config.store(Arc::new(default_config));
-            Ok(())
-        };
+        // Language servers may have been added or turned on.
+        let documents: Vec<_> = self.editor.documents.keys().copied().collect();
+        for document in documents {
+            self.editor.launch_language_servers(document);
+        }
 
-        match refresh_config() {
-            Ok(_) => {
-                self.editor.set_status("Config refreshed");
+        match (result, mistakes.split_first()) {
+            (Err(err), _) => self.editor.set_error(err.to_string()),
+            (Ok(()), Some((mistake, []))) => self.editor.set_error(mistake.to_string()),
+            (Ok(()), Some((mistake, more))) => {
+                let message = format!("{mistake} (and {} more)", more.len());
+                self.editor.set_error(message);
             }
-            Err(err) => {
-                self.editor.set_error(err.to_string());
-            }
+            (Ok(()), None) => {}
         }
     }
 
@@ -630,6 +642,7 @@ impl Application {
                 self.render().await;
             }
             signal::SIGUSR1 => {
+                self.editor.set_status("Config refreshed");
                 self.refresh_config();
                 self.render().await;
             }

@@ -11,6 +11,7 @@ use crate::compositor::{Component, Context, Event, EventResult};
 use super::{Menu, PromptEvent, Text, menu::Item};
 
 pub struct Select<T: Item> {
+    id: Option<&'static str>,
     message: Text,
     options: Menu<T>,
 }
@@ -36,8 +37,16 @@ impl<T: Item> Select<T> {
         menu.move_down();
 
         Self {
+            id: None,
             message,
             options: menu,
+        }
+    }
+
+    pub fn with_id(self, id: &'static str) -> Self {
+        Self {
+            id: Some(id),
+            ..self
         }
     }
 }
@@ -45,6 +54,10 @@ impl<T: Item> Select<T> {
 impl<T: Item> Component for Select<T> {
     fn handle_event(&mut self, event: &Event, cx: &mut Context) -> EventResult {
         self.options.handle_event(event, cx)
+    }
+
+    fn id(&self) -> Option<&'static str> {
+        self.id
     }
 
     fn required_size(&mut self, viewport: (u16, u16)) -> Option<(u16, u16)> {

@@ -220,15 +220,7 @@ pub(super) fn lsp_stop(
     };
 
     for ls_name in &language_servers {
-        cx.editor.language_servers.stop(ls_name);
-
-        for doc in cx.editor.documents_mut() {
-            if let Some(client) = doc.remove_language_server_by_name(ls_name) {
-                doc.clear_diagnostics_for_language_server(client.id());
-                doc.reset_all_inlay_hints();
-                doc.inlay_hints_oudated = true;
-            }
-        }
+        cx.editor.stop_language_server(ls_name);
     }
 
     Ok(())

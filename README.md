@@ -16,7 +16,8 @@ already see.
 
 - Vim-like modal editing with a selection-first model
 - Multiple selections
-- Built-in language server support
+- Built-in language server support, set up with one key press for common languages
+- A menu for every setting, theme and key binding
 - Debug adapter support
 - Smart, incremental syntax highlighting and code editing via tree-sitter
 

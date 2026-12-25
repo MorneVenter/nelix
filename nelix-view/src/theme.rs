@@ -52,7 +52,12 @@ impl From<termina::escape::csi::ThemeMode> for Mode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(untagged, deny_unknown_fields, rename_all = "kebab-case")]
+#[serde(
+    untagged,
+    deny_unknown_fields,
+    rename_all = "kebab-case",
+    expecting = "expected the name of a theme, or a table with `light` and `dark`"
+)]
 pub enum Config {
     Constant(String),
     Adaptive {

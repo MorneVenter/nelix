@@ -63,6 +63,7 @@
 | Key | Description | Values | Default |
 | --- | --- | --- | --- |
 | `enable` | Enables LSP integration. Setting to false will completely disable language servers regardless of language settings | `true`, `false` | `true` |
+| `offer-setup` | Offer to install the tools for a language when one of its files is opened for the first time | `true`, `false` | `true` |
 | `display-messages` | Display LSP `window/showMessage` messages below statusline | `true`, `false` | `true` |
 | `display-progress-messages` | Display LSP progress messages below statusline. By default, only a progress spinner is shown in the statusline, beside the file path | `true`, `false` | `false` |
 | `auto-signature-help` | Enable automatic popup of signature help (parameter hints) | `true`, `false` | `true` |

@@ -501,6 +501,11 @@ fn execute_from_palette(
     }
 }
 
+pub fn settings_menu(cx: &mut Context) {
+    let settings = ui::settings::open(cx.editor);
+    cx.push_layer(Box::new(settings));
+}
+
 pub fn command_palette(cx: &mut Context) {
     let register = cx.register;
     let count = cx.count;

@@ -1,8 +1,22 @@
-## Key remapping
+# Key remapping
 
-Nelix currently supports one-way key remapping through a simple TOML configuration
-file. (More powerful solutions such as rebinding via commands will be
-available in the future).
+To change keys, open the [settings menu](./configuration.md#settings-menu) with
+`Space ,` and go to **Key bindings**. Search with `/` for a command, a key or a
+description. Then:
+
+- `Enter` replaces the keys of a command. Press the new keys one after the other,
+  and `Enter` to save. Nelix warns you if they do something else already.
+- `a` adds more keys for the same command.
+- `d` makes the keys do nothing.
+- `r` brings back the default.
+
+**Bind a : command** at the top is for commands such as `:write`. Commands that
+have no keys are at the end of the page.
+
+## Key bindings in the config file
+
+The menu saves key bindings in the `[keys]` tables of `config.toml`. You can also
+write them yourself, which allows sequences of commands and macros.
 
 There are three kinds of commands that can be used in keymaps:
 

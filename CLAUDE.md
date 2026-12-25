@@ -45,6 +45,8 @@ cargo xtask indent-check      # indent queries, against tests/indent
 cargo xtask highlight-check   # highlight queries, against tests/query
 cargo xtask theme-check       # themes
 cargo deny check              # dependencies; needs cargo-deny
+cargo xtask tools-update <name>  # nelix-tools/tools.toml: fills in checksums and lock files
+cargo xtask tools-check <name>   # installs the tool and tries it; downloads a lot without a name
 ```
 
 `cargo xtask bench <nlx> [<baseline nlx>]` measures speed on Linux; see `docs/performance.md`.
@@ -58,9 +60,10 @@ Crates are layered; `docs/architecture.md` has the details.
 - `nelix-term`: the application. `Application` runs the event loop and `Compositor` draws a stack of `Component`s (`src/ui`). Commands are listed in `commands.rs` and `:` commands in `commands/typed/list.rs`, with the code in modules by topic beside them. Default keys are in `keymap/default.rs`.
 - `nelix-event`: hooks and debounced `AsyncHook`s. Features that react to editor events, such as completion and auto-save, live in `nelix-term/src/handlers`.
 - `nelix-lsp`, `nelix-dap`, `nelix-vcs`: language server, debugger and git integration.
-- `nelix-loader`: finds config and runtime directories, builds grammars, and handles workspace trust.
+- `nelix-loader`: finds config and runtime directories, edits config files, builds grammars, and handles workspace trust.
+- `nelix-tools`: installs the language servers, linters and formatters in `tools.toml`.
 
-Editor settings are the `Config` struct in `nelix-view/src/editor/config.rs`. Each is described in `SETTINGS` in `settings.rs` beside it, which generates the tables in `book/src/editor.md`. Language and language server defaults are in `languages.toml`.
+Editor settings are the `Config` struct in `nelix-view/src/editor/config.rs`. Each is described in `SETTINGS` in `settings.rs` beside it, which generates the settings menu (`nelix-term/src/ui/settings`) and the tables in `book/src/editor.md`. Language and language server defaults are in `languages.toml`.
 
 Integration tests use a compact notation: `#[a|]#` is the primary selection, `#(a|)#` is another selection, and `|` is the cursor.
 

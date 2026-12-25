@@ -7,9 +7,8 @@ Nelix is not in any package manager yet. You can:
 - use one of the [packages this repository can produce](./package-managers.md):
   a Nix flake, a Debian package or an AppImage.
 
-To take full advantage of Nelix, also install the language servers for your
-preferred programming languages. See [language support](./lang-support.md) for
-the servers that are configured by default.
+Nelix offers to set up common programming languages when you open one of their
+files. See [language support](./lang-support.md).
 
 ## Pre-built binaries
 

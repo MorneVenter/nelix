@@ -15,11 +15,24 @@ use serde_json::Value;
 pub struct Setting {
     /// The path below `editor`, with dots between the parts, such as `search.smart-case`.
     pub name: &'static str,
+    pub category: Category,
     pub kind: Kind,
     /// What the setting does, in Markdown and on one line.
     pub help: &'static str,
     /// How the default is chosen, in Markdown, if it depends on the computer.
     pub default_note: Option<&'static str>,
+}
+
+/// Where the settings menu shows a setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Category {
+    Appearance,
+    Editing,
+    Files,
+    Search,
+    Interface,
+    Languages,
+    Advanced,
 }
 
 /// The values that a setting takes.
@@ -55,9 +68,10 @@ pub struct Choice {
 }
 
 impl Setting {
-    const fn new(name: &'static str, kind: Kind, help: &'static str) -> Self {
+    const fn new(name: &'static str, category: Category, kind: Kind, help: &'static str) -> Self {
         Self {
             name,
+            category,
             kind,
             help,
             default_note: None,
@@ -272,28 +286,28 @@ const CURSOR_SHAPE: Kind = Kind::Choice(&[
 /// together.
 pub const SETTINGS: &[Setting] = &[
     Setting::new(
-        "scrolloff",
+        "scrolloff", Category::Interface,
         COUNT,
         "Number of lines of padding around the edge of the screen when scrolling",
     ),
-    Setting::new("mouse", Kind::Bool, "Enable mouse mode"),
+    Setting::new("mouse", Category::Interface, Kind::Bool, "Enable mouse mode"),
     Setting::new(
-        "mouse-yank-register",
+        "mouse-yank-register", Category::Interface,
         Kind::Char,
         "Which register to use for mouse yanks",
     ),
     Setting::new(
-        "middle-click-paste",
+        "middle-click-paste", Category::Interface,
         Kind::Bool,
         "Copy text selected with the mouse, and paste it with a middle click",
     ),
     Setting::new(
-        "default-yank-register",
+        "default-yank-register", Category::Editing,
         Kind::Char,
         "Default register used for yank/paste",
     ),
     Setting::new(
-        "scroll-lines",
+        "scroll-lines", Category::Interface,
         Kind::Integer {
             min: None,
             max: None,
@@ -301,13 +315,13 @@ pub const SETTINGS: &[Setting] = &[
         "Number of lines to scroll per scroll wheel step. The sign makes no difference",
     ),
     Setting::new(
-        "shell",
+        "shell", Category::Advanced,
         Kind::List(&Kind::Text),
         "Shell to use when running external commands",
     )
     .with_default_note("`[\"sh\", \"-c\"]`, or `[\"cmd\", \"/C\"]` on Windows"),
     Setting::new(
-        "terminal",
+        "terminal", Category::Advanced,
         Kind::Optional(&Kind::Table(
             "{ command = \"tmux\", args = [\"split-window\"] }",
         )),
@@ -317,7 +331,7 @@ pub const SETTINGS: &[Setting] = &[
         "A new pane inside tmux or WezTerm, a new window on Windows, and otherwise unset",
     ),
     Setting::new(
-        "line-number",
+        "line-number", Category::Appearance,
         Kind::Choice(&[
             choice("absolute", "each line's number"),
             choice(
@@ -327,80 +341,80 @@ pub const SETTINGS: &[Setting] = &[
         ]),
         "Line number display",
     ),
-    Setting::new("cursorline", Kind::Bool, "Highlight all lines with a cursor"),
+    Setting::new("cursorline", Category::Appearance, Kind::Bool, "Highlight all lines with a cursor"),
     Setting::new(
-        "cursorcolumn",
+        "cursorcolumn", Category::Appearance,
         Kind::Bool,
         "Highlight all columns with a cursor",
     ),
     Setting::new(
-        "continue-comments",
+        "continue-comments", Category::Editing,
         Kind::Bool,
         "Whether to automatically add a line comment token when you create a new line inside a comment",
     ),
     Setting::new(
-        "auto-pairs",
+        "auto-pairs", Category::Editing,
         Kind::OrTable(&Kind::Bool, "{ '(' = ')', '{' = '}' }"),
         "Automatically insert the closing half of a pair such as parentheses, brackets and quotes. A table replaces the default pairs",
     ),
     Setting::new(
-        "auto-completion",
+        "auto-completion", Category::Editing,
         Kind::Bool,
         "Enable automatic pop up of auto-completion",
     ),
     Setting::new(
-        "path-completion",
+        "path-completion", Category::Editing,
         Kind::Bool,
         "Enable filepath completion. Show files and directories if an existing path at the cursor was recognized, either absolute or relative to the current opened document or current working directory (if the buffer is not yet saved)",
     ),
     Setting::new(
-        "auto-format",
+        "auto-format", Category::Languages,
         Kind::Bool,
         "Enable automatic formatting on save. In most cases, you also need to enable the `auto-format` setting under `languages.toml`",
     ),
     Setting::new(
-        "idle-timeout",
+        "idle-timeout", Category::Editing,
         COUNT,
         "Time in milliseconds since last keypress before idle timers trigger",
     ),
     Setting::new(
-        "completion-timeout",
+        "completion-timeout", Category::Editing,
         COUNT,
         "Time in milliseconds after typing a word character before completions are shown, set to 5 for instant",
     ),
     Setting::new(
-        "preview-completion-insert",
+        "preview-completion-insert", Category::Editing,
         Kind::Bool,
         "Whether to apply completion item instantly when selected",
     ),
     Setting::new(
-        "completion-trigger-len",
+        "completion-trigger-len", Category::Editing,
         COUNT_U8,
         "The min-length of word under cursor to trigger autocompletion",
     ),
     Setting::new(
-        "completion-replace",
+        "completion-replace", Category::Editing,
         Kind::Bool,
         "Whether to make completions always replace the entire word and not just the part before the cursor",
     ),
-    Setting::new("auto-info", Kind::Bool, "Whether to display info boxes"),
+    Setting::new("auto-info", Category::Interface, Kind::Bool, "Whether to display info boxes"),
     Setting::new(
-        "true-color",
+        "true-color", Category::Appearance,
         Kind::Bool,
         "Whether to override automatic detection of terminal truecolor support in the event of a false negative",
     ),
     Setting::new(
-        "undercurl",
+        "undercurl", Category::Appearance,
         Kind::Bool,
         "Whether to override automatic detection of terminal undercurl support in the event of a false negative",
     ),
     Setting::new(
-        "rulers",
+        "rulers", Category::Appearance,
         Kind::List(&COUNT_U16),
         "List of column positions at which to display the rulers. Can be overridden by language specific `rulers` in `languages.toml` file",
     ),
     Setting::new(
-        "bufferline",
+        "bufferline", Category::Appearance,
         Kind::Choice(&[
             choice("never", ""),
             choice("always", ""),
@@ -409,22 +423,22 @@ pub const SETTINGS: &[Setting] = &[
         "Renders a line at the top of the editor displaying open buffers",
     ),
     Setting::new(
-        "color-modes",
+        "color-modes", Category::Appearance,
         Kind::Bool,
         "Whether to color the mode indicator with different colors depending on the mode itself",
     ),
     Setting::new(
-        "text-width",
+        "text-width", Category::Editing,
         COUNT,
         "Maximum line length. Used for the `:reflow` command and soft-wrapping if `soft-wrap.wrap-at-text-width` is set",
     ),
     Setting::new(
-        "workspace-lsp-roots",
+        "workspace-lsp-roots", Category::Languages,
         Kind::List(&Kind::Text),
         "Directories relative to the workspace root that are treated as LSP roots. Should only be set in `.nelix/config.toml`",
     ),
     Setting::new(
-        "default-line-ending",
+        "default-line-ending", Category::Files,
         Kind::Choice(&[
             choice(
                 "native",
@@ -439,27 +453,27 @@ pub const SETTINGS: &[Setting] = &[
         "The line ending to use for new documents",
     ),
     Setting::new(
-        "insert-final-newline",
+        "insert-final-newline", Category::Files,
         Kind::Bool,
         "Whether to automatically insert a trailing line-ending on write if missing",
     ),
     Setting::new(
-        "atomic-save",
+        "atomic-save", Category::Files,
         Kind::Bool,
         "Whether to use atomic operations to write documents to disk. This prevents data loss if the editor is interrupted while writing the file, but may confuse some file watching/hot reloading programs. Files of other users and files in temporary directories are always written in place",
     ),
     Setting::new(
-        "trim-final-newlines",
+        "trim-final-newlines", Category::Files,
         Kind::Bool,
         "Whether to automatically remove line-endings after the final one on write",
     ),
     Setting::new(
-        "trim-trailing-whitespace",
+        "trim-trailing-whitespace", Category::Files,
         Kind::Bool,
         "Whether to automatically remove whitespace preceding line endings on write",
     ),
     Setting::new(
-        "popup-border",
+        "popup-border", Category::Appearance,
         Kind::Choice(&[
             choice("none", ""),
             choice("all", ""),
@@ -469,7 +483,7 @@ pub const SETTINGS: &[Setting] = &[
         "Which floating windows to draw a border around",
     ),
     Setting::new(
-        "indent-heuristic",
+        "indent-heuristic", Category::Editing,
         Kind::Choice(&[
             choice(
                 "simple",
@@ -484,17 +498,17 @@ pub const SETTINGS: &[Setting] = &[
         "How the indentation for a newly inserted line is computed. If the chosen heuristic is not available, a different one will be used as a fallback (the fallback order being `hybrid` -> `tree-sitter` -> `simple`)",
     ),
     Setting::new(
-        "jump-label-alphabet",
+        "jump-label-alphabet", Category::Editing,
         Kind::Text,
         "The characters that are used to generate two character jump labels. Characters at the start of the alphabet are used first. Each may appear only once",
     ),
     Setting::new(
-        "end-of-line-diagnostics",
+        "end-of-line-diagnostics", Category::Languages,
         DIAGNOSTIC_FILTER,
         "Minimum severity of diagnostics to render at the end of the line. Set to `disable` to disable entirely. Refer to the settings of `inline-diagnostics` for more details",
     ),
     Setting::new(
-        "clipboard-provider",
+        "clipboard-provider", Category::Advanced,
         Kind::OrTable(
             &Kind::Choice(&[
                 choice("pasteboard", "macOS"),
@@ -518,17 +532,17 @@ pub const SETTINGS: &[Setting] = &[
     )
     .with_default_note("Platform and environment specific"),
     Setting::new(
-        "editor-config",
+        "editor-config", Category::Files,
         Kind::Bool,
         "Whether to read settings from [EditorConfig](https://editorconfig.org) files",
     ),
     Setting::new(
-        "rainbow-brackets",
+        "rainbow-brackets", Category::Appearance,
         Kind::Bool,
         "Whether to render rainbow colors for matching brackets. Requires tree-sitter `rainbows.scm` queries for the language",
     ),
     Setting::new(
-        "kitty-keyboard-protocol",
+        "kitty-keyboard-protocol", Category::Advanced,
         Kind::Choice(&[
             choice("auto", "if the terminal supports it"),
             choice("enabled", ""),
@@ -537,207 +551,212 @@ pub const SETTINGS: &[Setting] = &[
         "Whether to enable Kitty Keyboard Protocol",
     ),
     Setting::new(
-        "statusline.left",
+        "statusline.left", Category::Appearance,
         Kind::List(&Kind::Choice(STATUSLINE_ELEMENTS)),
         "A list of elements aligned to the left of the statusline",
     ),
     Setting::new(
-        "statusline.center",
+        "statusline.center", Category::Appearance,
         Kind::List(&Kind::Choice(STATUSLINE_ELEMENTS)),
         "A list of elements aligned to the middle of the statusline",
     ),
     Setting::new(
-        "statusline.right",
+        "statusline.right", Category::Appearance,
         Kind::List(&Kind::Choice(STATUSLINE_ELEMENTS)),
         "A list of elements aligned to the right of the statusline",
     ),
     Setting::new(
-        "statusline.separator",
+        "statusline.separator", Category::Appearance,
         Kind::Text,
         "The text shown by the `separator` element",
     ),
     Setting::new(
-        "statusline.mode.normal",
+        "statusline.mode.normal", Category::Appearance,
         Kind::Text,
         "The text shown in the `mode` element for normal mode",
     ),
     Setting::new(
-        "statusline.mode.insert",
+        "statusline.mode.insert", Category::Appearance,
         Kind::Text,
         "The text shown in the `mode` element for insert mode",
     ),
     Setting::new(
-        "statusline.mode.select",
+        "statusline.mode.select", Category::Appearance,
         Kind::Text,
         "The text shown in the `mode` element for select mode",
     ),
     Setting::new(
-        "statusline.diagnostics",
+        "statusline.diagnostics", Category::Appearance,
         Kind::List(&Kind::Choice(SEVERITIES)),
         "A list of severities which are displayed for the current buffer",
     ),
     Setting::new(
-        "statusline.workspace-diagnostics",
+        "statusline.workspace-diagnostics", Category::Appearance,
         Kind::List(&Kind::Choice(SEVERITIES)),
         "A list of severities which are displayed for the workspace",
     ),
     Setting::new(
-        "lsp.enable",
+        "lsp.enable", Category::Languages,
         Kind::Bool,
         "Enables LSP integration. Setting to false will completely disable language servers regardless of language settings",
     ),
     Setting::new(
-        "lsp.display-messages",
+        "lsp.offer-setup", Category::Languages,
+        Kind::Bool,
+        "Offer to install the tools for a language when one of its files is opened for the first time",
+    ),
+    Setting::new(
+        "lsp.display-messages", Category::Languages,
         Kind::Bool,
         "Display LSP `window/showMessage` messages below statusline",
     ),
     Setting::new(
-        "lsp.display-progress-messages",
+        "lsp.display-progress-messages", Category::Languages,
         Kind::Bool,
         "Display LSP progress messages below statusline. By default, only a progress spinner is shown in the statusline, beside the file path",
     ),
     Setting::new(
-        "lsp.auto-signature-help",
+        "lsp.auto-signature-help", Category::Languages,
         Kind::Bool,
         "Enable automatic popup of signature help (parameter hints)",
     ),
     Setting::new(
-        "lsp.auto-document-highlight",
+        "lsp.auto-document-highlight", Category::Languages,
         Kind::Bool,
         "Automatically highlight symbol references at the cursor",
     ),
     Setting::new(
-        "lsp.display-inlay-hints",
+        "lsp.display-inlay-hints", Category::Languages,
         Kind::Bool,
         "Display inlay hints. You may also have to activate them in the language server config for them to appear, not just in Nelix",
     ),
     Setting::new(
-        "lsp.inlay-hints-length-limit",
+        "lsp.inlay-hints-length-limit", Category::Languages,
         Kind::Optional(&POSITIVE_U8),
         "Maximum displayed length of inlay hints, not counting the `…` that is added when one is cut off. If unset, there is no limit",
     ),
     Setting::new(
-        "lsp.display-color-swatches",
+        "lsp.display-color-swatches", Category::Languages,
         Kind::Bool,
         "Show color swatches next to colors",
     ),
     Setting::new(
-        "lsp.display-signature-help-docs",
+        "lsp.display-signature-help-docs", Category::Languages,
         Kind::Bool,
         "Display docs under signature help popup",
     ),
     Setting::new(
-        "lsp.snippets",
+        "lsp.snippets", Category::Languages,
         Kind::Bool,
         "Enables snippet completions. Requires a server restart (`:lsp-restart`) to take effect after `:config-reload`/`:set`",
     ),
     Setting::new(
-        "lsp.goto-reference-include-declaration",
+        "lsp.goto-reference-include-declaration", Category::Languages,
         Kind::Bool,
         "Include declaration in the goto references popup",
     ),
     Setting::new(
-        "cursor-shape.normal",
+        "cursor-shape.normal", Category::Appearance,
         CURSOR_SHAPE,
         "Cursor shape in normal mode",
     ),
     Setting::new(
-        "cursor-shape.insert",
+        "cursor-shape.insert", Category::Appearance,
         CURSOR_SHAPE,
         "Cursor shape in insert mode",
     ),
     Setting::new(
-        "cursor-shape.select",
+        "cursor-shape.select", Category::Appearance,
         CURSOR_SHAPE,
         "Cursor shape in select mode",
     ),
     Setting::new(
-        "file-picker.hidden",
+        "file-picker.hidden", Category::Search,
         Kind::Bool,
         "Enables ignoring hidden files",
     ),
     Setting::new(
-        "file-picker.follow-symlinks",
+        "file-picker.follow-symlinks", Category::Search,
         Kind::Bool,
         "Follow symlinks instead of ignoring them",
     ),
     Setting::new(
-        "file-picker.deduplicate-links",
+        "file-picker.deduplicate-links", Category::Search,
         Kind::Bool,
         "Ignore symlinks that point at files already shown in the picker",
     ),
     Setting::new(
-        "file-picker.parents",
+        "file-picker.parents", Category::Search,
         Kind::Bool,
         "Enables reading ignore files from parent directories",
     ),
     Setting::new(
-        "file-picker.ignore",
+        "file-picker.ignore", Category::Search,
         Kind::Bool,
         "Enables reading `.ignore` files",
     ),
     Setting::new(
-        "file-picker.git-ignore",
+        "file-picker.git-ignore", Category::Search,
         Kind::Bool,
         "Enables reading `.gitignore` files",
     ),
     Setting::new(
-        "file-picker.git-global",
+        "file-picker.git-global", Category::Search,
         Kind::Bool,
         "Enables reading global `.gitignore`, whose path is specified in git's config: `core.excludesfile` option",
     ),
     Setting::new(
-        "file-picker.git-exclude",
+        "file-picker.git-exclude", Category::Search,
         Kind::Bool,
         "Enables reading `.git/info/exclude` files",
     ),
     Setting::new(
-        "file-picker.max-depth",
+        "file-picker.max-depth", Category::Search,
         Kind::Optional(&COUNT),
         "Maximum depth to recurse. If unset, there is no limit",
     ),
     Setting::new(
-        "file-explorer.hidden",
+        "file-explorer.hidden", Category::Files,
         Kind::Bool,
         "Enables ignoring hidden files",
     ),
     Setting::new(
-        "file-explorer.follow-symlinks",
+        "file-explorer.follow-symlinks", Category::Files,
         Kind::Bool,
         "Follow symlinks instead of ignoring them",
     ),
     Setting::new(
-        "file-explorer.parents",
+        "file-explorer.parents", Category::Files,
         Kind::Bool,
         "Enables reading ignore files from parent directories",
     ),
     Setting::new(
-        "file-explorer.ignore",
+        "file-explorer.ignore", Category::Files,
         Kind::Bool,
         "Enables reading `.ignore` files",
     ),
     Setting::new(
-        "file-explorer.git-ignore",
+        "file-explorer.git-ignore", Category::Files,
         Kind::Bool,
         "Enables reading `.gitignore` files",
     ),
     Setting::new(
-        "file-explorer.git-global",
+        "file-explorer.git-global", Category::Files,
         Kind::Bool,
         "Enables reading global `.gitignore`, whose path is specified in git's config: `core.excludesfile` option",
     ),
     Setting::new(
-        "file-explorer.git-exclude",
+        "file-explorer.git-exclude", Category::Files,
         Kind::Bool,
         "Enables reading `.git/info/exclude` files",
     ),
     Setting::new(
-        "file-explorer.flatten-dirs",
+        "file-explorer.flatten-dirs", Category::Files,
         Kind::Bool,
         "Enables flattening single child directories",
     ),
     Setting::new(
-        "buffer-picker.start-position",
+        "buffer-picker.start-position", Category::Search,
         Kind::Choice(&[
             choice("current", "the current buffer"),
             choice("previous", "the buffer used before it"),
@@ -745,32 +764,32 @@ pub const SETTINGS: &[Setting] = &[
         "Controls behavior for which buffer is initially selected",
     ),
     Setting::new(
-        "auto-save.focus-lost",
+        "auto-save.focus-lost", Category::Files,
         Kind::Bool,
         "Enable automatic saving on the focus moving away from Nelix. Requires focus event support from your terminal",
     ),
     Setting::new(
-        "auto-save.after-delay.enable",
+        "auto-save.after-delay.enable", Category::Files,
         Kind::Bool,
         "Enable automatic saving after `auto-save.after-delay.timeout` milliseconds have passed since last edit",
     ),
     Setting::new(
-        "auto-save.after-delay.timeout",
+        "auto-save.after-delay.timeout", Category::Files,
         COUNT,
         "Time in milliseconds since last edit before auto save timer triggers",
     ),
     Setting::new(
-        "search.smart-case",
+        "search.smart-case", Category::Search,
         Kind::Bool,
         "Enable smart case regex searching (case-insensitive unless pattern contains upper case characters)",
     ),
     Setting::new(
-        "search.wrap-around",
+        "search.wrap-around", Category::Search,
         Kind::Bool,
         "Whether the search should wrap after depleting the matches",
     ),
     Setting::new(
-        "whitespace.render",
+        "whitespace.render", Category::Appearance,
         Kind::OrTable(
             &Kind::Choice(&[choice("none", ""), choice("all", "")]),
             "{ default = \"none\", space = \"all\", nbsp = \"all\", nnbsp = \"all\", tab = \"all\", newline = \"none\" }",
@@ -778,137 +797,137 @@ pub const SETTINGS: &[Setting] = &[
         "Whether to render whitespace. A table sets each kind of whitespace separately, and `default` applies to the kinds that are left out",
     ),
     Setting::new(
-        "whitespace.characters.space",
+        "whitespace.characters.space", Category::Appearance,
         Kind::Char,
         "Character to show for a space",
     ),
     Setting::new(
-        "whitespace.characters.nbsp",
+        "whitespace.characters.nbsp", Category::Appearance,
         Kind::Char,
         "Character to show for a non-breaking space",
     ),
     Setting::new(
-        "whitespace.characters.nnbsp",
+        "whitespace.characters.nnbsp", Category::Appearance,
         Kind::Char,
         "Character to show for a narrow non-breaking space",
     ),
     Setting::new(
-        "whitespace.characters.tab",
+        "whitespace.characters.tab", Category::Appearance,
         Kind::Char,
         "Character to show at the start of a tab",
     ),
     Setting::new(
-        "whitespace.characters.tabpad",
+        "whitespace.characters.tabpad", Category::Appearance,
         Kind::Char,
         "Character that fills the rest of the width of a tab",
     ),
     Setting::new(
-        "whitespace.characters.newline",
+        "whitespace.characters.newline", Category::Appearance,
         Kind::Char,
         "Character to show for a line ending",
     ),
     Setting::new(
-        "indent-guides.render",
+        "indent-guides.render", Category::Appearance,
         Kind::Bool,
         "Whether to render indent guides",
     ),
     Setting::new(
-        "indent-guides.character",
+        "indent-guides.character", Category::Appearance,
         Kind::Char,
         "Literal character to use for rendering the indent guide",
     ),
     Setting::new(
-        "indent-guides.skip-levels",
+        "indent-guides.skip-levels", Category::Appearance,
         COUNT_U8,
         "Number of indent levels to skip",
     ),
     Setting::new(
-        "gutters.layout",
+        "gutters.layout", Category::Appearance,
         Kind::List(&Kind::Choice(GUTTERS)),
         "The gutters to display, from left to right. Use `spacer` for space between them and before the text",
     ),
     Setting::new(
-        "gutters.line-numbers.min-width",
+        "gutters.line-numbers.min-width", Category::Appearance,
         COUNT,
         "The minimum number of characters to use for line numbers",
     ),
     Setting::new(
-        "soft-wrap.enable",
+        "soft-wrap.enable", Category::Editing,
         Kind::Bool,
         "Whether soft wrapping is enabled",
     ),
     Setting::new(
-        "soft-wrap.max-wrap",
+        "soft-wrap.max-wrap", Category::Editing,
         COUNT_U16,
         "Maximum free space left at the end of the line. Never more than a quarter of the width of the view",
     ),
     Setting::new(
-        "soft-wrap.max-indent-retain",
+        "soft-wrap.max-indent-retain", Category::Editing,
         COUNT_U16,
         "Maximum indentation to carry over when soft wrapping a line. Never more than two fifths of the width of the view",
     ),
     Setting::new(
-        "soft-wrap.wrap-indicator",
+        "soft-wrap.wrap-indicator", Category::Editing,
         Kind::Text,
         "Text inserted before soft wrapped lines, highlighted with `ui.virtual.wrap`",
     ),
     Setting::new(
-        "soft-wrap.wrap-at-text-width",
+        "soft-wrap.wrap-at-text-width", Category::Editing,
         Kind::Bool,
         "Soft wrap at `text-width` instead of using the full viewport size",
     ),
     Setting::new(
-        "smart-tab.enable",
+        "smart-tab.enable", Category::Editing,
         Kind::Bool,
         "If set to true, then when the cursor is in a position with non-whitespace to its left, instead of inserting a tab, it will run `move_parent_node_end`. If there is only whitespace to the left, then it inserts a tab as normal. With the default bindings, to explicitly insert a tab character, press Shift-tab",
     ),
     Setting::new(
-        "smart-tab.supersede-menu",
+        "smart-tab.supersede-menu", Category::Editing,
         Kind::Bool,
         "Normally, when a menu is on screen, such as when auto complete is triggered, the tab key is bound to cycling through the items. This means when menus are on screen, one cannot use the tab key to trigger the `smart-tab` command. If this option is set to true, the `smart-tab` command always takes precedence, which means one cannot use the tab key to cycle through menu items. One of the other bindings must be used instead, such as arrow keys or `C-n`/`C-p`",
     ),
     Setting::new(
-        "inline-diagnostics.cursor-line",
+        "inline-diagnostics.cursor-line", Category::Languages,
         DIAGNOSTIC_FILTER,
         "The minimum severity that a diagnostic must have to be shown inline on the line that contains the primary cursor. Set to `disable` to not show any diagnostics inline. This option does not have any effect when in insert-mode and will only take effect 350ms after moving the cursor to a different line",
     ),
     Setting::new(
-        "inline-diagnostics.other-lines",
+        "inline-diagnostics.other-lines", Category::Languages,
         DIAGNOSTIC_FILTER,
         "The minimum severity that a diagnostic must have to be shown inline on a line that does not contain the cursor-line. Set to `disable` to not show any diagnostics inline",
     ),
     Setting::new(
-        "inline-diagnostics.min-diagnostic-width",
+        "inline-diagnostics.min-diagnostic-width", Category::Languages,
         COUNT_U16,
         "The minimum width to keep for the diagnostic text. No diagnostics are shown inline if the view is narrower than this and the prefix",
     ),
     Setting::new(
-        "inline-diagnostics.prefix-len",
+        "inline-diagnostics.prefix-len", Category::Languages,
         COUNT_U16,
         "How many horizontal bars `─` are rendered before the diagnostic text",
     ),
     Setting::new(
-        "inline-diagnostics.max-wrap",
+        "inline-diagnostics.max-wrap", Category::Languages,
         COUNT_U16,
         "Equivalent of the `editor.soft-wrap.max-wrap` option for diagnostics",
     ),
     Setting::new(
-        "inline-diagnostics.max-diagnostics",
+        "inline-diagnostics.max-diagnostics", Category::Languages,
         COUNT,
         "Maximum number of diagnostics to render inline for a given line",
     ),
     Setting::new(
-        "word-completion.enable",
+        "word-completion.enable", Category::Editing,
         Kind::Bool,
         "Whether word completion is enabled",
     ),
     Setting::new(
-        "word-completion.trigger-length",
+        "word-completion.trigger-length", Category::Editing,
         POSITIVE_U8,
         "Number of word characters to type before triggering completion",
     ),
     Setting::new(
-        "workspace-trust.level",
+        "workspace-trust.level", Category::Advanced,
         Kind::Choice(&[
             choice("none", "nothing"),
             choice("servers", "language servers and debug adapters may start"),
@@ -917,12 +936,12 @@ pub const SETTINGS: &[Setting] = &[
         "What is trusted in every workspace without a grant",
     ),
     Setting::new(
-        "workspace-trust.prompt",
+        "workspace-trust.prompt", Category::Advanced,
         Kind::Bool,
         "Whether to show a modal when opening a file in an untrusted workspace. The `[⚠]` indicator is shown regardless",
     ),
     Setting::new(
-        "workspace-trust.trusted",
+        "workspace-trust.trusted", Category::Advanced,
         Kind::List(&Kind::Text),
         "Glob patterns whose matching workspaces are trusted without a grant (discouraged). `~` and environment variables are expanded",
     ),

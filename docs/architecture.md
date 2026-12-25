@@ -8,6 +8,7 @@
 | nelix-dap       | Debug Adapter Protocol (DAP) client                              |
 | nelix-event     | Primitives for defining and handling events within the editor    |
 | nelix-loader    | Functions for building, fetching, and loading external resources |
+| nelix-tools     | Installs language servers, linters and formatters               |
 | nelix-view      | UI abstractions for use in backends, imperative shell.           |
 | nelix-term      | Terminal UI                                                      |
 | nelix-tui       | TUI primitives, forked from tui-rs, inspired by Cursive          |
@@ -63,6 +64,32 @@ are three kinds, and mixing them up is a common mistake:
 so positions on the screen allow for them without further work. Code that counts
 lines itself, instead of laying out text, has to use `ClosedFolds::step_lines`
 or `visible_distance`.
+
+## Config files and tools
+
+`config.toml` and `languages.toml` are read leniently: `config_file/mistakes.rs`
+in `nelix-loader` checks the values one by one, leaves out what is wrong and
+returns the mistakes. Loading a config therefore never fails, and the caller has
+to show the mistakes.
+
+`ConfigFile` in the same crate changes single values and keeps everything else as
+it was written. Use `config::saving::edit` in `nelix-term` for this. It makes the
+change again if another program saved the file meanwhile, and keeps a trusted
+workspace trusted.
+
+`nelix-tools` installs the programs listed in `nelix-tools/tools.toml`, which
+explains its own format. A `Store` is a folder with a package for each version of
+a tool, and a `bin` folder of small scripts that start the current versions.
+Downloads are unpacked next to it and moved in place once they are complete and
+their checksums match. The crate knows nothing about the editor and blocks, so
+`language_setup/install.rs` in `nelix-term` runs it on a thread of its own.
+
+Find programs with `nelix_loader::tools::which`, not on `PATH` directly.
+Otherwise the installed tools aren't found.
+
+After changing `tools.toml`, run `cargo xtask tools-update <name>` for the
+checksums and `cargo xtask tools-check <name>` to install the tool and try it. A
+CI job does the latter for all tools and platforms every week.
 
 ## View
 
@@ -194,6 +221,16 @@ A clipboard can also need a program. `Registers` writes it in the background, an
 pasting reads it with `Foreground`. Other readers, such as prompts and searches,
 use `Registers::read`, which blocks but gives up after two seconds.
 
+### Settings menu
+
+`ui/settings.rs` has the state of the menu and what each key does. `rows.rs`
+builds the pages from `SETTINGS`, the keymap and the list of languages,
+`controls.rs` has the form controls, which know nothing about settings, and
+`value.rs` turns the value of a setting into a control and back. A new setting
+appears in the menu without any code here.
+
+`language_setup.rs` decides what switching a language on or off writes to
+`languages.toml`, and `handlers/language_setup.rs` offers it when a file opens.
 
 ### Drawing
 

@@ -1,7 +1,12 @@
-## Languages
+# Languages
+
+> 💡 For common languages you don't need this page. Nelix
+> [sets them up for you](./lang-support.md#set-up-a-language) and writes what it
+> needs to `languages.toml`.
 
 Language-specific settings and settings for language servers are configured
-in `languages.toml` files.
+in `languages.toml` files. Use them for languages that Nelix can't set up, or for
+options that the settings menu doesn't have.
 
 ## `languages.toml` files
 
@@ -188,7 +193,7 @@ These are the available options for a language server.
 
 | Key                        | Description                                                                                                                       |
 | ----                       | -----------                                                                                                                       |
-| `command`                  | The name or path of the language server binary to execute. Binaries must be in `$PATH`                                            |
+| `command`                  | The name or path of the language server binary to execute. A name is looked up among the tools Nelix installed and then in `$PATH`                                            |
 | `args`                     | A list of arguments to pass to the language server binary                                                                         |
 | `config`                   | Language server initialization options                                                                                            |
 | `timeout`                  | The maximum time a request to the language server may take, in seconds. Defaults to `20`                                          |

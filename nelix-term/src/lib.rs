@@ -10,6 +10,7 @@ pub mod events;
 pub mod health;
 pub mod job;
 pub mod keymap;
+pub mod language_setup;
 pub mod logging;
 pub mod ui;
 

@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 to M4 are done and M5 is next. All [decisions](#decisions) are made.
+**Status:** M1 to M5 are done and M6 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
@@ -12,7 +12,7 @@ order, and how we will know each part is finished.
 | [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Done |
 | [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Done |
 | [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Done |
-| [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Not started |
+| [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Done |
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Not started |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Not started |
 
@@ -506,52 +506,98 @@ Keys while the tree is focused:
 **Goal:** settings are changed in a menu, and a supported language is set up by
 switching it on. Config files are needed only for languages outside the D20 list.
 
-**Where we are now:** settings live in `config.toml` and `languages.toml`.
-`:set-option` changes one until the editor closes, but nothing saves it. Nelix
-configures 204 language servers for 186 languages, plus formatters for 38, but
-people must install each program themselves. If one is missing, Nelix only notes
-it in the debug log.
+**Where we started:** settings lived in `config.toml` and `languages.toml`.
+`:set-option` changed one until the editor closed, but nothing saved it. Nelix
+configured 204 language servers for 186 languages, plus formatters for 38, but
+people had to install each program themselves. If one was missing, Nelix only
+noted it in the debug log.
+
+**What is left:** nothing.
 
 ### 5.1 Settings menu
 
-- [ ] **5.1.1** Build the form controls: checkbox, dropdown, number, list, color, key capture and text.
-- [ ] **5.1.2** Build the menu, opened with `:settings` and a key, with categories, search and help text for each setting.
-- [ ] **5.1.3** Group settings as Appearance, Editing, Files, Search, Interface, Languages, Key bindings and Advanced.
-- [ ] **5.1.4** Generate the menu from the 1.5.4 descriptions, and fail CI if a setting is missing from it.
-- [ ] **5.1.5** Preview changes immediately, show which settings differ from the default, and allow resetting each one.
-- [ ] **5.1.6** Use free text only where nothing else fits, and check it as it is typed.
+- [x] **5.1.1** Build the form controls: checkbox, dropdown, number, list, color, key capture and text.
+  - Completed: 2026-12-25 in #30
+  - Notes: There is no color control, because no setting takes a color. Themes are chosen by name.
+- [x] **5.1.2** Build the menu, opened with `:settings` and a key, with categories, search and help text for each setting.
+  - Completed: 2026-12-25 in #30
+  - Notes: `Space ,` opens it.
+- [x] **5.1.3** Group settings as Appearance, Editing, Files, Search, Interface, Languages, Key bindings and Advanced.
+  - Completed: 2026-12-25 in #30
+- [x] **5.1.4** Generate the menu from the 1.5.4 descriptions, and fail CI if a setting is missing from it.
+  - Completed: 2026-12-25 in #30
+  - Notes: A unit test opens the control for every setting in `SETTINGS` and reads the default back from it. Another test already failed if a setting had no description.
+- [x] **5.1.5** Preview changes immediately, show which settings differ from the default, and allow resetting each one.
+  - Completed: 2026-12-25 in #30
+  - Notes: The control moves to the side while a value is chosen, so the result is visible in the editor.
+- [x] **5.1.6** Use free text only where nothing else fits, and check it as it is typed.
+  - Completed: 2026-12-25 in #30
+  - Notes: Tables, such as custom pairs for `auto-pairs`, are typed as TOML.
 
 ### 5.2 Saving settings
 
-- [ ] **5.2.1** Write changes while keeping comments, order and formatting (D17).
-- [ ] **5.2.2** Choose between saving for the user and for the current workspace, respecting workspace trust.
-- [ ] **5.2.3** Save safely if the file changed since it was read, or is read-only as on NixOS.
-- [ ] **5.2.4** If a config file is broken, start with the valid settings and offer to fix the rest.
+- [x] **5.2.1** Write changes while keeping comments, order and formatting (D17).
+  - Completed: 2026-12-25 in #30
+  - Notes: `ConfigFile` in `nelix-loader`, built on `toml_edit`.
+- [x] **5.2.2** Choose between saving for the user and for the current workspace, respecting workspace trust.
+  - Completed: 2026-12-25 in #30
+  - Notes: Settings about workspace trust are always saved for the user.
+- [x] **5.2.3** Save safely if the file changed since it was read, or is read-only as on NixOS.
+  - Completed: 2026-12-25 in #30
+  - Notes: A change is made again on the new contents if another program saved the file. A read-only file gives an explanation.
+- [x] **5.2.4** If a config file is broken, start with the valid settings and offer to fix the rest.
+  - Completed: 2026-12-25 in #30
+  - Notes: Each value is checked by itself, so one mistake costs only that value.
 
 ### 5.3 Themes and key bindings
 
-- [ ] **5.3.1** Add a theme browser with live preview, including separate light and dark themes.
-- [ ] **5.3.2** Add a key binding editor: search by command or key, press the new keys, and see conflicts.
+- [x] **5.3.1** Add a theme browser with live preview, including separate light and dark themes.
+  - Completed: 2026-12-25 in #30
+- [x] **5.3.2** Add a key binding editor: search by command or key, press the new keys, and see conflicts.
+  - Completed: 2026-12-25 in #30
+  - Notes: Default keys that are switched off, and commands without keys, are listed too.
 
 ### 5.4 Tool installer
 
-- [ ] **5.4.1** Define the tool list format: version, platforms, download address, checksum, license, required programs and how to start it (D21).
-- [ ] **5.4.2** Download in the background with progress, cancel, retry and proxy support.
-- [ ] **5.4.3** Verify checksums and install in one step, so an interrupted download never leaves a broken tool.
-- [ ] **5.4.4** Provide private copies of Node.js and Python when a tool needs them (D19).
-- [ ] **5.4.5** Update, roll back and remove tools, and show the disk space they use.
-- [ ] **5.4.6** Test every listed tool on every supported platform on a schedule, so broken downloads are found early.
+- [x] **5.4.1** Define the tool list format: version, platforms, download address, checksum, license, required programs and how to start it (D21).
+  - Completed: 2026-12-25 in #30
+  - Notes: `nelix-tools/tools.toml`. `cargo xtask tools-update` fills in the checksums.
+- [x] **5.4.2** Download in the background with progress, cancel, retry and proxy support.
+  - Completed: 2026-12-25 in #30
+  - Notes: A download that fails is tried again by itself. After that, `Enter` tries again.
+- [x] **5.4.3** Verify checksums and install in one step, so an interrupted download never leaves a broken tool.
+  - Completed: 2026-12-25 in #30
+  - Notes: Packages of npm and Go are pinned by lock files with checksums, and install scripts of npm packages don't run.
+- [x] **5.4.4** Provide private copies of Node.js and Python when a tool needs them (D19).
+  - Completed: 2026-12-25 in #30
+  - Notes: Only the scripts of the tools use them, so they never appear on `PATH`.
+- [x] **5.4.5** Update, roll back and remove tools, and show the disk space they use.
+  - Completed: 2026-12-25 in #30
+- [x] **5.4.6** Test every listed tool on every supported platform on a schedule, so broken downloads are found early.
+  - Completed: 2026-12-25 in #30
+  - Notes: `tools-check.yml` runs every week, and on pull requests that change the list.
 
 ### 5.5 Languages
 
-- [ ] **5.5.1** Add a Languages page listing each language as active, available, missing a requirement or unsupported here.
-- [ ] **5.5.2** Activate a language in one step: install its server, formatter and linter, then start them in files already open.
-- [ ] **5.5.3** Choose tools from a dropdown where there are several, and switch format on save on or off.
-- [ ] **5.5.4** Offer to set up a language when one of its files is first opened, with a way to decline for good (D23).
-- [ ] **5.5.5** Support the D20 launch languages, each with tested defaults for server, formatter and linter.
-- [ ] **5.5.6** Keep manual configuration working for every other language, and link to instructions from its entry in the menu (D20).
-- [ ] **5.5.7** Explain failures in plain words with a fix, in the menu and in `nlx --health`.
-- [ ] **5.5.8** Rewrite the configuration and language chapters of the book around the menu.
+- [x] **5.5.1** Add a Languages page listing each language as active, available, missing a requirement or unsupported here.
+  - Completed: 2026-12-25 in #30
+  - Notes: What is unsupported or missing is explained in the text at the bottom.
+- [x] **5.5.2** Activate a language in one step: install its server, formatter and linter, then start them in files already open.
+  - Completed: 2026-12-25 in #30
+- [x] **5.5.3** Choose tools from a dropdown where there are several, and switch format on save on or off.
+  - Completed: 2026-12-25 in #30
+- [x] **5.5.4** Offer to set up a language when one of its files is first opened, with a way to decline for good (D23).
+  - Completed: 2026-12-25 in #30
+  - Notes: Declining is kept in the tools folder. `lsp.offer-setup` turns it off for all languages.
+- [x] **5.5.5** Support the D20 launch languages, each with tested defaults for server, formatter and linter.
+  - Completed: 2026-12-25 in #30
+  - Notes: jdtls 1.61 and csharp-ls 0.28 aren't the latest versions. Newer ones need Java 25 and .NET 11, which few people have yet.
+- [x] **5.5.6** Keep manual configuration working for every other language, and link to instructions from its entry in the menu (D20).
+  - Completed: 2026-12-25 in #30
+- [x] **5.5.7** Explain failures in plain words with a fix, in the menu and in `nlx --health`.
+  - Completed: 2026-12-25 in #30
+- [x] **5.5.8** Rewrite the configuration and language chapters of the book around the menu.
+  - Completed: 2026-12-25 in #30
 
 **Done when**
 

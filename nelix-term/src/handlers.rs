@@ -24,6 +24,7 @@ mod document_colors;
 mod document_highlight;
 mod document_links;
 mod file_tree;
+pub mod language_setup;
 pub mod open_files;
 mod prompt;
 mod signature_help;
@@ -75,5 +76,6 @@ pub fn setup(config: Arc<ArcSwap<Config>>) -> Handlers {
     prompt::register_hooks(&handlers);
     workspace_trust::register_hooks(&handlers);
     file_tree::register_hooks(&handlers);
+    language_setup::register_hooks(&handlers);
     handlers
 }

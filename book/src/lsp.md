@@ -2,10 +2,9 @@
 
 Nelix has built-in support for the [Language Server Protocol][lsp], providing
 IDE-like features — diagnostics, completion, goto-definition, rename and more,
-for any language that has a server configured. Language servers are separate
-programs you install yourself: the [language support](./lang-support.md) page
-lists which languages ship with a server configured. See each server's own
-documentation for how to install it.
+for any language that has a server. Nelix can install the server for common
+languages, and finds the ones you installed yourself. See
+[Language support](./lang-support.md).
 
 Run `nlx --health <language>` to check whether Nelix found the configured server
 for a language. After changing a server's configuration, `:lsp-restart` reloads
@@ -27,10 +26,13 @@ keys are listed below.
 | Rename symbol | `Space-r` |
 | Code actions | `Space-a` |
 | Document / workspace symbols | `Space-s` / `Space-S` |
-| Format document | `:format`, or set `auto-format` to format on save |
+| Format document | `:format`, or turn on **Format when saving** for the language in the settings menu |
 | Inlay hints | enable with `display-inlay-hints` (see below) |
 
 ## Configuration
+
+You can change all of this in the [settings menu](./configuration.md#settings-menu), on
+the Languages page. The rest of this section is about the config files.
 
 The [`[editor.lsp]`](./editor.md#editorlsp-section) section of `config.toml`
 toggles LSP behaviour — `display-inlay-hints`, `auto-signature-help`,

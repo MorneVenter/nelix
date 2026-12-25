@@ -204,9 +204,13 @@ impl Client {
     )> {
         info!("Starting lsp {name:?} in root {root_path:?}");
         // Resolve path to the binary
-        let cmd = nelix_stdx::env::which(cmd)?;
+        let cmd = nelix_loader::tools::which(cmd)?;
 
-        let process = Command::new(cmd)
+        let mut command = Command::new(cmd);
+        if let Some(path) = nelix_loader::tools::search_path() {
+            command.env("PATH", path);
+        }
+        let process = command
             .envs(server_environment)
             .args(args)
             .stdin(Stdio::piped())

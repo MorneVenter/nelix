@@ -17,9 +17,12 @@ nelix-core = { path = "../nelix-core" }
 nelix-view = { path = "../nelix-view" }
 nelix-loader = { path = "../nelix-loader" }
 nelix-stdx = { path = "../nelix-stdx" }
+nelix-tools = { path = "../nelix-tools" }
 ropey.workspace = true
+serde_json = "1.0"
+tempfile.workspace = true
 toml.workspace = true
+toml_edit.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1.1", features = ["event", "fs", "pty", "termios"] }
-tempfile.workspace = true

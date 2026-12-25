@@ -268,11 +268,13 @@ fn folder_id(folder: &Path) -> FolderId {
         let metadata = folder.metadata().ok()?;
         Some((metadata.dev(), metadata.ino()))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        let created = folder.metadata().ok()?.created().ok()?;
-        let time = created.duration_since(std::time::UNIX_EPOCH).ok()?;
-        Some((time.as_secs(), time.subsec_nanos().into()))
+        use winapi_util::{Handle, file};
+        let information = file::information(Handle::from_path_any(folder).ok()?).ok()?;
+        // The time alone can be the same if a folder is replaced quickly, and some file systems
+        // have no useful index.
+        Some((information.file_index(), information.creation_time()?))
     }
 }
 
@@ -337,6 +339,14 @@ impl Service {
             Ok(event) => event,
             Err(err) => {
                 log::warn!("changes to files may go unnoticed: {err}");
+                // On Windows, a watch can end like this when its folder is replaced. Other
+                // reasons would only make a new watch fail too.
+                for path in err.paths {
+                    let watched = self.watched.get(&path);
+                    if watched.is_some_and(|(_, id)| *id != folder_id(&path)) {
+                        self.pending.add(path, ChangeKind::Deleted);
+                    }
+                }
                 return;
             }
         };
@@ -564,7 +574,12 @@ impl Service {
             complete = false;
             log::warn!("a folder can't be watched: {}", err.source);
             if let Some(op) = &err.origin {
-                self.watched.remove(op.as_path());
+                let folder = op.as_path();
+                self.watched.remove(folder);
+                // It was deleted just now, so the next report has to look for what is there.
+                if matches!(err.source.kind, ErrorKind::PathNotFound) || !folder.exists() {
+                    self.pending.add(folder.to_owned(), ChangeKind::Deleted);
+                }
             }
             new = err.remaining;
             if matches!(err.source.kind, ErrorKind::MaxFilesWatch) {
@@ -740,6 +755,52 @@ mod test {
                     || all.get(&file) == Some(&ChangeKind::Deleted)
             });
         }
+    }
+
+    /// A service that watches `folder`, without its thread.
+    fn service(folder: &Path) -> Service {
+        let mut service = Service::new(channel().0);
+        let watches = vec![Located::new(watch(folder)).unwrap()];
+        let callback = Box::new(|_| ());
+        let subscriber = Subscriber { callback, watches };
+        service.subscribers.insert(0, subscriber);
+        service
+    }
+
+    #[test]
+    fn looks_again_if_a_folder_is_gone_before_it_is_watched() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("folder");
+        fs::create_dir(&folder).unwrap();
+        let mut service = service(&folder);
+        fs::remove_dir(&folder).unwrap();
+        service.update_watches();
+        service.report();
+        let real = fs::canonicalize(dir.path()).unwrap();
+        assert!(service.watched.contains_key(&real));
+    }
+
+    #[test]
+    fn looks_again_if_a_watch_of_a_replaced_folder_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("folder");
+        fs::create_dir(&folder).unwrap();
+        let mut service = service(&folder);
+        service.update_watches();
+        let real = fs::canonicalize(&folder).unwrap();
+        let error = || Err(notify::Error::generic("the watch ended").add_path(real.clone()));
+
+        // It would fail again and again if the reason is another one.
+        service.collect(error());
+        assert_eq!(service.pending.replaced().count(), 0);
+
+        fs::rename(&folder, dir.path().join("old")).unwrap();
+        fs::create_dir(&folder).unwrap();
+        let new = folder_id(&real);
+        service.collect(error());
+        service.report();
+        assert_eq!(service.watched.get(&real).map(|it| it.1), Some(new));
+        assert!(service.pending.first.contains_key(&real));
     }
 
     #[test]

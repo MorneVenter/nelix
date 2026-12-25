@@ -340,6 +340,7 @@ pub fn test_editor_config() -> nelix_view::editor::Config {
     nelix_view::editor::Config {
         lsp: LspConfig {
             enable: false,
+            offer_setup: false,
             ..Default::default()
         },
         // The word-index hook accumulates per-document pending changes across

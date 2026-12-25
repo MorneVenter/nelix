@@ -1,4 +1,5 @@
 mod completion;
+pub mod config_mistakes;
 mod document;
 pub(crate) mod editor;
 mod file_tree;
@@ -11,6 +12,7 @@ pub mod picker;
 pub mod popup;
 pub mod prompt;
 mod select;
+pub mod settings;
 mod spinner;
 mod statusline;
 mod text;
@@ -469,7 +471,8 @@ pub mod completers {
             .collect()
     }
 
-    pub fn theme(_editor: &Editor, input: &str) -> Vec<Completion> {
+    /// The names of all themes, in alphabetical order.
+    pub fn theme_names() -> Vec<String> {
         let mut names = theme::Loader::read_names(&nelix_loader::config_dir().join("themes"));
         for rt_dir in nelix_loader::runtime_dirs() {
             names.extend(theme::Loader::read_names(&rt_dir.join("themes")));
@@ -478,8 +481,11 @@ pub mod completers {
         names.push("base16_default".into());
         names.sort();
         names.dedup();
+        names
+    }
 
-        fuzzy_match(input, names, false)
+    pub fn theme(_editor: &Editor, input: &str) -> Vec<Completion> {
+        fuzzy_match(input, theme_names(), false)
             .into_iter()
             .map(|(name, _)| ((0..), name.into()))
             .collect()

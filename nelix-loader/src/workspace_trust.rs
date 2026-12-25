@@ -312,6 +312,11 @@ impl WorkspaceTrust {
         );
     }
 
+    /// Reads the status of `workspace` from disk again the next time it is needed.
+    pub fn forget(&self, workspace: &Path) {
+        self.inner.lock().remove(workspace);
+    }
+
     /// Revoke any persisted trust grant or exclusion for `workspace`.
     pub fn untrust(&self, workspace: &Path) {
         remove_entry(workspace);
