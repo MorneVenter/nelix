@@ -679,54 +679,54 @@ Writing it follows [our style guide](docs/writing.md).
 ### 7.1 Plan
 
 - [x] **7.1.1** Review every page against the editor and mark it keep, rewrite, merge or delete.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: Only the pages about folding, the file tree and changes by other programs were kept, with small edits, because they were written for Nelix. The title page, usage, pickers, surround, text objects, syntax motions, jumplist, remapping, language support and package managers became part of other pages. All others were rewritten.
 - [x] **7.1.2** Define the new structure around what readers want to do: install, learn, configure, look up, contribute.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: The parts are Start here, Use Nelix, Make it yours, Look it up and Contribute.
 - [x] **7.1.3** Write a short style guide covering voice, terms, key notation and examples.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: `docs/writing.md`.
 
 ### 7.2 Design
 
 - [x] **7.2.1** Design a home page that shows what Nelix is, with screenshots or recordings and install steps.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: Screenshots rather than recordings, because they load faster and can be read at one's own speed. They show the real editor.
 - [x] **7.2.2** Replace the inherited theme with our own light and dark styles (D27).
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: Two color schemes instead of mdBook's five. The site follows the system unless the reader chooses one.
 - [x] **7.2.3** Make it work well on phones, with a keyboard and with screen readers.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: Every page was checked with axe in both color schemes, on a phone and on a desktop size. mdBook's button for the table of contents couldn't be reached with a keyboard, so ours replaces it.
 
 ### 7.3 Content
 
 - [x] **7.3.1** Rewrite installation, including how to get past the unsigned app warnings (D25), and a first-hour guide for people new to modal editing.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: The commands to install a release can only be tried by readers once there is one. Until then the page says so and leads to building from source.
 - [x] **7.3.2** Rewrite the usage chapters, including folding, reload, the file tree and settings.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: There are also new pages about splits and the debugger.
 - [x] **7.3.3** Rewrite the Vim migration guide and add one for Helix users.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
 - [x] **7.3.4** Rewrite the reference pages, generating keys, commands, settings and languages from the code.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: The default keys and the options of `nlx` are generated now too. The descriptions of commands and settings were rewritten, because the reference is made from them.
 - [x] **7.3.5** Rewrite the contributor guides and the `:tutor` text to match.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: The exercises of the tutorial were tried in the editor.
 
 ### 7.4 Publishing
 
 - [x] **7.4.1** Check links, spelling and code examples in CI.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: `cargo xtask docs-check` reads config examples with the code of the editor, compiles query examples and looks up `:` commands. Links to other sites are checked every week and not in pull requests, because those sites can be down.
 - [x] **7.4.2** Show the docs for the latest release by default, with the development version one click away.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: Until the first release, both addresses have the development version and a line on each page says that there is no release yet.
 - [x] **7.4.3** Redirect old page addresses that moved.
-  - Completed: 2026-12-25 in #PRNUM
+  - Completed: 2026-12-25 in #33
   - Notes: The old addresses are in `book/book.toml`.
 
 **Done when**
