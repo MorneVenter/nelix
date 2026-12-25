@@ -130,7 +130,7 @@ Example:
 
 ### `[editor.file-explorer]` Section
 
-In addition to the options for the file picker and global search, a similar set of options is presented to configure the file explorer separately. However, unlike the file picker, the defaults are set to avoid ignoring most files.
+In addition to the options for the file picker and global search, a similar set of options is presented to configure the [file explorer](./pickers.md#file-explorer) separately. They don't affect the [file tree](./file-tree.md). However, unlike the file picker, the defaults are set to avoid ignoring most files.
 
 Note that the ignore files consulted by the file explorer when `ignore` is set to true are the same ones used by the file picker, including the aforementioned Nelix-specific ignore files.
 

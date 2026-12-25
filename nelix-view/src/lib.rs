@@ -9,6 +9,7 @@ pub mod editor;
 pub mod events;
 pub mod expansion;
 pub mod file_operations;
+pub mod file_tree;
 pub mod file_watcher;
 pub mod graphics;
 pub mod gutter;

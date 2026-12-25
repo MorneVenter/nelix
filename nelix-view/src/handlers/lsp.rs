@@ -9,7 +9,7 @@ use crate::events::{
 };
 use crate::{
     Document, DocumentId, Editor, ViewId,
-    file_operations::FileOperation,
+    file_operations::{Existing, FileOperation},
     file_watcher::{ChangeKind, FileWatcher, Watch},
 };
 use nelix_core::Uri;
@@ -481,7 +481,11 @@ impl Editor {
                         options.and_then(|o| o.ignore_if_exists),
                     )?
                 {
-                    self.run_file_operation(&FileOperation::create(path, false))?;
+                    self.run_file_operation(&FileOperation::create(
+                        path,
+                        false,
+                        Existing::Replace,
+                    ))?;
                 }
             }
             ResourceOp::Delete(op) => {
@@ -516,7 +520,7 @@ impl Editor {
                         options.and_then(|o| o.ignore_if_exists),
                     )?
                 {
-                    self.run_file_operation(&FileOperation::r#move(from, to))?;
+                    self.run_file_operation(&FileOperation::r#move(from, to, Existing::Replace))?;
                 }
             }
         }

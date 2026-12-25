@@ -1,4 +1,5 @@
 use completion::{CompletionEvent, CompletionHandler};
+use file_tree::FileTreeEvent;
 use nelix_event::send_blocking;
 use open_files::OpenFilesEvent;
 use tokio::sync::mpsc::{Sender, UnboundedSender};
@@ -9,6 +10,7 @@ use crate::{DocumentId, Editor, ViewId, file_watcher::FileWatcher};
 pub mod completion;
 pub mod dap;
 pub mod diagnostics;
+pub mod file_tree;
 pub mod lsp;
 pub mod open_files;
 pub mod word_index;
@@ -32,6 +34,7 @@ pub struct Handlers {
     pub code_action_hint: Sender<lsp::CodeActionHintEvent>,
     pub file_watcher: FileWatcher,
     pub open_files: UnboundedSender<OpenFilesEvent>,
+    pub file_tree: UnboundedSender<FileTreeEvent>,
 }
 
 impl Handlers {

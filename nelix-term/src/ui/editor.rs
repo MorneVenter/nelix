@@ -5,11 +5,11 @@ use crate::{
     handlers::completion::CompletionItem,
     job, key,
     keymap::{KeymapResult, Keymaps},
-    ui::{Completion, ProgressSpinners},
+    ui::{Completion, FileTreePanel, ProgressSpinners},
 };
 
 use nelix_core::{Position, unicode::width::UnicodeWidthStr};
-use nelix_view::handlers::open_files::OpenFilesEvent;
+use nelix_view::handlers::{file_tree::FileTreeEvent, open_files::OpenFilesEvent};
 use nelix_view::{
     Editor, ViewId,
     document::Mode,
@@ -39,6 +39,7 @@ pub struct EditorView {
     /// Run once the completion menu is closed.
     pub(crate) after_completion: Vec<job::Callback>,
     spinners: ProgressSpinners,
+    pub(crate) file_tree: FileTreePanel,
     /// Tracks if the terminal window is focused by reaction to terminal focus events
     terminal_focused: bool,
 }
@@ -53,6 +54,7 @@ impl EditorView {
             completion: None,
             after_completion: Vec::new(),
             spinners: ProgressSpinners::default(),
+            file_tree: FileTreePanel::default(),
             terminal_focused: true,
         }
     }
@@ -453,6 +455,9 @@ impl Component for EditorView {
         match event {
             Event::Paste(contents) => {
                 self.handle_non_key_input(&mut cx);
+                if self.file_tree.handle_paste(contents, cx.editor) {
+                    return EventResult::Consumed(None);
+                }
                 cx.count = cx.editor.count;
                 commands::yank::paste_bracketed_value(&mut cx, contents.clone());
                 cx.editor.count = None;
@@ -483,8 +488,12 @@ impl Component for EditorView {
                 cx.editor.status_msg = None;
 
                 let mode = cx.editor.mode();
+                let is_new_sequence =
+                    self.on_next_key.is_none() && self.keymaps.pending().is_empty();
 
-                if !self.on_next_key(OnKeyCallbackKind::PseudoPending, &mut cx, key) {
+                if is_new_sequence && self.file_tree.handle_key(key, &self.keymaps, &mut cx) {
+                    cx.editor.autoinfo = self.file_tree.key_hints();
+                } else if !self.on_next_key(OnKeyCallbackKind::PseudoPending, &mut cx, key) {
                     match mode {
                         Mode::Insert => {
                             // let completion swallow the event if necessary
@@ -546,6 +555,16 @@ impl Component for EditorView {
                     _ => self.pseudo_pending.clear(),
                 }
 
+                if self.file_tree.has_passed_keys() && self.keymaps.pending().is_empty() {
+                    // Last, because the keys may have been meant for the tree after all.
+                    let cancelled = key == key!(Esc);
+                    cx.callback.push(Box::new(move |compositor, _| {
+                        if let Some(view) = compositor.find::<Self>() {
+                            view.file_tree.passed_keys_done(cancelled);
+                        }
+                    }));
+                }
+
                 // appease borrowck
                 let callbacks = take(&mut cx.callback);
 
@@ -576,6 +595,11 @@ impl Component for EditorView {
                 self.terminal_focused = true;
                 let open_files = &context.editor.handlers.open_files;
                 let _ = open_files.send(OpenFilesEvent::FocusGained);
+                let _ = context
+                    .editor
+                    .handlers
+                    .file_tree
+                    .send(FileTreeEvent::Refresh);
                 EventResult::Consumed(None)
             }
             Event::FocusLost => {
@@ -625,8 +649,10 @@ impl Component for EditorView {
 
         for (view, is_focused) in cx.editor.tree.views() {
             let doc = cx.editor.document(view.doc).unwrap();
+            let is_focused = is_focused && !self.file_tree.is_focused();
             self.render_view(cx.editor, doc, view, area, surface, is_focused);
         }
+        self.file_tree.render(surface, cx.editor);
 
         if config.auto_info
             && let Some(mut info) = cx.editor.autoinfo.take()
@@ -726,6 +752,9 @@ impl Component for EditorView {
     }
 
     fn cursor(&self, _area: Rect, editor: &Editor) -> (Option<Position>, CursorKind) {
+        if self.file_tree.is_focused() {
+            return self.file_tree.cursor(editor);
+        }
         match editor.cursor() {
             // all block cursors are drawn manually
             (pos, CursorKind::Block) => {

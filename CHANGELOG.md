@@ -36,6 +36,7 @@ Breaking changes:
 Features:
 
 - Code folding: `zf` closes and opens the fold at the cursor, `zF` closes all folds and `zO` opens them. Marks in the gutter show what can fold and can be clicked. 15 popular languages fold by syntax, and others by indentation
+- A file tree beside the editor: `Space e` opens it, goes to it or closes it. Browse, filter, create, rename, copy, move and delete files from the keyboard, or use the mouse. It shows what changed in git and follows other programs. Deleted files go to the trash, and nothing is replaced or permanently deleted without asking. `Space .` still opens the file explorer picker
 - Open files follow changes that other programs make. Unsaved changes are never overwritten: the file is marked `[conflict]`, and `:w` lets you compare the versions and choose one. Files that are gone are marked `[deleted]` and stay open
 - The change marks in the gutter and the branch name follow git commands that you run elsewhere
 - Language servers hear about files that other programs change
@@ -43,6 +44,7 @@ Features:
 Commands:
 
 - `toggle_fold`, `fold_all` and `open_all_folds`
+- `file_tree`
 - `:reload-all` keeps buffers with unsaved changes and lists them, instead of discarding the changes
 
 Usability improvements:

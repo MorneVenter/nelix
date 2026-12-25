@@ -2,6 +2,7 @@ use std::{
     io::{Read, Write},
     mem::replace,
     path::{Path, PathBuf},
+    process::Command,
     time::Duration,
 };
 
@@ -18,11 +19,13 @@ use tempfile::NamedTempFile;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 #[cfg(windows)]
-use crossterm::event::{
-    Event, KeyEvent, KeyModifiers as Modifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use crossterm::event::{Event, KeyEvent, KeyModifiers as Modifiers, MouseEvent};
+#[cfg(windows)]
+pub use crossterm::event::{MouseButton, MouseEventKind};
 #[cfg(not(windows))]
-use termina::event::{Event, KeyEvent, Modifiers, MouseButton, MouseEvent, MouseEventKind};
+use termina::event::{Event, KeyEvent, Modifiers, MouseEvent};
+#[cfg(not(windows))]
+pub use termina::event::{MouseButton, MouseEventKind};
 
 /// Specify how to set up the input text with line feeds
 #[derive(Clone, Debug, Default)]
@@ -105,14 +108,32 @@ pub fn key(key: nelix_view::input::KeyEvent) -> Event {
     Event::Key(KeyEvent::from(key))
 }
 
-/// A click with the left button at a column and row of the terminal.
-pub fn click(column: u16, row: u16) -> Event {
+/// A mouse event at a column and row of the terminal.
+pub fn mouse(kind: MouseEventKind, column: u16, row: u16) -> Event {
     Event::Mouse(MouseEvent {
-        kind: MouseEventKind::Down(MouseButton::Left),
+        kind,
         column,
         row,
         modifiers: Modifiers::empty(),
     })
+}
+
+/// A click with the left button.
+pub fn click(column: u16, row: u16) -> Event {
+    mouse(MouseEventKind::Down(MouseButton::Left), column, row)
+}
+
+/// Runs git without the settings of the user that matter to tests.
+pub fn git(folder: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .current_dir(folder)
+        .args(["-c", "user.name=test", "-c", "user.email=test@example.com"])
+        .args(["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "git {args:?}: {error}");
 }
 
 #[inline]

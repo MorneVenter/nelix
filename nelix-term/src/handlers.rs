@@ -23,6 +23,7 @@ pub mod diagnostics;
 mod document_colors;
 mod document_highlight;
 mod document_links;
+mod file_tree;
 pub mod open_files;
 mod prompt;
 mod signature_help;
@@ -44,6 +45,7 @@ pub fn setup(config: Arc<ArcSwap<Config>>) -> Handlers {
 
     let file_watcher = FileWatcher::spawn();
     let open_files = open_files::spawn(&file_watcher);
+    let file_tree = file_tree::spawn(&file_watcher);
 
     let handlers = Handlers {
         completions: nelix_view::handlers::completion::CompletionHandler::new(event_tx),
@@ -57,6 +59,7 @@ pub fn setup(config: Arc<ArcSwap<Config>>) -> Handlers {
         code_action_hint,
         file_watcher,
         open_files,
+        file_tree,
     };
 
     nelix_view::handlers::register_hooks(&handlers);
@@ -71,5 +74,6 @@ pub fn setup(config: Arc<ArcSwap<Config>>) -> Handlers {
     document_links::register_hooks(&handlers);
     prompt::register_hooks(&handlers);
     workspace_trust::register_hooks(&handlers);
+    file_tree::register_hooks(&handlers);
     handlers
 }

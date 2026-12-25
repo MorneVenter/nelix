@@ -288,6 +288,15 @@ impl Document {
         }
     }
 
+    /// The editor itself deleted the file.
+    pub(crate) fn file_was_deleted(&mut self) {
+        let mut known = self.disk.known.lock();
+        known.stamp = None;
+        known.deleted = true;
+        known.conflict = None;
+        known.generation = next_generation();
+    }
+
     /// What the file contains, if that conflicts with unsaved changes.
     pub fn conflict(&self) -> Option<DiskContents> {
         self.disk.known.lock().conflict.clone()
@@ -326,11 +335,7 @@ impl Editor {
 
         match change.found {
             Found::Nothing => {
-                let mut known = doc.disk.known.lock();
-                known.stamp = None;
-                known.deleted = true;
-                known.conflict = None;
-                known.generation = next_generation();
+                doc.file_was_deleted();
                 Followed::Deleted
             }
             Found::Same(stamp) => {
