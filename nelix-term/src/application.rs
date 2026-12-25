@@ -1387,6 +1387,12 @@ impl Application {
         crossterm::event::EventStream::new()
     }
 
+    /// What was drawn last.
+    #[cfg(feature = "integration")]
+    pub fn screen(&self) -> &tui::buffer::Buffer {
+        self.terminal.backend().buffer()
+    }
+
     #[cfg(feature = "integration")]
     pub fn event_stream(
         &self,

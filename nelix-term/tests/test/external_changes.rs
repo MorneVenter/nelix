@@ -3,7 +3,6 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Command,
     time::{Duration, Instant},
 };
 
@@ -443,18 +442,6 @@ async fn a_symlink_follows_its_target() -> anyhow::Result<()> {
     fs::write(root.join("other.txt"), "changed\n")?;
     editing.wait_until(|it| it.text() == "changed\n").await;
     editing.finish().await
-}
-
-fn git(folder: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .current_dir(folder)
-        .args(["-c", "user.name=test", "-c", "user.email=test@example.com"])
-        .args(["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
-        .args(args)
-        .output()
-        .unwrap();
-    let error = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "git {args:?}: {error}");
 }
 
 const FILES: usize = 50;

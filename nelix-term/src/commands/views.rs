@@ -166,10 +166,19 @@ pub(super) fn page_cursor_half_down(cx: &mut Context) {
 }
 
 pub(super) fn rotate_view(cx: &mut Context) {
+    // The file tree takes its turn between the last view and the first.
+    let last = cx.editor.tree.traverse().next_back();
+    if last.is_some_and(|(id, _)| id == cx.editor.tree.focus) && file_tree::focus_file_tree(cx) {
+        return;
+    }
     cx.editor.focus_next()
 }
 
 pub(super) fn rotate_view_reverse(cx: &mut Context) {
+    let first = cx.editor.tree.traverse().next();
+    if first.is_some_and(|(id, _)| id == cx.editor.tree.focus) && file_tree::focus_file_tree(cx) {
+        return;
+    }
     cx.editor.focus_prev()
 }
 
@@ -178,7 +187,11 @@ pub(super) fn jump_view_right(cx: &mut Context) {
 }
 
 pub(super) fn jump_view_left(cx: &mut Context) {
-    cx.editor.focus_direction(tree::Direction::Left)
+    let view = cx.editor.tree.focus;
+    cx.editor.focus_direction(tree::Direction::Left);
+    if cx.editor.tree.focus == view {
+        file_tree::focus_file_tree(cx);
+    }
 }
 
 pub(super) fn jump_view_up(cx: &mut Context) {

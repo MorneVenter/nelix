@@ -2,7 +2,8 @@ mod case;
 mod comments;
 pub(crate) mod dap;
 mod deleting;
-mod files;
+mod file_tree;
+pub(crate) mod files;
 mod find;
 mod folding;
 mod formatting;
@@ -37,6 +38,7 @@ use case::*;
 use comments::*;
 pub use dap::*;
 use deleting::*;
+use file_tree::file_tree;
 use find::*;
 pub(crate) use folding::toggle_fold_at_header;
 use folding::*;
@@ -460,6 +462,7 @@ impl MappableCommand {
         file_picker, "Open file picker",
         file_picker_in_current_buffer_directory, "Open file picker at current buffer's directory",
         file_picker_in_current_directory, "Open file picker at current working directory",
+        file_tree, "Open, focus or close the file tree",
         file_explorer, "Open file explorer in workspace root",
         file_explorer_in_current_buffer_directory, "Open file explorer at current buffer's directory",
         file_explorer_in_current_directory, "Open file explorer at current working directory",
