@@ -167,6 +167,10 @@ const GUTTERS: &[Choice] = &[
         "code-action-hint",
         "a mark where a code action is available",
     ),
+    choice(
+        "folds",
+        "marks for lines that can fold, which can be clicked",
+    ),
 ];
 
 pub const STATUSLINE_ELEMENTS: &[Choice] = &[

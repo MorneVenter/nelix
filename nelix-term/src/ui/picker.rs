@@ -40,8 +40,9 @@ use std::{
 
 use crate::ui::{Prompt, PromptEvent};
 use nelix_core::{
-    Position, Rope, char_idx_at_visual_offset, fuzzy::MATCHER, movement::Direction,
-    text_annotations::TextAnnotations, unicode::segmentation::UnicodeSegmentation,
+    Position, Rope, char_idx_at_visual_offset, folding::ClosedFolds, fuzzy::MATCHER,
+    movement::Direction, text_annotations::TextAnnotations,
+    unicode::segmentation::UnicodeSegmentation,
 };
 use nelix_lsp::{OffsetEncoding, lsp, util::lsp_range_to_range};
 use nelix_view::{
@@ -993,6 +994,7 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
                 .unwrap_or(config.rainbow_brackets)
                 && let Some(overlay) = EditorView::doc_rainbow_highlights(
                     doc,
+                    ClosedFolds::NONE,
                     offset.anchor,
                     area.height,
                     &cx.editor.theme,

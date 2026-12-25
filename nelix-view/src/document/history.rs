@@ -52,6 +52,7 @@ impl Document {
                     view_id,
                     selection.clone().ensure_invariants(self.text.slice(..)),
                 );
+                self.reveal_selection(view_id);
                 nelix_event::dispatch(SelectionDidChange {
                     doc: self,
                     view: view_id,
@@ -70,6 +71,17 @@ impl Document {
                 .map(transaction.changes())
                 // Ensure all selections across all views still adhere to invariants.
                 .ensure_invariants(self.text.slice(..));
+        }
+
+        self.map_folds(changes);
+        let other_views: Vec<_> = self
+            .folds
+            .keys()
+            .copied()
+            .filter(|&id| id != view_id)
+            .collect();
+        for other_view in other_views {
+            self.reveal_selection(other_view);
         }
 
         for view_data in self.view_data.values_mut() {
@@ -193,6 +205,10 @@ impl Document {
             highlights.ranges = updated;
         }
 
+        if transaction.selection().is_none() {
+            self.reveal_selection(view_id);
+        }
+
         nelix_event::dispatch(DocumentDidChange {
             doc: self,
             view: view_id,
@@ -207,6 +223,7 @@ impl Document {
                 view_id,
                 selection.clone().ensure_invariants(self.text.slice(..)),
             );
+            self.reveal_selection(view_id);
             nelix_event::dispatch(SelectionDidChange {
                 doc: self,
                 view: view_id,

@@ -1,7 +1,8 @@
 use crate::{
     Document, DocumentId, View, ViewId,
     document::{
-        DocumentOpenError, DocumentSavedEventFuture, DocumentSavedEventResult, Mode, SavePoint,
+        DocumentOpenError, DocumentSavedEventFuture, DocumentSavedEventResult, FoldsSnapshot, Mode,
+        SavePoint,
     },
     events::{DocumentDidClose, DocumentDidOpen, DocumentFocusLost},
     graphics::{CursorKind, Rect},
@@ -116,7 +117,7 @@ pub struct Editor {
     /// The primary Selection prior to starting a goto_line_number preview. This is
     /// restored when the preview is aborted, or added to the jumplist when it is
     /// confirmed.
-    pub last_selection: Option<Selection>,
+    pub last_selection: Option<(Selection, FoldsSnapshot)>,
 
     pub status_msg: Option<(Cow<'static, str>, Severity)>,
     pub autoinfo: Option<Info>,

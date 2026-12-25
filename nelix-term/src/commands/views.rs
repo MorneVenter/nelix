@@ -78,7 +78,9 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
                 &annotations,
             );
             if off != 0 {
-                head = next_grapheme_boundary(doc_text, head);
+                head = doc
+                    .closed_folds(view.id)
+                    .visible_or_below(doc_text, next_grapheme_boundary(doc_text, head));
             }
             if head <= cursor {
                 return;
@@ -215,11 +217,13 @@ pub(super) fn split(editor: &mut Editor, action: Action) {
     let id = doc.id();
     let selection = doc.selection(view.id).clone();
     let offset = doc.view_offset(view.id);
+    let folds = doc.folds_snapshot(view.id);
 
     editor.switch(id, action);
 
-    // match the selection in the previous view
+    // match the folds and the selection in the previous view
     let (view, doc) = current!(editor);
+    doc.restore_folds(view.id, &folds);
     doc.set_selection(view.id, selection);
     // match the view scroll offset (switch doesn't handle this fully
     // since the selection is only matched after the split)

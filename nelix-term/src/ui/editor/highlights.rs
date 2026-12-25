@@ -3,6 +3,7 @@
 use std::ops;
 
 use nelix_core::{
+    folding::ClosedFolds,
     graphemes::{next_grapheme_boundary, prev_grapheme_boundary},
     syntax::{self, OverlayHighlights},
     text_annotations::TextAnnotations,
@@ -21,9 +22,7 @@ impl EditorView {
         text_annotations: &TextAnnotations,
     ) -> OverlayHighlights {
         let text = doc.text().slice(..);
-        let row = text.char_to_line(anchor.min(text.len_chars()));
-
-        let mut range = Self::viewport_byte_range(text, row, height);
+        let mut range = Self::viewport_byte_range(text, text_annotations.folds(), anchor, height);
         range = text.byte_to_char(range.start)..text.byte_to_char(range.end);
 
         text_annotations.collect_overlay_highlights(range)
@@ -31,6 +30,7 @@ impl EditorView {
 
     pub fn doc_rainbow_highlights(
         doc: &Document,
+        folds: &ClosedFolds,
         anchor: usize,
         height: u16,
         theme: &Theme,
@@ -38,9 +38,8 @@ impl EditorView {
     ) -> Option<OverlayHighlights> {
         let recent = doc.recent_syntax()?;
         let text = doc.text().slice(..);
-        let row = text.char_to_line(anchor.min(text.len_chars()));
         let visible_range =
-            recent.byte_range_to_tree(text, Self::viewport_byte_range(text, row, height));
+            recent.byte_range_to_tree(text, Self::viewport_byte_range(text, folds, anchor, height));
         let start = syntax::child_for_byte_range(
             &recent.syntax.tree().root_node(),
             visible_range.start as u32..visible_range.end as u32,

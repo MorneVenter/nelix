@@ -33,8 +33,13 @@ Breaking changes:
 - The default theme is now based on gruvbox dark; the previous one is available as `helix`
 - Environment variables use the `NELIX_` prefix, for example `NELIX_RUNTIME`
 
+Features:
+
+- Code folding: `zf` closes and opens the fold at the cursor, `zF` closes all folds and `zO` opens them. Marks in the gutter show what can fold and can be clicked. 15 popular languages fold by syntax, and others by indentation
+
 Commands:
 
+- `toggle_fold`, `fold_all` and `open_all_folds`
 - `:reload-all` keeps buffers with unsaved changes and lists them, instead of discarding the changes
 
 Usability improvements:

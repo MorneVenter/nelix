@@ -4,6 +4,7 @@ use arc_swap::access::DynAccess;
 use nelix_core::auto_pairs::AutoPairs;
 use nelix_core::doc_formatter::TextFormat;
 use nelix_core::encoding::Encoding;
+use nelix_core::folding::ClosedFolds;
 use nelix_core::snippets::{ActiveSnippet, SnippetRenderCtx};
 use nelix_core::text_annotations::Overlay;
 use nelix_event::TaskController;
@@ -37,6 +38,7 @@ use crate::{
 
 mod annotations;
 mod diagnostics;
+mod folds;
 mod formatting;
 mod history;
 mod language;
@@ -49,6 +51,7 @@ pub use annotations::{
     DocumentColorSwatches, DocumentHighlights, DocumentInlayHints, DocumentInlayHintsId,
     DocumentLink,
 };
+pub use folds::FoldsSnapshot;
 pub use formatting::FormatterError;
 pub use history::SavePoint;
 pub use mode::Mode;
@@ -76,6 +79,7 @@ pub struct Document {
     pub(crate) id: DocumentId,
     text: Rope,
     selections: HashMap<ViewId, Selection>,
+    folds: HashMap<ViewId, ClosedFolds>,
     view_data: HashMap<ViewId, ViewData>,
     pub active_snippet: Option<ActiveSnippet>,
 
@@ -233,6 +237,7 @@ impl Document {
             lossy_decode: false,
             text,
             selections: HashMap::default(),
+            folds: HashMap::default(),
             inlay_hints: HashMap::default(),
             inlay_hints_oudated: false,
             view_data: Default::default(),
@@ -448,10 +453,12 @@ impl Document {
         self.pickup_last_saved_time();
     }
 
-    /// Select text within the [`Document`].
+    /// Select text within the [`Document`]. This opens the folds that hide a cursor or an end of
+    /// the selection.
     pub fn set_selection(&mut self, view_id: ViewId, selection: Selection) {
         self.selections
             .insert(view_id, selection.ensure_invariants(self.text().slice(..)));
+        self.reveal_selection(view_id);
         nelix_event::dispatch(SelectionDidChange {
             doc: self,
             view: view_id,
@@ -491,9 +498,10 @@ impl Document {
         self.focused_at = std::time::Instant::now();
     }
 
-    /// Remove a view's selection and inlay hints from this document.
+    /// Remove a view's selection, folds and inlay hints from this document.
     pub fn remove_view(&mut self, view_id: ViewId) {
         self.selections.remove(&view_id);
+        self.folds.remove(&view_id);
         self.view_data.remove(&view_id);
         self.inlay_hints.remove(&view_id);
         self.jump_labels.remove(&view_id);

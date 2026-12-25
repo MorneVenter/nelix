@@ -225,7 +225,7 @@ async fn reloading_keeps_the_cursor_on_its_text() -> anyhow::Result<()> {
 }
 
 /// Shows a diagnostic below each of these lines.
-fn add_diagnostics(app: &mut Application, lines: impl Iterator<Item = usize>) {
+pub(super) fn add_diagnostics(app: &mut Application, lines: impl Iterator<Item = usize>) {
     let provider = DiagnosticProvider::Lsp {
         server_id: LanguageServerId::default(),
         identifier: None,

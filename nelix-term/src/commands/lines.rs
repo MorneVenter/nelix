@@ -24,11 +24,29 @@ pub(super) fn extend_line_above(cx: &mut Context) {
     extend_line_impl(cx, Extend::Above);
 }
 
+/// The visible line that is `count` lines from `line`. A closed fold counts as one line.
+fn lines_away(
+    doc: &Document,
+    view: &View,
+    line: usize,
+    direction: Direction,
+    count: usize,
+) -> usize {
+    doc.closed_folds(view.id)
+        .step_lines(doc.text().slice(..), line, direction, count)
+}
+
 fn extend_line_impl(cx: &mut Context, extend: Extend) {
     let count = cx.count();
     let (view, doc) = current!(cx.editor);
 
     let text = doc.text();
+    let above = |line, count| lines_away(doc, view, line, Direction::Backward, count);
+    // The start of the line below.
+    let below = |line, count| {
+        let line = lines_away(doc, view, line, Direction::Forward, count);
+        text.line_to_char((line + 1).min(text.len_lines()))
+    };
     let selection = doc.selection(view.id).clone().transform(|range| {
         let (start_line, end_line) = range.line_range(text.slice(..));
 
@@ -41,19 +59,13 @@ fn extend_line_impl(cx: &mut Context, extend: Extend) {
         // extend to previous/next line if current line is selected
         let (anchor, head) = if range.from() == start && range.to() == end {
             match extend {
-                Extend::Above => (end, text.line_to_char(start_line.saturating_sub(count))),
-                Extend::Below => (
-                    start,
-                    text.line_to_char((end_line + count + 1).min(text.len_lines())),
-                ),
+                Extend::Above => (end, text.line_to_char(above(start_line, count))),
+                Extend::Below => (start, below(end_line, count)),
             }
         } else {
             match extend {
-                Extend::Above => (end, text.line_to_char(start_line.saturating_sub(count - 1))),
-                Extend::Below => (
-                    start,
-                    text.line_to_char((end_line + count).min(text.len_lines())),
-                ),
+                Extend::Above => (end, text.line_to_char(above(start_line, count - 1))),
+                Extend::Below => (start, below(end_line, count - 1)),
             }
         };
 
@@ -76,6 +88,8 @@ fn select_line_impl(cx: &mut Context, extend: Extend) {
     let (view, doc) = current!(cx.editor);
     let text = doc.text();
     let saturating_add = |a: usize, b: usize| (a + b).min(text.len_lines());
+    let above = |line, count| lines_away(doc, view, line, Direction::Backward, count);
+    let below = |line, count| lines_away(doc, view, line, Direction::Forward, count);
     let selection = doc.selection(view.id).clone().transform(|range| {
         let (start_line, end_line) = range.line_range(text.slice(..));
         let start = text.line_to_char(start_line);
@@ -87,10 +101,10 @@ fn select_line_impl(cx: &mut Context, extend: Extend) {
             count = count.saturating_sub(1)
         }
         let (anchor_line, head_line) = match (&extend, direction) {
-            (Extend::Above, Direction::Forward) => (start_line, end_line.saturating_sub(count)),
-            (Extend::Above, Direction::Backward) => (end_line, start_line.saturating_sub(count)),
-            (Extend::Below, Direction::Forward) => (start_line, saturating_add(end_line, count)),
-            (Extend::Below, Direction::Backward) => (end_line, saturating_add(start_line, count)),
+            (Extend::Above, Direction::Forward) => (start_line, above(end_line, count)),
+            (Extend::Above, Direction::Backward) => (end_line, above(start_line, count)),
+            (Extend::Below, Direction::Forward) => (start_line, below(end_line, count)),
+            (Extend::Below, Direction::Backward) => (end_line, below(start_line, count)),
         };
         let (anchor, head) = match anchor_line.cmp(&head_line) {
             Ordering::Less => (

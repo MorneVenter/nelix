@@ -31,3 +31,7 @@ Also inspired by Kakoune, multiple selections are a core mode of interaction in 
 
 Motions are commands that move the cursor or modify selections. They're used for navigation and text manipulation. Examples include `w` to move to the next word, or `f` to find a character. See the [Movement](./keymap.md#movement) section of the keymap for more motions.
 
+## Folding
+
+Fold a function or block with `zf`, or everything with `zF`, to get an overview of a file. `zO` opens all folds again. See [Folding](./folding.md).
+

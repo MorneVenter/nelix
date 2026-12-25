@@ -192,8 +192,8 @@ These modes (except command mode) can be configured by
 
 Accessed by typing `z` in [normal mode](#normal-mode).
 
-View mode is intended for scrolling and manipulating the view without changing
-the selection. The "sticky" variant of this mode (accessed by typing `Z` in
+View mode is intended for scrolling, [folding](./folding.md) and manipulating the
+view without changing the selection. The "sticky" variant of this mode (accessed by typing `Z` in
 normal mode) is persistent and can be exited using the escape key. This is
 useful when you're simply looking over text and not actively editing it.
 
@@ -210,6 +210,9 @@ useful when you're simply looking over text and not actively editing it.
 | `Ctrl-b`, `PageUp`   | Move page up                                              | `page_up`               |
 | `Ctrl-u`             | Move cursor and page half page up                         | `page_cursor_half_up`   |
 | `Ctrl-d`             | Move cursor and page half page down                       | `page_cursor_half_down` |
+| `f`                  | Open the fold at the cursor or close the one around it    | `toggle_fold`           |
+| `F`                  | Close all folds                                           | `fold_all`              |
+| `O`                  | Open all folds                                            | `open_all_folds`        |
 
 #### Goto mode
 

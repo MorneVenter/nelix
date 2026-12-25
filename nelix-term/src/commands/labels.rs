@@ -113,7 +113,8 @@ pub(super) fn jump_to_word(cx: &mut Context, behaviour: Movement) {
 
     // This is not necessarily exact if there is virtual text like soft wrap.
     // It's ok though because the extra jump labels will not be rendered.
-    let start = text.line_to_char(text.char_to_line(doc.view_offset(view.id).anchor));
+    let folds = doc.closed_folds(view.id);
+    let start = text.line_to_char(view.first_doc_line(doc));
     let end = text.line_to_char(view.estimate_last_doc_line(doc) + 1);
 
     let primary_selection = doc.selection(view.id).primary();
@@ -135,6 +136,12 @@ pub(super) fn jump_to_word(cx: &mut Context, behaviour: Movement) {
         let mut changed = false;
         while cursor_fwd.head < end {
             cursor_fwd = movement::move_next_word_end(text, cursor_fwd, 1);
+            if folds.is_hidden(cursor_fwd.head.saturating_sub(1)) {
+                // Go on below the fold, if anything is there.
+                let below = folds.visible_or_below(text, cursor_fwd.head - 1);
+                cursor_fwd = Range::point(if below < cursor_fwd.head { end } else { below });
+                continue;
+            }
             // The cursor is on a word that is atleast two graphemes long and
             // madeup of word characters. The latter condition is needed because
             // move_next_word_end simply treats a sequence of characters from
@@ -163,6 +170,10 @@ pub(super) fn jump_to_word(cx: &mut Context, behaviour: Movement) {
         }
         while cursor_rev.head > start {
             cursor_rev = movement::move_prev_word_start(text, cursor_rev, 1);
+            if folds.is_hidden(cursor_rev.head) {
+                cursor_rev = Range::point(folds.visible_or_header(cursor_rev.head));
+                continue;
+            }
             // The cursor is on a word that is atleast two graphemes long and
             // madeup of word characters. The latter condition is needed because
             // move_prev_word_start simply treats a sequence of characters from

@@ -1543,5 +1543,71 @@ letters! that is not good grammar. you can fix this.
 
 
 =================================================================
+=                   CHAPTER 14.1 FOLDING CODE                   =
+=================================================================
+
+ Type zf to fold the block that the cursor is in, and zf again
+ to open it.
+
+ 1. Move the cursor to the line marked --> below.
+ 2. Type zf . The lines below it are hidden.
+ 3. Type j and k to step over the fold.
+ 4. Type zf again to open it.
+
+ --> Shopping list
+       apples
+       bread
+       cheese
+
+ Moving up or down steps over a fold. Anything else that puts the
+ cursor in hidden text, such as a search, opens the fold.
+
+
+
+=================================================================
+=                CHAPTER 14.2 FOLDING EVERYTHING                =
+=================================================================
+
+ Type zF to close all folds and zO to open them again.
+
+ Read these steps first, because this text will fold as well.
+
+ 1. Type zF . Only the chapter titles are left.
+ 2. Search for cheese with / and press enter. The fold opens.
+ 3. Type zO to open all folds.
+
+ A mark at the left shows which lines can fold. You can click it
+ to close or open the fold.
+
+ In most programming languages, folds follow the syntax of the
+ code, so you can fold functions, comments and lists.
+
+
+
+
+
+=================================================================
+=                        CHAPTER 14 RECAP                       =
+=================================================================
+
+ * Type zf to open the fold at the cursor or to close the block
+   around it.
+
+ * Type zF to close all folds.
+
+ * Type zO to open all folds.
+
+
+
+
+
+
+
+
+
+
+
+
+=================================================================
  This tutorial is still a work-in-progress.
  More sections are planned.

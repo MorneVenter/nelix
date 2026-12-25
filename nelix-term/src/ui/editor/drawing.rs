@@ -3,8 +3,8 @@
 use std::{path::PathBuf, rc::Rc};
 
 use nelix_core::{
-    Position, diagnostic::NumberOrString, text_annotations::TextAnnotations,
-    visual_offset_from_block,
+    Position, diagnostic::NumberOrString, folding::ClosedFolds, movement::Direction,
+    text_annotations::TextAnnotations, visual_offset_from_block,
 };
 use nelix_view::{
     Document, Editor, Theme, View,
@@ -18,7 +18,7 @@ use super::EditorView;
 use crate::ui::{
     document::{LinePos, TextRenderer, render_document},
     statusline,
-    text_decorations::{self, Decoration, DecorationManager, InlineDiagnostics},
+    text_decorations::{self, Decoration, DecorationManager, FoldSummaries, InlineDiagnostics},
 };
 
 impl EditorView {
@@ -77,8 +77,14 @@ impl EditorView {
             .language_config()
             .and_then(|config| config.rainbow_brackets)
             .unwrap_or(config.rainbow_brackets)
-            && let Some(overlay) =
-                Self::doc_rainbow_highlights(doc, view_offset.anchor, inner.height, theme, &loader)
+            && let Some(overlay) = Self::doc_rainbow_highlights(
+                doc,
+                text_annotations.folds(),
+                view_offset.anchor,
+                inner.height,
+                theme,
+                &loader,
+            )
         {
             overlays.push(overlay);
         }
@@ -142,6 +148,10 @@ impl EditorView {
             .diagnostics_handler
             .show_cursorline_diagnostics(doc, view.id);
         let inline_diagnostic_config = config.inline_diagnostics.prepare(width, enable_cursor_line);
+        let folds = text_annotations.folds();
+        if !folds.is_empty() {
+            decorations.add_decoration(FoldSummaries::new(doc.text().slice(..), folds, theme));
+        }
         decorations.add_decoration(InlineDiagnostics::new(
             doc,
             theme,
@@ -220,16 +230,21 @@ impl EditorView {
             .for_each(|area| surface.set_style(area, ruler_theme))
     }
 
+    /// The bytes from the first to the last visible line, with the lines hidden in between.
     pub(in crate::ui) fn viewport_byte_range(
         text: nelix_core::RopeSlice,
-        row: usize,
+        folds: &ClosedFolds,
+        anchor: usize,
         height: u16,
     ) -> std::ops::Range<usize> {
-        // Calculate viewport byte ranges:
-        // Saturating subs to make it inclusive zero indexing.
-        let last_line = text.len_lines().saturating_sub(1);
-        let last_visible_line = (row + height as usize).saturating_sub(1).min(last_line);
-        let start = text.line_to_byte(row.min(last_line));
+        let row = text.char_to_line(folds.visible_or_header(anchor.min(text.len_chars())));
+        let last_visible_line = folds.step_lines(
+            text,
+            row,
+            Direction::Forward,
+            (height as usize).saturating_sub(1),
+        );
+        let start = text.line_to_byte(row);
         let end = text.line_to_byte(last_visible_line + 1);
 
         start..end
