@@ -13,7 +13,7 @@ use std::{
 
 use nelix_view::{
     Editor,
-    file_operations::{Existing, FileOperation, has_trash, is_taken},
+    file_operations::{Existing, FileOperation, has_trash, is_taken, move_target},
     file_tree::{
         FileTree,
         targets::{Transfer, transfers},
@@ -416,7 +416,7 @@ impl FileTreePanel {
         let line = old_name.clone();
         let rename = move |cx: &mut compositor::Context, input: &str| {
             // The name may not be valid text, so it must not be used unless it was changed.
-            let to = nelix_stdx::path::canonicalize(folder.join(input));
+            let to = move_target(&from, &folder.join(input));
             if input == old_name || to == from {
                 return;
             }

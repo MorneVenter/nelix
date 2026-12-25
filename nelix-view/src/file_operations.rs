@@ -69,7 +69,8 @@ impl FileOperation {
     }
 
     pub fn r#move(from: &Path, to: &Path, existing: Existing) -> Self {
-        let (from, to) = (canonicalize(from), canonicalize(to));
+        let from = canonicalize(from);
+        let to = move_target(&from, to);
         Self::Move { from, to, existing }
     }
 
@@ -249,6 +250,18 @@ fn invalid(message: &str) -> io::Error {
 
 fn exists(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
+}
+
+/// The full path of `to`, for moving `from` there.
+///
+/// On Windows, [`canonicalize`] takes the case of a name from the disk. That would undo a change of
+/// only the case.
+pub fn move_target(from: &Path, to: &Path) -> PathBuf {
+    let target = canonicalize(to);
+    match to.file_name() {
+        Some(name) if target == from => target.with_file_name(name),
+        _ => target,
+    }
 }
 
 /// Whether something other than `from` is at `to`.

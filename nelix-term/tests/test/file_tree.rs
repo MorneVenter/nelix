@@ -334,6 +334,15 @@ async fn renaming_takes_the_open_file_along() -> anyhow::Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_case_of_a_name_can_change() -> anyhow::Result<()> {
+    let mut project = Project::open(&["a.txt", "b.txt"]).await?;
+    project.press("r<C-u>A.txt<ret>").await?;
+    project.wait_for_rows(&["  A.txt", "  b.txt"]).await;
+    assert_eq!(project.current_file(), Path::new("A.txt"));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn renaming_asks_before_it_replaces() -> anyhow::Result<()> {
     let mut project = Project::open(&["a.txt", "b.txt"]).await?;
     project.press("r<C-u>b.txt<ret>").await?;
