@@ -151,6 +151,11 @@ its modules.
 Nothing may block the event loop, but what is typed after `|sort` has to act on
 the sorted text. `Foreground` in `job/foreground.rs` runs such programs: the loop
 goes on, input is held back until the program is done, and the user can stop it.
+Commands like `:wq` use `Context::after_writes` to wait for saves in the same way.
+
+A clipboard can also need a program. `Registers` writes it in the background, and
+pasting reads it with `Foreground`. Other readers, such as prompts and searches,
+use `Registers::read`, which blocks but gives up after two seconds.
 
 
 ### Drawing
