@@ -208,6 +208,8 @@ impl Located {
 struct Pending {
     /// Whether the path was created or deleted first, or neither.
     first: HashMap<PathBuf, ChangeKind>,
+    /// What was created, deleted or moved at any time, and may not be what it was.
+    replaced: HashSet<PathBuf>,
     overflow: bool,
     since: Option<Instant>,
 }
@@ -215,13 +217,10 @@ struct Pending {
 impl Pending {
     fn add(&mut self, path: PathBuf, kind: ChangeKind) {
         self.since.get_or_insert_with(Instant::now);
+        if kind != ChangeKind::Changed {
+            self.replaced.insert(path.clone());
+        }
         self.first.entry(path).or_insert(kind);
-    }
-
-    /// What was created, deleted or moved, and may not be what it was.
-    fn replaced(&self) -> impl Iterator<Item = &PathBuf> {
-        let paths = self.first.iter();
-        paths.filter_map(|(path, kind)| (*kind != ChangeKind::Changed).then_some(path))
     }
 
     /// The changes from the start to the end of the batch.
@@ -394,7 +393,7 @@ impl Service {
 
     fn report(&mut self) {
         // A deleted or moved folder isn't watched anymore, even if there is a new one in its place.
-        let replaced: Vec<_> = self.pending.replaced().cloned().collect();
+        let replaced: Vec<_> = self.pending.replaced.iter().cloned().collect();
         let watched = self.watched.keys();
         let ended: Vec<_> = watched
             .filter(|folder| replaced.iter().any(|path| folder.starts_with(path)))
@@ -404,14 +403,8 @@ impl Service {
             self.stop(folder);
         }
 
-        let created: Vec<_> = self
-            .pending
-            .replaced()
-            .filter(|path| is_folder(path))
-            .cloned()
-            .collect();
-        for folder in created {
-            self.add_contents(&folder);
+        for folder in replaced.iter().filter(|path| is_folder(path)) {
+            self.add_contents(folder);
         }
 
         let mut relocate = self.pending.overflow || !ended.is_empty();
@@ -792,7 +785,7 @@ mod test {
 
         // It would fail again and again if the reason is another one.
         service.collect(error());
-        assert_eq!(service.pending.replaced().count(), 0);
+        assert_eq!(service.pending.replaced.len(), 0);
 
         fs::rename(&folder, dir.path().join("old")).unwrap();
         fs::create_dir(&folder).unwrap();
@@ -801,6 +794,27 @@ mod test {
         service.report();
         assert_eq!(service.watched.get(&real).map(|it| it.1), Some(new));
         assert!(service.pending.first.contains_key(&real));
+    }
+
+    #[test]
+    fn looks_again_if_a_folder_is_deleted_right_after_it_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("folder");
+        fs::create_dir(&folder).unwrap();
+        let mut service = service(&folder);
+        service.update_watches();
+        let real = fs::canonicalize(&folder).unwrap();
+        fs::remove_dir(&folder).unwrap();
+        for kind in [
+            EventKind::Modify(ModifyKind::Any),
+            EventKind::Remove(notify::event::RemoveKind::Folder),
+        ] {
+            let event = notify::Event::new(kind).add_path(real.clone());
+            service.collect(Ok(event));
+        }
+        service.report();
+        assert!(!service.watched.contains_key(&real));
+        assert!(service.watched.contains_key(real.parent().unwrap()));
     }
 
     #[test]
