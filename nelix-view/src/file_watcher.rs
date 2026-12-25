@@ -41,6 +41,10 @@ const MAX_FOLDERS: usize = 20_000;
 /// while one inside it is watched.
 const WATCHES_TREES: bool = cfg!(any(target_os = "macos", windows));
 
+/// Whether events also say what happened to a file earlier. On macOS, one that is deleted can be
+/// reported as created and deleted, even if it was created in an earlier batch.
+const REPEATS_HISTORY: bool = cfg!(target_os = "macos");
+
 /// A folder to watch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Watch {
@@ -228,7 +232,7 @@ impl Pending {
         let paths = first.into_iter().filter_map(|(path, first)| {
             let kind = match (first, exists(&path)) {
                 // Such as a temporary file.
-                (ChangeKind::Created, false) => return None,
+                (ChangeKind::Created, false) if !REPEATS_HISTORY => return None,
                 (ChangeKind::Created, true) => ChangeKind::Created,
                 (_, false) => ChangeKind::Deleted,
                 // Many programs save by replacing the file.
@@ -739,6 +743,19 @@ mod test {
     }
 
     #[test]
+    fn notices_that_a_new_file_is_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("file");
+        let (_watcher, _subscription, receiver) = subscribe(vec![watch(dir.path())]);
+        fs::write(&file, "text").unwrap();
+        wait_until(&receiver, |all| all.contains_key(&file));
+        fs::remove_file(&file).unwrap();
+        wait_until(&receiver, |all| {
+            all.get(&file) == Some(&ChangeKind::Deleted)
+        });
+    }
+
+    #[test]
     fn a_tree_includes_new_folders_but_not_ignored_ones() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
@@ -785,7 +802,8 @@ mod test {
             let changes = pending.take(|_| exists);
             changes.paths.into_values().next()
         };
-        assert_eq!(kinds(ChangeKind::Created, false), None);
+        let temporary = REPEATS_HISTORY.then_some(ChangeKind::Deleted);
+        assert_eq!(kinds(ChangeKind::Created, false), temporary);
         assert_eq!(kinds(ChangeKind::Created, true), Some(ChangeKind::Created));
         assert_eq!(kinds(ChangeKind::Deleted, true), Some(ChangeKind::Changed));
         assert_eq!(kinds(ChangeKind::Changed, false), Some(ChangeKind::Deleted));
