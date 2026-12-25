@@ -12,6 +12,7 @@ use std::{
 
 use nelix_core::{config::default_lang_config, syntax::config::Configuration};
 use nelix_loader::tools::script_name;
+use nelix_stdx::Url;
 use nelix_tools::{Cancel, Error, FormatterOption, Installer, Language, List, Platform, Store};
 use serde_json::{Value, json};
 
@@ -186,7 +187,8 @@ fn start_server(bin: &Path, config: &Configuration, server: &str) -> Result<(), 
             }
         }
     });
-    let root = format!("file://{}", dir.path().display());
+    let root = Url::from_file_path(dir.path()).map_err(|()| "the folder has no address")?;
+    let root = root.as_str();
     let params = json!({
         "processId": std::process::id(),
         "rootUri": root,
