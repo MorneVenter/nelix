@@ -1,6 +1,6 @@
 ---
 name: add-language
-description: Add a language to Nelix or improve an existing one - languages.toml entries, tree-sitter grammars, language servers, and highlight, indent, textobject, injection, locals, tags or rainbow queries. Use for wrong highlighting or indentation, a missing file type, or a new language server.
+description: Add a language to Nelix or improve an existing one - languages.toml entries, tree-sitter grammars, language servers, and highlight, indent, textobject, injection, locals, tags, rainbow or fold queries. Use for wrong highlighting or indentation, a missing file type, or a new language server.
 ---
 
 # Add or improve a language
@@ -13,7 +13,7 @@ description: Add a language to Nelix or improve an existing one - languages.toml
 2. For a new server, add `[language-server.<name>]`. Use the command its own documentation gives.
 3. Add `[[grammar]]` with `source = { git = "...", rev = "<full commit hash>" }`. Check that the grammar's license allows use.
 4. Build only this grammar while working. In a scratch config directory, not the user's, put `use-grammars = { only = ["<name>"] }` in `languages.toml`, or build all of them with `cargo run -- --grammar fetch` and `cargo run -- --grammar build`.
-5. Write `runtime/queries/<name>/highlights.scm`, then `indents.scm`, `textobjects.scm` and `injections.scm`. A few correct patterns are better than many guessed ones.
+5. Write `runtime/queries/<name>/highlights.scm`, then `indents.scm`, `textobjects.scm`, `folds.scm` and `injections.scm`. A few correct patterns are better than many guessed ones.
 
 ## Fixing a query
 

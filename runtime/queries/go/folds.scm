@@ -1,0 +1,25 @@
+[
+  (function_declaration)
+  (method_declaration)
+  (func_literal)
+  (type_declaration)
+  (const_declaration)
+  (var_declaration)
+  (import_declaration)
+  (struct_type)
+  (interface_type)
+  (block)
+  (expression_switch_statement)
+  (type_switch_statement)
+  (select_statement)
+  (expression_case)
+  (type_case)
+  (communication_case)
+  (default_case)
+  (literal_value)
+  (argument_list)
+  (parameter_list)
+  (raw_string_literal)
+] @fold
+
+(comment) @fold.group

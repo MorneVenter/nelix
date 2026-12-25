@@ -43,6 +43,7 @@ pub struct LanguageData {
     textobject_query: OnceLock<Option<TextObjectQuery>>,
     tag_query: OnceLock<Option<TagQuery>>,
     rainbow_query: OnceLock<Option<RainbowQuery>>,
+    fold_query: OnceLock<Option<FoldQuery>>,
 }
 
 impl LanguageData {
@@ -54,6 +55,7 @@ impl LanguageData {
             textobject_query: OnceLock::new(),
             tag_query: OnceLock::new(),
             rainbow_query: OnceLock::new(),
+            fold_query: OnceLock::new(),
         }
     }
 
@@ -225,6 +227,36 @@ impl LanguageData {
                 Self::compile_rainbow_query(grammar, &self.config)
                     .map_err(|err| {
                         log::error!("{err}");
+                    })
+                    .ok()
+                    .flatten()
+            })
+            .as_ref()
+    }
+
+    /// Compiles the folds.scm query for a language.
+    /// This function should only be used by this module or the xtask crate.
+    pub fn compile_fold_query(
+        grammar: Grammar,
+        config: &LanguageConfiguration,
+    ) -> Result<Option<FoldQuery>> {
+        let name = &config.language_id;
+        let text = read_query(name, "folds.scm");
+        if text.is_empty() {
+            return Ok(None);
+        }
+        let fold_query = FoldQuery::new(grammar, &text)
+            .with_context(|| format!("Failed to compile folds.scm query for '{name}'"))?;
+        Ok(Some(fold_query))
+    }
+
+    fn fold_query(&self, loader: &Loader) -> Option<&FoldQuery> {
+        self.fold_query
+            .get_or_init(|| {
+                let grammar = self.syntax_config(loader)?.grammar;
+                Self::compile_fold_query(grammar, &self.config)
+                    .map_err(|err| {
+                        log::error!("{err:#}");
                     })
                     .ok()
                     .flatten()
@@ -422,6 +454,10 @@ impl Loader {
 
     fn rainbow_query(&self, lang: Language) -> Option<&RainbowQuery> {
         self.language(lang).rainbow_query(self)
+    }
+
+    pub(crate) fn fold_query(&self, lang: Language) -> Option<&FoldQuery> {
+        self.language(lang).fold_query(self)
     }
 
     pub fn language_server_configs(&self) -> &HashMap<String, LanguageServerConfiguration> {
@@ -666,6 +702,21 @@ impl Syntax {
             &self.inner,
             source,
             |lang| loader.tag_query(lang).map(|q| &q.query),
+            range,
+        )
+    }
+
+    /// The matches of the fold queries, which [`crate::folding::find_folds`] turns into lines.
+    pub(crate) fn folds<'a>(
+        &'a self,
+        source: RopeSlice<'a>,
+        loader: &'a Loader,
+        range: impl RangeBounds<u32>,
+    ) -> QueryMatchIter<'a, 'a, impl FnMut(Language) -> Option<&'a Query> + 'a, ()> {
+        QueryMatchIter::new(
+            &self.inner,
+            source,
+            |lang| loader.fold_query(lang).map(|q| &q.query),
             range,
         )
     }
@@ -1230,6 +1281,37 @@ impl RainbowQuery {
             include_children_patterns,
             scope_capture: query.get_capture("rainbow.scope"),
             bracket_capture: query.get_capture("rainbow.bracket"),
+            query,
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct FoldQuery {
+    query: Query,
+    pub(crate) fold_capture: Option<Capture>,
+    pub(crate) start_capture: Option<Capture>,
+    pub(crate) group_capture: Option<Capture>,
+}
+
+impl FoldQuery {
+    fn new(grammar: Grammar, source: &str) -> Result<Self> {
+        let query = Query::new(grammar, source, |_, predicate| {
+            Err(InvalidPredicateError::unknown(predicate))
+        })?;
+        // Other names, except for ones used by predicates, are a mistake or meant for another
+        // editor.
+        if let Some((_, name)) = query.captures().find(|(_, name)| {
+            !matches!(*name, "fold" | "fold.start" | "fold.group") && !name.starts_with('_')
+        }) {
+            anyhow::bail!(
+                "unknown capture '@{name}', expected '@fold', '@fold.start' or '@fold.group'"
+            );
+        }
+        Ok(Self {
+            fold_capture: query.get_capture("fold"),
+            start_capture: query.get_capture("fold.start"),
+            group_capture: query.get_capture("fold.group"),
             query,
         })
     }
