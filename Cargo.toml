@@ -12,6 +12,7 @@ members = [
   "nelix-dap",
   "nelix-loader",
   "nelix-vcs",
+  "nelix-tools",
   "nelix-parsec",
   "nelix-stdx",
   "xtask",

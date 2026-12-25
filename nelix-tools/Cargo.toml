@@ -1,0 +1,33 @@
+[package]
+name = "nelix-tools"
+description = "Installs language servers, formatters and linters for Nelix"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+categories.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+nelix-stdx = { path = "../nelix-stdx" }
+nelix-loader = { path = "../nelix-loader" }
+
+anyhow = "1"
+base64 = "0.23"
+flate2 = "1"
+log = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror.workspace = true
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+tempfile.workspace = true
+toml.workspace = true
+# Finds the certificates of the system, because companies and proxies add their own.
+rustls-native-certs = "0.8"
+# Ring, unlike the default library for cryptography, builds without CMake.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "win-system-proxy"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }

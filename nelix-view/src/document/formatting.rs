@@ -97,7 +97,7 @@ impl Document {
             .and_then(|c| c.formatter.as_ref())
             .and_then(|formatter| {
                 Some((
-                    nelix_stdx::env::which(&formatter.command).ok()?,
+                    nelix_loader::tools::which(&formatter.command).ok()?,
                     &formatter.args,
                 ))
             })

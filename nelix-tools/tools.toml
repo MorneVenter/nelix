@@ -1,0 +1,495 @@
+# The tools that Nelix can install, and the languages it can set up with them.
+#
+# A tool is downloaded from its publisher, never from a copy of ours. Its version is fixed here and
+# changes only with a release of Nelix. After changing a version or an address, run
+# `cargo xtask tools-update <name>` to fill in the checksums, sizes and lock files, and
+# `cargo xtask tools-check <name>` to install the tool and try it.
+#
+# - `commands` are the programs that it provides: the file in the package, and what runs the file
+#   if it isn't a program itself, with `options` for that.
+# - `downloads` has an address for each platform, or one for `any`. `glibc` marks programs that
+#   don't start on Alpine Linux and NixOS.
+# - `npm` and `go` packages are listed with their dependencies in the `locks` folder.
+# - `requires` names programs below that must be installed already.
+# - `runtime` marks what is only installed because another tool runs on it.
+
+[[program]]
+command = "cargo"
+name = "Rust"
+homepage = "https://rustup.rs"
+
+[[program]]
+command = "go"
+name = "Go"
+homepage = "https://go.dev/dl"
+
+[[program]]
+command = "java"
+name = "Java"
+homepage = "https://adoptium.net"
+min-version = 21
+version-args = ["-version"]
+
+[[program]]
+command = "dotnet"
+name = "the .NET SDK"
+homepage = "https://dotnet.microsoft.com/download"
+min-version = 10
+version-args = ["--version"]
+
+[[tool]]
+name = "node"
+about = "Runs tools written in JavaScript"
+version = "26.15.1"
+license = "MIT"
+homepage = "https://nodejs.org"
+runtime = true
+
+[tool.commands]
+node = { run = "bin/node", run-windows = "node.exe" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://nodejs.org/dist/v{version}/node-v{version}-linux-x64.tar.gz", glibc = true , sha256 = "1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd", size = 64168271 }
+linux-aarch64 = { url = "https://nodejs.org/dist/v{version}/node-v{version}-linux-arm64.tar.gz", glibc = true , sha256 = "445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5", size = 63387939 }
+macos-x86_64 = { url = "https://nodejs.org/dist/v{version}/node-v{version}-darwin-x64.tar.gz" , sha256 = "e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32", size = 60010689 }
+macos-aarch64 = { url = "https://nodejs.org/dist/v{version}/node-v{version}-darwin-arm64.tar.gz" , sha256 = "61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515", size = 58495756 }
+windows-x86_64 = { url = "https://nodejs.org/dist/v{version}/node-v{version}-win-x64.zip" , sha256 = "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e", size = 41382715 }
+windows-aarch64 = { url = "https://nodejs.org/dist/v{version}/node-v{version}-win-arm64.zip" , sha256 = "41319cc1ed09ff2ec785fcc23343867d03e9479c5ebed3546a7fa50fb220729a", size = 36992411 }
+
+[[tool]]
+name = "python"
+about = "Runs tools written in Python"
+version = "3.14.11"
+license = "PSF-2.0"
+homepage = "https://www.python.org"
+runtime = true
+
+[tool.commands]
+python3 = { run = "bin/python3", run-windows = "python.exe" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-{version}%2B20261215-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz", glibc = true , sha256 = "af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19", size = 32766168 }
+linux-aarch64 = { url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-{version}%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz", glibc = true , sha256 = "0d5e1d3b73331d78d11d2d8653f20fb6efb1ac2fac62845cd7fdd87dc2da2758", size = 28284866 }
+macos-x86_64 = { url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-{version}%2B20261215-x86_64-apple-darwin-install_only_stripped.tar.gz" , sha256 = "9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191", size = 24054998 }
+macos-aarch64 = { url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-{version}%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz" , sha256 = "31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c", size = 24151264 }
+windows-x86_64 = { url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-{version}%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz" , sha256 = "2f672c11688b2da2978d8cdad544ae6b8260e015a913f0890b57855da0d7a69d", size = 23771439 }
+windows-aarch64 = { url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-{version}%2B20261215-aarch64-pc-windows-msvc-install_only_stripped.tar.gz" , sha256 = "4293429d2be4d04c44dfa43310d4e58a96a4c15e57209285837b92fdf5bc04a6", size = 22747385 }
+
+[[tool]]
+name = "rust-analyzer"
+about = "Language server for Rust"
+version = "2026-12-21"
+license = "MIT OR Apache-2.0"
+homepage = "https://rust-analyzer.github.io"
+requires = ["cargo"]
+
+[tool.commands]
+rust-analyzer = { run = "rust-analyzer" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/rust-lang/rust-analyzer/releases/download/{version}/rust-analyzer-x86_64-unknown-linux-musl.gz" , sha256 = "713349d63265548d9b8cebceb0e7d129fde41b3af468a46477641a7a9b59a250", size = 16078310 }
+linux-aarch64 = { url = "https://github.com/rust-lang/rust-analyzer/releases/download/{version}/rust-analyzer-aarch64-unknown-linux-gnu.gz", glibc = true , sha256 = "4f541d0f7a0d2960bceb84429d4bf572ae50bc5aca9dc05034cb5529e3ab257d", size = 15277638 }
+macos-x86_64 = { url = "https://github.com/rust-lang/rust-analyzer/releases/download/{version}/rust-analyzer-x86_64-apple-darwin.gz" , sha256 = "fab6a5fbfcfd6acfd5367de920f25b2cc48a2be6fb20eb3e6a15afdd1db04bd1", size = 15263093 }
+macos-aarch64 = { url = "https://github.com/rust-lang/rust-analyzer/releases/download/{version}/rust-analyzer-aarch64-apple-darwin.gz" , sha256 = "eb71f5344cb3ab3c91ebd392390388d829c82fe2629a421871cc7247534aad7d", size = 14555362 }
+windows-x86_64 = { url = "https://github.com/rust-lang/rust-analyzer/releases/download/{version}/rust-analyzer-x86_64-pc-windows-msvc.zip" , sha256 = "7017954a289487bf62a7d72a95f122ad70278a24bbbb8914b30492bb73ab7138", size = 18325094 }
+windows-aarch64 = { url = "https://github.com/rust-lang/rust-analyzer/releases/download/{version}/rust-analyzer-aarch64-pc-windows-msvc.zip" , sha256 = "2ef63798abd7aa687d9db8a049c98f586855e393780ae67117e26878d2eedbac", size = 16423287 }
+
+[[tool]]
+name = "ty"
+about = "Language server and type checker for Python"
+version = "1.5.0"
+license = "MIT"
+homepage = "https://docs.astral.sh/ty"
+
+[tool.commands]
+ty = { run = "ty" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/astral-sh/ty/releases/download/{version}/ty-x86_64-unknown-linux-musl.tar.gz" , sha256 = "5e399a0d6299b2781657aa3fe1602d3ec18d47a39a262dd31f00be56be0a0023", size = 15711876 }
+linux-aarch64 = { url = "https://github.com/astral-sh/ty/releases/download/{version}/ty-aarch64-unknown-linux-musl.tar.gz" , sha256 = "d346323aa67b1d38c0f4479ba7d649058e3affa90287ea03a42788a93dc2e431", size = 14515889 }
+macos-x86_64 = { url = "https://github.com/astral-sh/ty/releases/download/{version}/ty-x86_64-apple-darwin.tar.gz" , sha256 = "64919a4531c11e0af258d966fd0f87cb8e9db60d708885be50be695f2dce80ca", size = 15171226 }
+macos-aarch64 = { url = "https://github.com/astral-sh/ty/releases/download/{version}/ty-aarch64-apple-darwin.tar.gz" , sha256 = "96d7d389ffea673a1e5e2c4123a47eb59ea5726af0ffa120f9f7e3925afc2d0b", size = 14851018 }
+windows-x86_64 = { url = "https://github.com/astral-sh/ty/releases/download/{version}/ty-x86_64-pc-windows-msvc.zip" , sha256 = "6178f2e7631fff8021a6cdcb89a0720ea5139c73a90c765988e75d6fbba5da41", size = 15869431 }
+windows-aarch64 = { url = "https://github.com/astral-sh/ty/releases/download/{version}/ty-aarch64-pc-windows-msvc.zip" , sha256 = "2a5545b2275ccaaff7e77967090c321ca4473c6005e1e7eb0f936e36aa7c86d0", size = 14853150 }
+
+[[tool]]
+name = "ruff"
+about = "Linter and formatter for Python"
+version = "0.17.8"
+license = "MIT"
+homepage = "https://docs.astral.sh/ruff"
+
+[tool.commands]
+ruff = { run = "ruff" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/astral-sh/ruff/releases/download/{version}/ruff-x86_64-unknown-linux-musl.tar.gz" , sha256 = "fdd7fac9ac7658db5c045c6683438e08e3f524f9bad68ed7e898b96e3915b96e", size = 10459518 }
+linux-aarch64 = { url = "https://github.com/astral-sh/ruff/releases/download/{version}/ruff-aarch64-unknown-linux-musl.tar.gz" , sha256 = "4c2f3c40d424e66fb888fad9b4fdae1f08459f45ddd09bb5b517cbdeac41e2aa", size = 9661261 }
+macos-x86_64 = { url = "https://github.com/astral-sh/ruff/releases/download/{version}/ruff-x86_64-apple-darwin.tar.gz" , sha256 = "5e195932481573e33ff329a081bf115d0f6aa551d81375810e6a23dcdedf6fb4", size = 10179737 }
+macos-aarch64 = { url = "https://github.com/astral-sh/ruff/releases/download/{version}/ruff-aarch64-apple-darwin.tar.gz" , sha256 = "4a03725c823daa642e533db3a50b8d76b11149626ec39b0bcc1ad4b356704f5b", size = 9501900 }
+windows-x86_64 = { url = "https://github.com/astral-sh/ruff/releases/download/{version}/ruff-x86_64-pc-windows-msvc.zip" , sha256 = "ed862f3aa59beac013c20006dc283b2b8db9ffe2eae04d2fbe36e2ada9c2bed0", size = 10436119 }
+windows-aarch64 = { url = "https://github.com/astral-sh/ruff/releases/download/{version}/ruff-aarch64-pc-windows-msvc.zip" , sha256 = "fddc23e264ebc264a3cb9bd756de5790aebf207537a21c29b135e8895dedf6b3", size = 9918919 }
+
+[[tool]]
+name = "basedpyright"
+about = "Language server and type checker for Python"
+version = "1.40.3"
+license = "MIT"
+homepage = "https://docs.basedpyright.com"
+npm = true
+size = 6276250
+
+[tool.commands]
+basedpyright-langserver = { run = "node_modules/basedpyright/langserver.index.js", with = "node" }
+basedpyright = { run = "node_modules/basedpyright/index.js", with = "node" }
+
+[[tool]]
+name = "typescript-language-server"
+about = "Language server for TypeScript and JavaScript"
+version = "6.1.0"
+license = "Apache-2.0"
+homepage = "https://github.com/typescript-language-server/typescript-language-server"
+npm = true
+size = 5038913
+
+[tool.commands]
+typescript-language-server = { run = "node_modules/typescript-language-server/lib/cli.mjs", with = "node" }
+
+[[tool]]
+name = "biome"
+about = "Linter and formatter for web languages"
+version = "2.6.12"
+license = "MIT OR Apache-2.0"
+homepage = "https://biomejs.dev"
+
+[tool.commands]
+biome = { run = "biome" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/biome-linux-x64-musl" , sha256 = "dea43130fb7ac4e1e9621b1d351b24eaf3edd2d93ead8ed0f979a829495404aa", size = 82374248 }
+linux-aarch64 = { url = "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/biome-linux-arm64-musl" , sha256 = "2007083abcbb83453f8c3c9c9e31441741863b1f5167588e542b92425a9f1af7", size = 74000432 }
+macos-x86_64 = { url = "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/biome-darwin-x64" , sha256 = "1212a6891e8437f231862df52036447e2e91315cfa2adc8e6f8905205bdd7c5d", size = 78674216 }
+macos-aarch64 = { url = "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/biome-darwin-arm64" , sha256 = "5cbf5433d99a00f836d6082067acd1d39a973a12fb726617e4e28756ad0d93ff", size = 75425232 }
+windows-x86_64 = { url = "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/biome-win32-x64.exe" , sha256 = "4079a3bdc2b0eac898ac626831b779bd8547236a10cbbbe2138a005b2e9f3ecd", size = 104993792 }
+windows-aarch64 = { url = "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/biome-win32-arm64.exe" , sha256 = "e142f515dc5fa87abb97a115b12e593dd651a73456dfd3b7a2b38271f392e61b", size = 89648640 }
+
+[[tool]]
+name = "prettier"
+about = "Formatter for web languages"
+version = "3.10.3"
+license = "MIT"
+homepage = "https://prettier.io"
+npm = true
+size = 3320483
+
+[tool.commands]
+prettier = { run = "node_modules/prettier/bin/prettier.cjs", with = "node" }
+
+[[tool]]
+name = "vscode-langservers"
+about = "Language servers for HTML, CSS, JSON and ESLint"
+version = "4.10.0"
+license = "MIT"
+homepage = "https://github.com/hrsh7th/vscode-langservers-extracted"
+npm = true
+size = 13846127
+
+[tool.commands]
+vscode-html-language-server = { run = "node_modules/vscode-langservers-extracted/bin/vscode-html-language-server", with = "node" }
+vscode-css-language-server = { run = "node_modules/vscode-langservers-extracted/bin/vscode-css-language-server", with = "node" }
+vscode-json-language-server = { run = "node_modules/vscode-langservers-extracted/bin/vscode-json-language-server", with = "node" }
+vscode-eslint-language-server = { run = "node_modules/vscode-langservers-extracted/bin/vscode-eslint-language-server", with = "node" }
+
+[[tool]]
+name = "yaml-language-server"
+about = "Language server for YAML"
+version = "2.0.0"
+license = "MIT"
+homepage = "https://github.com/redhat-developer/yaml-language-server"
+npm = true
+size = 4406585
+
+[tool.commands]
+yaml-language-server = { run = "node_modules/yaml-language-server/bin/yaml-language-server", with = "node" }
+
+[[tool]]
+name = "bash-language-server"
+about = "Language server for shell scripts"
+version = "5.8.1"
+license = "MIT"
+homepage = "https://github.com/bash-lsp/bash-language-server"
+npm = true
+size = 3103383
+
+[tool.commands]
+bash-language-server = { run = "node_modules/bash-language-server/out/cli.js", with = "node" }
+
+[[tool]]
+name = "gopls"
+about = "Language server for Go"
+version = "0.25.0"
+license = "BSD-3-Clause"
+homepage = "https://go.dev/gopls"
+requires = ["go"]
+go = "golang.org/x/tools/gopls"
+
+[tool.commands]
+gopls = { run = "gopls" }
+
+[[tool]]
+name = "golangci-lint"
+about = "Linter for Go"
+version = "2.16.0"
+license = "GPL-3.0-or-later"
+homepage = "https://golangci-lint.run"
+requires = ["go"]
+
+[tool.commands]
+golangci-lint = { run = "golangci-lint" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/golangci/golangci-lint/releases/download/v{version}/golangci-lint-{version}-linux-amd64.tar.gz" , sha256 = "9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758", size = 15704903 }
+linux-aarch64 = { url = "https://github.com/golangci/golangci-lint/releases/download/v{version}/golangci-lint-{version}-linux-arm64.tar.gz" , sha256 = "528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066", size = 14235442 }
+macos-x86_64 = { url = "https://github.com/golangci/golangci-lint/releases/download/v{version}/golangci-lint-{version}-darwin-amd64.tar.gz" , sha256 = "7710ab59de86192b35ec8426689c2f872a76ee4bd9bb32d1b5250a46bcdbe073", size = 16113161 }
+macos-aarch64 = { url = "https://github.com/golangci/golangci-lint/releases/download/v{version}/golangci-lint-{version}-darwin-arm64.tar.gz" , sha256 = "8f3104e0d219eab74e020263cc3b7a19f5b8868bbf4778ccce2eaaa86bfe5bcf", size = 14962776 }
+windows-x86_64 = { url = "https://github.com/golangci/golangci-lint/releases/download/v{version}/golangci-lint-{version}-windows-amd64.zip" , sha256 = "56481aba18cd0c47d93598c85e369090375e83c0ee1da0b4e08f381d6cec8219", size = 16023176 }
+windows-aarch64 = { url = "https://github.com/golangci/golangci-lint/releases/download/v{version}/golangci-lint-{version}-windows-arm64.zip" , sha256 = "f0441ab6d2510278e337ef9e5d62ad4e5bcc3ffc52828016054a19750448e420", size = 14370039 }
+
+[[tool]]
+name = "golangci-lint-langserver"
+about = "Shows the results of golangci-lint in the editor"
+version = "0.0.12"
+license = "MIT"
+homepage = "https://github.com/nametake/golangci-lint-langserver"
+
+[tool.commands]
+golangci-lint-langserver = { run = "golangci-lint-langserver" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/nametake/golangci-lint-langserver/releases/download/v{version}/golangci-lint-langserver_Linux_x86_64.tar.gz" , sha256 = "7c4a200f34af3de4188a792ba676994ce5fdb181dd4731e10cd3cc501e722b28", size = 1124866 }
+linux-aarch64 = { url = "https://github.com/nametake/golangci-lint-langserver/releases/download/v{version}/golangci-lint-langserver_Linux_arm64.tar.gz" , sha256 = "4b1b582213978803bb215a36c88c2fbbd14e26bf15e0377c74f04dbe424c1063", size = 1026903 }
+macos-x86_64 = { url = "https://github.com/nametake/golangci-lint-langserver/releases/download/v{version}/golangci-lint-langserver_Darwin_x86_64.tar.gz" , sha256 = "3ba8589115bb1b0d5df70f8139d774120830bf9dc9f716b60f5e0fb3269c504f", size = 1107990 }
+macos-aarch64 = { url = "https://github.com/nametake/golangci-lint-langserver/releases/download/v{version}/golangci-lint-langserver_Darwin_arm64.tar.gz" , sha256 = "e630712320bcc1c75a1584f2b46a5c7ee7b15e603bb180b8b42c2932302d2a95", size = 1033838 }
+windows-x86_64 = { url = "https://github.com/nametake/golangci-lint-langserver/releases/download/v{version}/golangci-lint-langserver_Windows_x86_64.zip" , sha256 = "39b900b6b18bdc0328a9a58539af2bfc0bdaad9c2f217c1afa7921717d11e4d6", size = 1165147 }
+windows-aarch64 = { url = "https://github.com/nametake/golangci-lint-langserver/releases/download/v{version}/golangci-lint-langserver_Windows_arm64.zip" , sha256 = "e88b352400b9e6afec86cfa11e2cfdadeb79522a6a833f0aeda98886594af801", size = 1052097 }
+
+[[tool]]
+name = "clangd"
+about = "Language server for C and C++"
+version = "23.1.0"
+license = "Apache-2.0 WITH LLVM-exception"
+homepage = "https://clangd.llvm.org"
+
+[tool.commands]
+clangd = { run = "bin/clangd" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/clangd/clangd/releases/download/{version}/clangd-linux-{version}.zip", glibc = true , sha256 = "e53b1a96196095faedb7642cf64964f7fb9ad4a0c1f00dd2c172a3d9dcbafdfd", size = 117949007 }
+macos-x86_64 = { url = "https://github.com/clangd/clangd/releases/download/{version}/clangd-mac-{version}.zip" , sha256 = "1082e6638223b785ca2daf0939f13afcd0bb95c84ee9a4bbaff4745365159253", size = 100060151 }
+macos-aarch64 = { url = "https://github.com/clangd/clangd/releases/download/{version}/clangd-mac-{version}.zip" , sha256 = "1082e6638223b785ca2daf0939f13afcd0bb95c84ee9a4bbaff4745365159253", size = 100060151 }
+windows-x86_64 = { url = "https://github.com/clangd/clangd/releases/download/{version}/clangd-windows-{version}.zip" , sha256 = "23412a240756a162e7b98a282f36aa2a23a88db5ce16a0cbc4fef7253768c810", size = 29690805 }
+
+[[tool]]
+name = "jdtls"
+about = "Language server for Java"
+version = "1.61.0"
+license = "EPL-2.0"
+homepage = "https://github.com/eclipse-jdtls/eclipse.jdt.ls"
+requires = ["java"]
+
+[tool.commands]
+jdtls = { run = "bin/jdtls", with = "python" }
+
+[tool.downloads]
+any = { url = "https://download.eclipse.org/jdtls/milestones/{version}/jdt-language-server-{version}-202609031315.tar.gz" , sha256 = "338e7e73d61836651ba2453919a0d34fa763eb4e7c03342092309bffb8934c64", size = 51037522 }
+
+[[tool]]
+name = "csharp-ls"
+about = "Language server for C#"
+version = "0.28.0"
+license = "MIT"
+homepage = "https://github.com/razzmatazz/csharp-language-server"
+requires = ["dotnet"]
+
+[tool.commands]
+csharp-ls = { run = "tools/net10.0/any/CSharpLanguageServer.dll", with = "dotnet", options = ["--roll-forward", "Major"] }
+
+[tool.downloads]
+any = { url = "https://api.nuget.org/v3-flatcontainer/csharp-ls/{version}/csharp-ls.{version}.nupkg" , sha256 = "8f815e4f22674106a8244beba07e4b4b062e31528e404aa8489312effb8c0e0c", size = 21643814 }
+
+[[tool]]
+name = "lua-language-server"
+about = "Language server for Lua"
+version = "3.19.4"
+license = "MIT"
+homepage = "https://luals.github.io"
+
+[tool.commands]
+lua-language-server = { run = "bin/lua-language-server" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/LuaLS/lua-language-server/releases/download/{version}/lua-language-server-{version}-linux-x64.tar.gz", glibc = true , sha256 = "a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558", size = 3721552 }
+linux-aarch64 = { url = "https://github.com/LuaLS/lua-language-server/releases/download/{version}/lua-language-server-{version}-linux-arm64.tar.gz", glibc = true , sha256 = "daf2d6378fb77f33276918503e2bef365c68f5b53961e0a6a66ae22657340e6d", size = 2632765 }
+macos-x86_64 = { url = "https://github.com/LuaLS/lua-language-server/releases/download/{version}/lua-language-server-{version}-darwin-x64.tar.gz" , sha256 = "3072a274b6b912a3b5c683d908f54d25be24b09df89a2f4eef39376766087bd4", size = 2340857 }
+macos-aarch64 = { url = "https://github.com/LuaLS/lua-language-server/releases/download/{version}/lua-language-server-{version}-darwin-arm64.tar.gz" , sha256 = "989887857042ee424e0685f2c75cf0081e4e939a56ffcbac4b4a393988066993", size = 3314074 }
+windows-x86_64 = { url = "https://github.com/LuaLS/lua-language-server/releases/download/{version}/lua-language-server-{version}-win32-x64.zip" , sha256 = "2e4c5e5bf7c0efc88af194c16e5defe2bda684ed9c26bdcdfeb8408ca889e95c", size = 4504607 }
+
+[[tool]]
+name = "stylua"
+about = "Formatter for Lua"
+version = "2.7.0"
+license = "MPL-2.0"
+homepage = "https://github.com/JohnnyMorganz/StyLua"
+
+[tool.commands]
+stylua = { run = "stylua" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v{version}/stylua-linux-x86_64-musl.zip" , sha256 = "aabe53d02e8f13a8a105a4d440f0352cb6eb4f22989f337c79bc5ef659277856", size = 3480981 }
+linux-aarch64 = { url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v{version}/stylua-linux-aarch64-musl.zip" , sha256 = "04c0c2d6a92a1eed9cdde7062bf3c117001f763cd98385e06757b7efd3a86c5c", size = 3353559 }
+macos-x86_64 = { url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v{version}/stylua-macos-x86_64.zip" , sha256 = "c09647cf6c73b12f943b9423503663e5dc993ba9962fb844e515616aaa595e6d", size = 3140762 }
+macos-aarch64 = { url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v{version}/stylua-macos-aarch64.zip" , sha256 = "34490cc709eecb943296cd4604580a723d875d456a61cf7403875bfd49e486dc", size = 3049471 }
+windows-x86_64 = { url = "https://github.com/JohnnyMorganz/StyLua/releases/download/v{version}/stylua-windows-x86_64.zip" , sha256 = "137708771affeb81cafae6f16fdc34c8c180a9948f7fb1782379bc46edc43c50", size = 2955869 }
+
+[[tool]]
+name = "shellcheck"
+about = "Finds mistakes in shell scripts"
+version = "0.12.0"
+license = "GPL-3.0-or-later"
+homepage = "https://www.shellcheck.net"
+
+[tool.commands]
+shellcheck = { run = "shellcheck" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.x86_64.tar.gz" , sha256 = "11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e", size = 2030480 }
+linux-aarch64 = { url = "https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.aarch64.tar.gz" , sha256 = "67c620344c90f87fe229844d537bc45499c9e6bb93efeb136d0ccf05b6f51aed", size = 2262890 }
+macos-x86_64 = { url = "https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.darwin.x86_64.tar.gz" , sha256 = "5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65", size = 1903365 }
+macos-aarch64 = { url = "https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.darwin.aarch64.tar.gz" , sha256 = "c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307", size = 9515534 }
+windows-x86_64 = { url = "https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.zip" , sha256 = "42c9b96f4fe8a066c2895af28eb6ddfc95cc90ec17d0b7ddb8ced40237418507", size = 2061605 }
+
+[[tool]]
+name = "shfmt"
+about = "Formatter for shell scripts"
+version = "3.15.0"
+license = "BSD-3-Clause"
+homepage = "https://github.com/mvdan/sh"
+
+[tool.commands]
+shfmt = { run = "shfmt" }
+
+[tool.downloads]
+linux-x86_64 = { url = "https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_linux_amd64" , sha256 = "f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41", size = 3682464 }
+linux-aarch64 = { url = "https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_linux_arm64" , sha256 = "80d76b688845a088c186a33842ab92678de473535e8c4a52a8777d0c69bd435a", size = 3473568 }
+macos-x86_64 = { url = "https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_amd64" , sha256 = "443074cbeda9421d3733e33f2600f918f92a0e3386dfd012379a7c933f06e89d", size = 3695184 }
+macos-aarch64 = { url = "https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_arm64" , sha256 = "f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9", size = 3493026 }
+windows-x86_64 = { url = "https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_windows_amd64.exe" , sha256 = "78a8d36b2e43fb791f47e34a8185f0252da0111dba89f86bc66482d0815859a5", size = 3917824 }
+
+[[language]]
+name = "Rust"
+ids = ["rust"]
+servers = [{ server = "rust-analyzer", tool = "rust-analyzer" }]
+
+[[language]]
+name = "Python"
+ids = ["python"]
+servers = [
+    { server = "ty", tool = "ty", help = "Fast" },
+    { server = "basedpyright", tool = "basedpyright", help = "Slower, with more checks" },
+]
+linters = [{ server = "ruff", tool = "ruff" }]
+
+[[language]]
+name = "TypeScript"
+ids = ["typescript", "tsx"]
+servers = [{ server = "typescript-language-server", tool = "typescript-language-server" }]
+linters = [
+    { server = "biome-lsp-proxy", tool = "biome", name = "Biome", help = "Works without a configuration" },
+    { server = "vscode-eslint-language-server", tool = "vscode-langservers", name = "ESLint", help = "Uses the ESLint of your project" },
+]
+formatters = [
+    { name = "Prettier", tool = "prettier", command = "prettier", args = ["--stdin-filepath", "%{file_path_absolute}"] },
+    { name = "Biome", tool = "biome", command = "biome", args = ["format", "--stdin-file-path", "%{file_path_absolute}"] },
+    { name = "typescript-language-server" },
+]
+
+[[language]]
+name = "JavaScript"
+ids = ["javascript", "jsx"]
+same-as = "TypeScript"
+
+[[language]]
+name = "Go"
+ids = ["go", "gomod", "gowork"]
+servers = [{ server = "gopls", tool = "gopls" }]
+linters = [{ server = "golangci-lint-lsp", tool = "golangci-lint-langserver", name = "golangci-lint", also = ["golangci-lint"], ids = ["go"] }]
+
+[[language]]
+name = "C"
+ids = ["c"]
+servers = [{ server = "clangd", tool = "clangd" }]
+
+[[language]]
+name = "C++"
+ids = ["cpp"]
+servers = [{ server = "clangd", tool = "clangd" }]
+
+[[language]]
+name = "Java"
+ids = ["java"]
+servers = [{ server = "jdtls", tool = "jdtls" }]
+
+[[language]]
+name = "C#"
+ids = ["c-sharp"]
+servers = [{ server = "csharp-ls", tool = "csharp-ls" }]
+
+[[language]]
+name = "Lua"
+ids = ["lua"]
+servers = [{ server = "lua-language-server", tool = "lua-language-server" }]
+formatters = [
+    { name = "StyLua", tool = "stylua", command = "stylua", args = ["--stdin-filepath", "%{file_path_absolute}", "-"] },
+    { name = "lua-language-server" },
+]
+
+[[language]]
+name = "Bash"
+ids = ["bash"]
+servers = [{ server = "bash-language-server", tool = "bash-language-server", also = ["shellcheck", "shfmt"], help = "Uses ShellCheck and shfmt" }]
+
+[[language]]
+name = "HTML"
+ids = ["html"]
+servers = [{ server = "vscode-html-language-server", tool = "vscode-langservers" }]
+formatters = [
+    { name = "vscode-html-language-server" },
+    { name = "Prettier", tool = "prettier", command = "prettier", args = ["--stdin-filepath", "%{file_path_absolute}"] },
+]
+
+[[language]]
+name = "CSS"
+ids = ["css", "scss", "less"]
+servers = [{ server = "vscode-css-language-server", tool = "vscode-langservers" }]
+formatters = [
+    { name = "vscode-css-language-server" },
+    { name = "Prettier", tool = "prettier", command = "prettier", args = ["--stdin-filepath", "%{file_path_absolute}"] },
+]
+
+[[language]]
+name = "JSON"
+ids = ["json", "jsonc"]
+servers = [{ server = "vscode-json-language-server", tool = "vscode-langservers" }]
+formatters = [
+    { name = "vscode-json-language-server" },
+    { name = "Prettier", tool = "prettier", command = "prettier", args = ["--stdin-filepath", "%{file_path_absolute}"] },
+]
+
+[[language]]
+name = "YAML"
+ids = ["yaml"]
+servers = [{ server = "yaml-language-server", tool = "yaml-language-server" }]
+formatters = [
+    { name = "yaml-language-server" },
+    { name = "Prettier", tool = "prettier", command = "prettier", args = ["--stdin-filepath", "%{file_path_absolute}"] },
+]

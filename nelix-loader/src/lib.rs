@@ -1,6 +1,7 @@
 pub mod config;
 pub mod config_file;
 pub mod grammar;
+pub mod tools;
 pub mod workspace_trust;
 
 use nelix_stdx::{env::current_working_dir, path};

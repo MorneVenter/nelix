@@ -3,6 +3,7 @@ mod bench;
 mod docgen;
 mod helpers;
 mod path;
+mod tools;
 
 use std::{env, error::Error};
 
@@ -664,6 +665,11 @@ Usage: Run with `cargo xtask <task>`, eg. `cargo xtask docgen`.
                                    winning capture per span for an arbitrary input file.
         theme-check [themes]       Check that the theme files in runtime/themes/ are valid for the
                                    given themes, or all themes if none are specified.
+        tools-update [tools]       Fill in the checksums, sizes and lock files of the tools in
+                                   nelix-tools/tools.toml after a version was changed. Needs npm and
+                                   Go, and downloads every build.
+        tools-check [tools]        Install the given tools, or all, in an empty folder and start them.
+                                   Needs Rust, Go, Java and .NET.
         bench <nlx> [<baseline>]   Measure startup, latency and memory of an nlx binary. With a
                                    baseline binary, fail if the first is much slower (Linux only).
 "
@@ -682,6 +688,8 @@ fn main() -> Result<(), DynError> {
             "indent-check" => tasks::indentcheck(args)?,
             "highlight-check" => tasks::highlightcheck(args)?,
             "theme-check" => tasks::themecheck(args)?,
+            "tools-update" => tools::update(&args.collect::<Vec<_>>())?,
+            "tools-check" => tools::check(&args.collect::<Vec<_>>())?,
             #[cfg(target_os = "linux")]
             "bench" => bench::run(args)?,
             invalid => return Err(format!("Invalid task name: {}", invalid).into()),
