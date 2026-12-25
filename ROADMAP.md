@@ -289,7 +289,7 @@ These were found by reading the code while writing this roadmap. 1.1.2 and 1.1.3
 - [x] **1.6.6** Reduce what background parsing costs.
   - Completed: 2026-12-25 in #26
   - Notes: `tree-house` is now on a commit that searches only what an edit changed for embedded languages. An update takes 3 ms instead of 21 in a 10,000 line file, and 0.2 seconds instead of 0.55 in a 1 MB line. Go back to a release once one has this.
-  - Notes: Drawing a key press in a 1 MB line was slow because the main thread freed the old syntax tree, which takes 25 to 40 ms there. The parser's thread does it now, and typing there meets the 16 ms target.
+  - Notes: Drawing a key press in a 1 MB line was slow because the main thread freed the old syntax tree, which takes 25 to 40 ms there. The parser's thread does it now. Typing takes 12 to 13 ms, but on GitHub's runner still 27 ms at the end of the line.
   - Notes: Colors appear late because of loading the language: compiling the Rust queries takes about 90 ms and parsing 10,000 lines 50 ms. Compiling two queries at once saved 11 ms for Rust, was slower for C# and C++, and used 3 MB more, so it was left out.
   - Notes: Memory didn't improve: 43 to 52 MB for that file, and it varies between runs. Most of the extra is freed memory that the C library keeps for each thread. Limiting that saved 6 to 10 MB, but made typing in a 1 MB line take 15 to 36 ms, so it was left as it is.
 

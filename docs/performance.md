@@ -92,6 +92,8 @@ seconds for the same steps.
 - An open document uses more memory than before, and how much varies between runs.
   Most of the extra is freed memory that the C library keeps for each thread.
   Limiting that makes long lines slower.
+- Typing at the end of a 1 MB line can miss the 16 ms target: on GitHub's runner it
+  took 27 ms.
 - Commands that need the exact syntax tree still wait for it, for up to a second.
   Enter is one of them. Usually the tree is ready within a few milliseconds, but
   some mistakes outside any function, such as `fnx` for `fn`, make tree-sitter take
