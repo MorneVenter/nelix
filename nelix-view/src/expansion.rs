@@ -143,24 +143,68 @@ pub fn expand<'a>(editor: &Editor, token: Token<'a>, shell: &mut RunShell) -> Re
     }
 }
 
-/// Runs a shell command and waits for it, however long it takes. Only for callers that can't let
-/// the event loop go on meanwhile.
-pub fn run_shell(editor: &Editor, command: &str) -> Result<String> {
-    use std::process::{Command, Stdio};
+/// Shell expansions that run after the expansion of everything else, so that the event loop doesn't
+/// have to wait for them. Until then, a placeholder stands for the output of each.
+#[derive(Debug, Default)]
+pub struct DeferredShell {
+    commands: Vec<String>,
+}
 
-    let config = editor.config();
-    let Some((program, args)) = config.shell.split_first() else {
-        bail!("No shell set");
-    };
-    let output = Command::new(program)
-        .args(args)
-        .arg(command)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|err| anyhow!("Failed to start shell: {err}"))?;
-    Ok(shell_output(command, &output))
+/// Encloses the number of a command in a placeholder. Arguments of programs can't contain it.
+const PLACEHOLDER: char = '\0';
+
+impl DeferredShell {
+    /// Returns the placeholder for the output of `command`, which can contain earlier ones.
+    pub fn defer(&mut self, command: &str) -> String {
+        self.commands.push(command.to_owned());
+        format!("{PLACEHOLDER}{}{PLACEHOLDER}", self.commands.len() - 1)
+    }
+
+    /// Runs the commands one after another. Dropping the future kills the current one.
+    pub async fn run(self, shell: &[String]) -> Result<ShellOutputs> {
+        use std::process::Stdio;
+
+        let mut outputs = ShellOutputs(Vec::with_capacity(self.commands.len()));
+        for command in &self.commands {
+            let command = outputs.fill_in(command);
+            let Some((program, args)) = shell.split_first() else {
+                bail!("No shell set");
+            };
+            let output = tokio::process::Command::new(program)
+                .args(args)
+                .arg(&command)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .kill_on_drop(true)
+                .output()
+                .await
+                .map_err(|err| anyhow!("Failed to start shell: {err}"))?;
+            outputs.0.push(shell_output(&command, &output));
+        }
+        Ok(outputs)
+    }
+}
+
+/// What the commands of a [`DeferredShell`] printed.
+#[derive(Debug)]
+pub struct ShellOutputs(Vec<String>);
+
+impl ShellOutputs {
+    /// Replaces the placeholders in `text`.
+    pub fn fill_in(&self, text: &str) -> String {
+        // The parts between two delimiters are numbers.
+        text.split(PLACEHOLDER)
+            .enumerate()
+            .map(|(i, part)| {
+                let output = (i % 2 == 1)
+                    .then(|| part.parse::<usize>().ok())
+                    .flatten()
+                    .and_then(|number| self.0.get(number));
+                output.map_or(part, String::as_str)
+            })
+            .collect()
+    }
 }
 
 /// The text that a shell expansion is replaced with, given the output of its command.
@@ -307,5 +351,35 @@ fn expand_variable(editor: &Editor, variable: Variable) -> Result<Cow<'static, s
             let end_line = doc.selection(view.id).primary().line_range(text).1;
             Ok(Cow::Owned((end_line + 1).to_string()))
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn placeholders_are_replaced_by_outputs() {
+        let mut shell = DeferredShell::default();
+        let first = shell.defer("a");
+        let second = shell.defer("b");
+        let outputs = ShellOutputs(vec!["é 1".into(), String::new()]);
+        assert_eq!(
+            outputs.fill_in(&format!("{first}0{second}{first}")),
+            "é 10é 1"
+        );
+        assert_eq!(outputs.fill_in("0 1"), "0 1");
+        assert_eq!(outputs.fill_in(""), "");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn deferred_commands_see_the_output_of_nested_ones() {
+        let shell = ["sh".to_owned(), "-c".to_owned()];
+        let mut deferred = DeferredShell::default();
+        let inner = deferred.defer("echo inner");
+        let outer = deferred.defer(&format!("echo outer {inner}"));
+        let outputs = deferred.run(&shell).await.unwrap();
+        assert_eq!(outputs.fill_in(&format!("--x={outer}")), "--x=outer inner");
     }
 }
