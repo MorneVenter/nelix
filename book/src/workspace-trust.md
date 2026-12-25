@@ -1,107 +1,56 @@
 # Workspace trust
 
-Nelix has several features that can execute arbitrary code:
+A project can contain files that make Nelix run programs. That is useful in your own
+projects, and dangerous in one that you just downloaded. So Nelix asks before it
+uses them.
 
-- Language servers (LSP)
-- Debug adapters (DAP)
-- Local workspace configuration (`.nelix/config.toml`, `.nelix/languages.toml`)
-- Git integration (filters and other commands in a repository's `.git/config`)
+## What is allowed when
 
-To protect against malicious projects (a checked-out PR, a freshly cloned
-repository, etc.) Nelix gates these behind explicit per-workspace trust.
-By default language servers start automatically (their binaries come from
-`$PATH`, not from the workspace) and debug adapters may be launched, but
-loading `.nelix/config.toml` or `.nelix/languages.toml` and trusting a
-repository's `.git/config` requires opting in. Note that debug adapters
-are never started automatically — you launch them yourself — but the same
-trust level still gates whether they may run. The model is intentionally
-similar to [direnv](https://direnv.net/): you run `:workspace-trust` once
-per workspace and Nelix remembers across sessions.
+A *workspace* is the folder of a project: the closest one around the file that has
+`.git`, `.svn`, `.jj` or `.nelix` in it.
 
-## Granting trust
+| What | Without trust | With trust |
+| --- | --- | --- |
+| Editing, colors, search, git marks | Yes | Yes |
+| Language servers and debug adapters from your own setup | Yes | Yes |
+| `.nelix/config.toml` and `.nelix/languages.toml` | No | Yes |
+| Programs named in the project's `.git/config`, such as filters | No | Yes |
 
-When Nelix opens a file inside a workspace it has never seen before, a
-modal trust prompt asks:
+Some language servers run code from the project by themselves. For example,
+rust-analyzer runs build scripts. If you open code that you don't trust at all,
+[turn off language servers](#be-more-careful) there too.
 
-- **Trust** — allow the workspace permanently.
-- **Never** — exclude the workspace; never prompt again.
+## When Nelix asks
 
-`<Esc>` (or any other dismissal) caches "untrusted for this session" so
-the prompt doesn't re-fire for every file you open in the workspace. The
-next time you start Nelix in that workspace, it'll prompt again.
+If you open a file in a workspace that has something to allow, Nelix asks:
 
-A small `[⚠]` indicator appears in the bottom-right of the editor (next
-to the macro-recording `[@]`) whenever the workspace is in restricted mode
-*and* running `:workspace-trust` would change observable behavior — i.e.
-when there's a local config to load or an LSP that would start.
+- **Trust** allows it, now and in the future.
+- **Never** doesn't, and doesn't ask again. Language servers and debug adapters are off
+  here too.
+- `Esc` doesn't for now. Nelix asks again the next time you start it.
 
-You can also run `:workspace-trust` / `:workspace-untrust` /
-`:workspace-exclude` directly from the typed command prompt.
+`[⚠]` in the bottom right corner means that something in this workspace isn't
+allowed.
 
-## Revoking trust
+You can change your mind with these commands:
 
-Run `:workspace-untrust` to revoke a workspace's trust grant. The next time
-you open a file in that workspace, you're back to the untrusted hint.
+| Command | What it does |
+| --- | --- |
+| `:workspace-trust` | Trust this workspace |
+| `:workspace-untrust` | Forget what you chose |
+| `:workspace-exclude` | Don't trust it and never ask |
 
-## Detecting changes after trust was granted
+## If the project's settings change
 
-When you trust a workspace, Nelix records a hash of every file under
-`.nelix/`. If those files change afterwards (a malicious checkout, an
-inadvertent rebase, etc.) Nelix detects the mismatch on the next open and
-reports the workspace as *stale*:
+Nelix remembers what was in `.nelix` when you trusted the workspace. If those files
+change later, for example after `git pull`, it doesn't load them and tells you so.
+Look at them, then run `:workspace-trust` again. Language servers keep working in the
+meantime.
 
-```
-Workspace `.nelix/` config changed since `:workspace-trust`. Local config
-not loaded. Run `:workspace-trust` to re-allow.
-```
+## Be more careful
 
-In the stale state, language servers continue to run (they use the
-globally-configured binaries on `$PATH`, which are unchanged), but
-`.nelix/config.toml` and `.nelix/languages.toml` are not loaded. Run
-`:workspace-trust` again to re-pin the new hash.
-
-## Storage
-
-Trust grants live in `data_dir()/workspace_trust/`, one small file per
-workspace. The filename is the SHA-256 of the workspace's absolute path;
-the contents look like:
-
-```
-path = /home/user/proj1
-hash = sha256:abc123...
-excluded = false
-```
-
-- Linux, macOS: `~/.local/share/nelix/workspace_trust/`
-- Windows: `%AppData%\Roaming\nelix\workspace_trust\`
-
-The one-file-per-workspace shape is safe under multiple concurrent Nelix
-instances — different workspaces never write the same file.
-
-## Configuration
-
-Settings live under `[editor.workspace-trust]`:
-
-{{#include ./generated/settings.md:workspace-trust}}
-
-### Recommended setups
-
-**Default: trust servers, prompt before loading workspace config.**
-
-```toml
-[editor.workspace-trust]
-level = "servers"
-prompt = true
-```
-
-Language servers start automatically in every workspace — their binaries
-come from `$PATH` and are not workspace-controlled — and debug adapters
-you launch are allowed to run. The modal only appears when opening a file
-in a workspace whose `.nelix/config.toml` or `.nelix/languages.toml` would
-unlock something. Trust everything else with one keystroke per workspace,
-deny with another.
-
-**Maximum security: never prompt, trust each workspace by hand.**
+With these settings, nothing starts in any workspace until you run `:workspace-trust`,
+and Nelix never asks. This includes language servers.
 
 ```toml
 [editor.workspace-trust]
@@ -109,63 +58,29 @@ level = "none"
 prompt = false
 ```
 
-Nothing trusts implicitly: language servers, debug adapters, local
-config, and git `Trust::Full` are all off until you run
-`:workspace-trust`. The popup never appears; the `[⚠]` indicator in the
-bottom-right is your only signal that the current workspace is
-restricted. Suited to users who would rather grant trust as a
-deliberate action than dismiss a dialog.
+## Trust a whole folder
 
-> [!WARNING]
-> `level = "insecure"` is highly discouraged. It implicitly trusts every
-> workspace you open, which defeats the protection entirely: a
-> checked-out PR with a malicious `.nelix/config.toml` would get its
-> configuration loaded and any language server it defines launched, with
-> no prompt and no indicator. Only set this if you accept full
-> responsibility for what's in every project directory you `cd` into.
-
-### Trusting workspaces by path (discouraged)
-
-If you keep all your repositories under a predictable layout, you can
-trust them in bulk with glob patterns instead of granting each workspace
-individually:
+If all your own projects are in one place, you can trust everything in it:
 
 ```toml
 [editor.workspace-trust]
-trusted = [
-  "~/src/github.com/me/*",
-  "~/work/repos/*",
-]
+trusted = ["~/src/mine/*"]
 ```
 
-A workspace whose path matches a pattern is trusted for everything, just
-as if you had run `:workspace-trust` in it. `~` and environment variables
-are expanded.
-
 > [!WARNING]
-> This is weaker than an explicit grant and is discouraged. It skips the
-> `.nelix/` change detection entirely (a malicious checkout under a
-> matched directory is never flagged as stale), and it trusts *any*
-> repository that later lands under a matching path — including one you
-> clone into `~/src/github.com/me/` from an untrusted source. Prefer
-> granting trust per workspace; reach for this only if the prompts are
-> genuinely disruptive to your workflow. An explicit `:workspace-exclude`
-> still overrides a matching pattern.
+> This is weaker. Nelix doesn't notice if a project's settings change, and it also
+> trusts whatever you download into that folder later. `:workspace-exclude` still
+> works for a single project.
 
-## Git trust
+> [!CAUTION]
+> `level = "insecure"` trusts every folder on your computer. Any project you open
+> can then run programs as you, without a question or a mark. Don't use it.
 
-Workspace trust also gates how Nelix opens git repositories. Untrusted
-workspaces are opened in [gix](https://github.com/Byron/gitoxide)'s
-`Trust::Reduced` mode; trusted workspaces use `Trust::Full`.
+## Where the choices are kept
 
-Under `Trust::Reduced`, gix still runs the full filter pipeline (so
-built-in conversions like `core.autocrlf` keep working) but ignores
-configuration coming from the untrusted, repository-local `.git/config`.
-That means `filter.*.clean` / `filter.*.smudge` drivers and similar
-keys that would otherwise execute external programs are dropped until you
-trust the workspace.
+There is one small file for each workspace, named after a hash of its path:
 
-Nelix forces this trust level explicitly rather than letting gix infer it
-from `.git` directory ownership — a malicious `.git/config` in a directory
-you happen to own is still treated as untrusted until you run
-`:workspace-trust`.
+- Linux and macOS: `~/.local/share/nelix/workspace_trust`
+- Windows: `%AppData%\nelix\workspace_trust`
+
+Only the path, a hash of the files in `.nelix`, and your choice are in it.

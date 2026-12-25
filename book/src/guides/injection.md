@@ -1,70 +1,56 @@
-## Adding Injection Queries
+# Injection queries
 
-Writing language injection queries allows one to highlight a specific node as a different language.
-In addition to the [standard][upstream-docs] language injection options used by tree-sitter, there
-are a few Nelix specific extensions that allow for more control.
+`injections.scm` says where another language is inside this one, such as JavaScript in
+HTML or SQL in a string. There, Nelix uses the colors, indentation, text objects and
+comments of the inner language.
 
-Injection drives more than highlighting: within an injected region Nelix also
-uses the injected language's own indentation, textobjects, and comment tokens —
-so, for example, editing JavaScript inside an HTML `<script>` indents and
-comments as JavaScript.
+If the language is always the same, set it:
 
-An example of a simple query that would highlight all strings as bash in Nix:
-```scm
-((string_expression (string_fragment) @injection.content)
-  (#set! injection.language "bash"))
+```tsq,html
+((script_element
+  (raw_text) @injection.content)
+  (#set! injection.language "javascript"))
 ```
-Another example is this query, which highlights links in comments and keywords like "TODO", by reusing the dedicated "comment" language:
-```scm
-((comment) @injection.content
+
+If the code says which one it is, capture that. This is for code blocks in Markdown:
+
+```tsq,markdown
+(fenced_code_block
+  (info_string (language) @injection.language)
+  (code_fence_content) @injection.content)
+```
+
+Every language should have this one. It gives words such as `TODO` and web addresses in
+comments a color:
+
+```tsq,rust
+([(line_comment) (block_comment)] @injection.content
   (#set! injection.language "comment"))
 ```
 
-## Capture Types
+## Captures
 
-- `@injection.language` (standard):
-The captured node may contain the language name used to highlight the node captured by
-`@injection.content`.
+| Capture | What it marks |
+| --- | --- |
+| `@injection.content` | The text in the other language |
+| `@injection.language` | The name of that language. It is compared with `injection-regex` in [`languages.toml`](../languages.md#languages) |
+| `@injection.filename` | The name of a file, which decides the language |
+| `@injection.shebang` | A line such as `#!/bin/sh`, which decides the language |
 
-- `@injection.content` (standard):
-Marks the content to be highlighted as the language captured with `@injection.language` _et al_.
+The last two are an addition. Other programs that use Tree-sitter may not know them.
 
-- `@injection.filename` (extension):
-The captured node may contain a filename with a file-extension known to Nelix,
-highlighting `@injection.content` as that language. This uses the language extensions defined in
-both the default languages.toml distributed with Nelix, as well as user defined languages.
+## Properties
 
-- `@injection.shebang` (extension):
-The captured node may contain a shebang used to choose a language to highlight as. This also uses
-the shebangs defined in the default and user `languages.toml`.
+Add these with `#set!`:
 
-## Settings
+| Property | What it does |
+| --- | --- |
+| `injection.language` | Sets the language |
+| `injection.combined` | Reads all matches in the file as one text. Use it for templates, where the parts belong together |
+| `injection.include-children` | Includes the text of the parts inside the content. Without it, that text is left out |
+| `injection.include-unnamed-children` | The same, but only for parts without a name, such as punctuation |
 
-- `injection.combined` (standard):
-Indicates that all the matching nodes in the tree should have their content parsed as one
-nested document.
+## Test it
 
-- `injection.language` (standard):
-Forces the captured content to be highlighted as the given language
-
-- `injection.include-children` (standard):
-Indicates that the content node’s entire text should be re-parsed, including the text of its child
-nodes. By default, child nodes’ text will be excluded from the injected document.
-
-- `injection.include-unnamed-children` (extension):
-Same as `injection.include-children` but only for unnamed child nodes.
-
-## Predicates
-
-- `#eq?` (standard):
-The first argument (a capture) must be equal to the second argument
-(a capture or a string).
-
-- `#match?` (standard):
-The first argument (a capture) must match the regex given in the
-second argument (a string).
-
-- `#any-of?` (standard):
-The first argument (a capture) must be one of the other arguments (strings).
-
-[upstream-docs]: https://tree-sitter.github.io/tree-sitter/3-syntax-highlighting.html#language-injection
+Put the cursor in the inner language and run `:tree-sitter-layers`. It lists the
+languages at that place.

@@ -1,16 +1,24 @@
 # Commands
 
-- [Typable commands](#typable-commands)
-- [Static commands](#static-commands)
+There are two kinds. `:` commands are typed, and can take arguments. The other
+commands are bound to keys.
 
-## Typable commands
+`Space ?` searches both, and shows their keys.
 
-Typable commands are used from command mode and may take arguments. Command mode can be activated by pressing `:`. The built-in typable commands are:
+## `:` commands {#typable-commands}
+
+Press `:`, type the name or a part of it, and press Enter. `Tab` goes through the
+matches, and a window explains the selected one. The [command
+line](./command-line.md) page explains quotes, flags and expansions.
+
+Many commands have an alias, such as `:w` for `:write`. An `!` at the end makes a
+command go ahead even if that loses something.
 
 {{#include ./generated/typable-cmd.md}}
 
-## Static Commands
+## Commands for keys {#static-commands}
 
-Static commands take no arguments and can be bound to keys. Static commands can also be executed from the command picker (`<space>?`). The built-in static commands are:
+Use these names to [change keys](./key-bindings.md). The keys are the defaults, for
+each mode. Select mode is mentioned only where it differs from normal mode.
 
 {{#include ./generated/static-cmd.md}}

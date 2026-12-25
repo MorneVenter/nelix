@@ -1,94 +1,48 @@
-## Adding Locals Queries
+# Locals queries
 
-`locals.scm` queries teach Nelix about variable scopes and definitions so that
-local variables can be highlighted distinctly from global ones. When a
-`@local.reference` identifier is resolved to a `@local.definition`, it inherits
-the highlight class of that definition rather than the class assigned by
-`highlights.scm`.
+`locals.scm` lets a variable keep its color wherever it is used. Without it, a
+parameter has the color of a parameter only where it is defined, because `highlights.scm`
+can't see the difference later on.
 
-Query files should be placed in `runtime/queries/{language}/locals.scm` when
-contributing to Nelix. Like other query files, `locals.scm` may reuse another
-language's with `; inherits: <lang>` on the first line. Locals are resolved in
-their own pass with their own precedence, independently of `highlights.scm`.
+This is all of it for a small language:
 
-## Captures
-
-### `@local.scope`
-
-Marks a node as a scope boundary. Definitions are only visible to references
-that appear inside the same scope or a nested one. Typical scope nodes are
-function bodies and blocks.
-
-```scm
+```tsq,rust
+; 1. Where names are valid
 [
-  (function_definition)
+  (function_item)
+  (closure_expression)
   (block)
 ] @local.scope
-```
 
-### `@local.definition.*`
+; 2. Where a name is defined, and which scope it gets
+(parameter
+  pattern: (identifier) @local.definition.variable.parameter)
 
-Marks a name node as introducing a local symbol. The suffix after
-`@local.definition.` becomes the highlight class applied to any reference that
-resolves to this definition. For example, `@local.definition.variable.parameter`
-causes matching references to be highlighted as `variable.parameter`.
-
-```scm
-(function_item
-  (parameters
-    (parameter
-      pattern: (identifier) @local.definition.variable.parameter)))
-```
-
-Common suffixes mirror the highlight classes in `highlights.scm`:
-`variable`, `variable.parameter`, `variable.builtin`, `variable.mutable`,
-`function`, `namespace`, `type`, `constant`, etc.
-
-### `@local.reference`
-
-Marks an identifier node as a potential reference to a local definition.
-Nelix searches enclosing scopes for a matching definition and, if found,
-highlights the reference with that definition's class instead.
-
-```scm
+; 3. Where a name may be used
 (identifier) @local.reference
 ```
 
-## Discard captures
+For each reference, Nelix looks for a definition with the same text, in the innermost
+scope first. If it finds one, the reference gets the scope after `@local.definition.`,
+here `variable.parameter`. Otherwise it keeps the color from `highlights.scm`.
 
-Any capture in `locals.scm` that is not `@local.scope`, `@local.reference`, or
-`@local.definition.*` acts as a discard. It prevents a `@local.reference` from
-being resolved at that node without affecting the `highlights.scm` result. This
-is useful for identifier nodes that look like references but should not be
-treated as variable references, for example keyword argument names or struct
-field names in struct literals.
+| Capture | What it marks |
+| --- | --- |
+| `@local.scope` | A part in which definitions are valid, such as a function or block |
+| `@local.definition.<scope>` | The name in a definition. Any [scope](../theme-scopes.md) can follow |
+| `@local.reference` | A name that may refer to a definition |
 
-```scm
-; Keyword argument names in a call are not variable references.
+## Leave names out
+
+Some names look like variables and aren't, such as the name of an argument in
+`draw(color=red)`. Give these any other capture, below the pattern for references. It is
+usual to start it with `_`:
+
+```tsq,python
+(identifier) @local.reference
+
 (keyword_argument
-  name: (identifier) @_)
+  name: (identifier) @_name)
 ```
 
-Later patterns in a query file have higher precedence than earlier ones. A
-discard pattern must appear after the `@local.reference` pattern it is intended
-to override. Placing it later ensures it takes precedence and cancels the
-reference resolution for nodes it matches.
-
-The convention is to use a capture name beginning with an underscore (e.g. `@_`,
-`@_keyword`) to make the discard intent clear, but any non-`@local.*` name works.
-
-## How definitions and references are matched
-
-Nelix matches references to definitions by comparing the text of the reference
-node against the text of definitions visible from the current scope. Definitions
-in inner scopes shadow those in outer scopes. If no definition is found the
-reference is left with its `highlights.scm` highlight.
-
-## Relationship with `highlights.scm`
-
-The locals system runs alongside `highlights.scm`, not instead of it.
-`highlights.scm` always determines the baseline highlight for a node.
-`locals.scm` can override that highlight only when a `@local.reference`
-successfully resolves to a `@local.definition`, and only for that specific
-resolution. Non-`@local.*` captures in `locals.scm` (i.e. discards) have no
-effect on `highlights.scm` results.
+This only stops the lookup. It doesn't change the color from `highlights.scm`.

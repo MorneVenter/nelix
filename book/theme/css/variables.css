@@ -1,0 +1,149 @@
+/* The colors and sizes that mdBook's own style sheets use. Light and dark both come from Gruvbox,
+   like the logo and the default theme of the editor. */
+
+:root {
+    --sidebar-target-width: 280px;
+    --sidebar-width: min(var(--sidebar-target-width), 84vw);
+    --sidebar-resize-indicator-width: 8px;
+    --sidebar-resize-indicator-space: 2px;
+    --page-padding: 24px;
+    --content-max-width: 760px;
+    --menu-bar-height: 56px;
+    --mono-font: "Source Code Pro", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --code-font-size: 0.875em;
+    --searchbar-margin-block-start: 5px;
+
+    --stripe-red: #fb4934;
+    --stripe-orange: #fe8019;
+    --stripe-yellow: #fabd2f;
+}
+
+.light, html:not(.js) {
+    --color-scheme: light;
+    --bg: #fdfaf0;
+    --fg: #3c3836;
+    --heading-fg: #282828;
+    --muted: #665c54;
+    --raised-bg: #f5eedb;
+    --rule: #ddd0b0;
+    --links: #a33203;
+    --inline-code-color: #3c3836;
+    --selection-bg: #f3d28a;
+
+    --sidebar-bg: #f7f1df;
+    --sidebar-fg: #504945;
+    --sidebar-non-existant: #665c54;
+    --sidebar-active: #a33203;
+    --sidebar-spacer: #ddd0b0;
+    --sidebar-header-border-color: #d65d0e;
+    --scrollbar: #a89984;
+
+    --icons: #665c54;
+    --icons-hover: #282828;
+
+    --theme-popup-bg: #fdfaf0;
+    --theme-popup-border: #bdae93;
+    --theme-hover: #f0e6cb;
+
+    --quote-bg: #f5eedb;
+    --quote-border: #d65d0e;
+    --warning-border: #b57614;
+
+    --table-border-color: #ddd0b0;
+    --table-header-bg: transparent;
+    --table-alternate-bg: transparent;
+
+    --searchbar-border-color: #a89984;
+    --searchbar-bg: #fffdf6;
+    --searchbar-fg: #282828;
+    --searchbar-shadow-color: #d65d0e;
+    --searchresults-header-fg: #665c54;
+    --searchresults-border-color: #ddd0b0;
+    --searchresults-li-bg: #f0e6cb;
+    --search-mark-bg: #f7d06f;
+
+    --copy-button-filter: invert(37%) sepia(8%) saturate(820%) hue-rotate(349deg);
+    --copy-button-filter-hover: invert(14%);
+    --footnote-highlight: #d65d0e;
+    --overlay-bg: rgba(60, 56, 54, 0.4);
+
+    --blockquote-note-color: #076678;
+    --blockquote-tip-color: #5f5e0a;
+    --blockquote-important-color: #8f3f71;
+    --blockquote-warning-color: #8a5a0a;
+    --blockquote-caution-color: #9d0006;
+
+    --code-comment: #6b6157;
+    --code-red: #9d0006;
+    --code-green: #5b5a08;
+    --code-yellow: #835709;
+    --code-blue: #076678;
+    --code-purple: #8f3f71;
+    --code-aqua: #356747;
+    --code-orange: #a33203;
+}
+
+.dark {
+    --color-scheme: dark;
+    --bg: #242322;
+    --fg: #e3d5b1;
+    --heading-fg: #fbf1c7;
+    --muted: #b3a48e;
+    --raised-bg: #1b1a1a;
+    --rule: #46413c;
+    --links: #fe9a45;
+    --inline-code-color: #ebdbb2;
+    --selection-bg: #5a514a;
+
+    --sidebar-bg: #1b1a1a;
+    --sidebar-fg: #cbbd9c;
+    --sidebar-non-existant: #a89984;
+    --sidebar-active: #fe9a45;
+    --sidebar-spacer: #46413c;
+    --sidebar-header-border-color: #fe8019;
+    --scrollbar: #665c54;
+
+    --icons: #b3a48e;
+    --icons-hover: #fbf1c7;
+
+    --theme-popup-bg: #1b1a1a;
+    --theme-popup-border: #665c54;
+    --theme-hover: #32302f;
+
+    --quote-bg: #1b1a1a;
+    --quote-border: #fe8019;
+    --warning-border: #fabd2f;
+
+    --table-border-color: #46413c;
+    --table-header-bg: transparent;
+    --table-alternate-bg: transparent;
+
+    --searchbar-border-color: #7c6f64;
+    --searchbar-bg: #1b1a1a;
+    --searchbar-fg: #ebdbb2;
+    --searchbar-shadow-color: #fe8019;
+    --searchresults-header-fg: #b3a48e;
+    --searchresults-border-color: #46413c;
+    --searchresults-li-bg: #32302f;
+    --search-mark-bg: #d79921;
+
+    --copy-button-filter: invert(69%) sepia(12%) saturate(560%) hue-rotate(356deg);
+    --copy-button-filter-hover: invert(94%);
+    --footnote-highlight: #fe8019;
+    --overlay-bg: rgba(0, 0, 0, 0.6);
+
+    --blockquote-note-color: #83a598;
+    --blockquote-tip-color: #b8bb26;
+    --blockquote-important-color: #d3869b;
+    --blockquote-warning-color: #fabd2f;
+    --blockquote-caution-color: #fb6a58;
+
+    --code-comment: #a89984;
+    --code-red: #fb6a58;
+    --code-green: #b8bb26;
+    --code-yellow: #fabd2f;
+    --code-blue: #83a598;
+    --code-purple: #d3869b;
+    --code-aqua: #8ec07c;
+    --code-orange: #fe9a45;
+}

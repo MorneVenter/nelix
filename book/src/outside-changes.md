@@ -3,15 +3,16 @@
 Files you have open follow what other programs do to them, such as a formatter,
 another editor or `git switch`. This is always on and needs no configuration.
 
-| The file was          | Without unsaved changes             | With unsaved changes                 |
-| --------------------- | ----------------------------------- | ------------------------------------ |
-| Changed or replaced   | It is reloaded                      | Your text stays, marked `[conflict]` |
-| Deleted or moved away | Your text stays, marked `[deleted]` | Your text stays, marked `[deleted]`  |
+| The file was | Without unsaved changes | With unsaved changes |
+| --- | --- | --- |
+| Changed or replaced | It is reloaded | Your text stays, marked `[conflict]` |
+| Deleted or moved away | Your text stays, marked `[deleted]` | Your text stays, marked `[deleted]` |
 
 A reload keeps your cursors, scroll position and folds. It is a normal change, so
 `u` brings back the text from before.
 
-The marks are in the statusline and the bufferline, where `[+]` is otherwise.
+The marks are where `[+]` is otherwise: in the status line, the file tree and the line
+with open files.
 
 ## Settling a conflict
 
