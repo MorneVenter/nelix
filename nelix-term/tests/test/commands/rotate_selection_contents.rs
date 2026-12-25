@@ -69,3 +69,10 @@ async fn rotate_selection_contents_backward_with_count() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rotate_contents_of_selections_that_touch() -> anyhow::Result<()> {
+    test(("#[a|]##(bc|)##(def|)#", "<A-)>", "#(def|)##[a|]##(bc|)#")).await?;
+
+    Ok(())
+}

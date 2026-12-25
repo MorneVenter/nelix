@@ -47,3 +47,11 @@ async fn reverse_selection_contents_with_count() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn reverse_contents_of_selections_that_touch() -> anyhow::Result<()> {
+    test(("#(a|)##[bc|]##(def|)#", CMD, "#(def|)##[bc|]##(a|)#")).await?;
+    test(("#(|a)##[|bc]#\n#(|def)#", CMD, "#(|def)##[|bc]#\n#(|a)#")).await?;
+
+    Ok(())
+}

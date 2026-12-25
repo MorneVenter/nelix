@@ -8,6 +8,7 @@
 //! - `outdated-once`: like a server that gives up the first time because the text changed
 //! - `then-completions`: with an edit, and completions after the first come a little later
 //! - `exit`: not at all, because the server exits
+//! - `diagnostics`: with an edit, and each opened file gets a diagnostic
 //! - `prefixed`: with an edit, and the completion is `$some-name`
 //! - `slow-start`: with an edit, and the server isn't initialized before the release file exists
 //!
@@ -45,6 +46,15 @@ fn main() -> io::Result<()> {
             let log = release.with_extension("opened");
             let mut log = File::options().create(true).append(true).open(log)?;
             log.write_all(line.as_bytes())?;
+            if reply == "diagnostics" {
+                let start = json!({ "line": 0, "character": 0 });
+                let range = json!({ "start": start, "end": start });
+                let diagnostics = json!([{ "range": range, "message": "wrong" }]);
+                send(json!({
+                    "method": "textDocument/publishDiagnostics",
+                    "params": { "uri": uri, "diagnostics": diagnostics },
+                }))?;
+            }
         }
         if method == "initialize" && reply == "slow-start" {
             wait_for(&release);

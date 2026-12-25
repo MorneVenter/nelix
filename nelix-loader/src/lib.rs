@@ -67,15 +67,17 @@ fn prioritize_runtime_dirs() -> Vec<PathBuf> {
     }
 
     // fallback to location of the executable being run
-    // canonicalize the path in case the executable is symlinked
-    if let Some(exe_rt_dir) = std::env::current_exe()
-        .ok()
-        .map(|path| std::fs::canonicalize(&path).unwrap_or(path))
-        .and_then(|path| Some(path.parent()?.join(RT_DIR)))
-    {
-        rt_dirs.push(exe_rt_dir);
+    if let Some(exe_dir) = std::env::current_exe().ok().and_then(executable_dir) {
+        rt_dirs.push(exe_dir.join(RT_DIR));
     }
     rt_dirs
+}
+
+/// The directory of an executable, or of the one that it links to. Some file systems can't resolve
+/// the path, and then it is used as it is.
+fn executable_dir(executable: PathBuf) -> Option<PathBuf> {
+    let executable = std::fs::canonicalize(&executable).unwrap_or(executable);
+    Some(executable.parent()?.to_path_buf())
 }
 
 /// Runtime directories ordered from highest to lowest priority
@@ -351,5 +353,17 @@ mod merge_toml_tests {
                 .unwrap(),
             &vec![Value::String("lsp".into())]
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_executable_that_cannot_be_resolved_keeps_its_folder() {
+        let dir = std::env::temp_dir().join("nelix-missing-folder");
+        assert_eq!(executable_dir(dir.join("nlx")), Some(dir));
+        assert_eq!(executable_dir(PathBuf::new()), None);
     }
 }

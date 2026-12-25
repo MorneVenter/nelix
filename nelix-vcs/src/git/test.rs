@@ -209,3 +209,41 @@ fn reused_repo_follows_commits_branches_and_config() {
     exec_git_cmd("config core.autocrlf true", repo);
     assert_eq!(git::get_diff_base(&file, true).unwrap(), b"two\r\n");
 }
+
+/// Git reads version 3 of its pack files like version 2, but never writes it.
+#[test]
+fn packs_of_version_3_can_be_read() {
+    let temp_git = empty_git_repo();
+    let repo = temp_git.path();
+    let file = repo.join("file.txt");
+    std::fs::write(&file, "one\n").unwrap();
+    exec_git_cmd("config core.autocrlf false", repo);
+    create_commit(repo, true);
+    exec_git_cmd("repack -a -d", repo);
+
+    let packs = repo.join(".git/objects/pack");
+    let old_pack = std::fs::read_dir(&packs)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "pack")
+        })
+        .unwrap();
+    let mut pack = std::fs::read(old_pack).unwrap();
+    std::fs::remove_dir_all(&packs).unwrap();
+    std::fs::create_dir(&packs).unwrap();
+
+    // The version is followed by the objects, and a checksum of everything before it.
+    assert_eq!(pack[4..8], [0, 0, 0, 2]);
+    pack[7] = 3;
+    let content_len = pack.len() - 20;
+    let mut hasher = gix::hash::hasher(gix::hash::Kind::Sha1);
+    hasher.update(&pack[..content_len]);
+    let checksum = hasher.try_finalize().unwrap();
+    pack[content_len..].copy_from_slice(checksum.as_slice());
+    std::fs::write(packs.join("pack-3.pack"), pack).unwrap();
+    exec_git_cmd("index-pack .git/objects/pack/pack-3.pack", repo);
+
+    assert_eq!(git::get_diff_base(&file, true).unwrap(), b"one\n");
+}
