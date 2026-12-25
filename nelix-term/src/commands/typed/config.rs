@@ -239,5 +239,6 @@ pub(super) fn refresh_config(
     }
 
     cx.editor.config_events.0.send(ConfigEvent::Refresh)?;
+    cx.editor.set_status("Config refreshed");
     Ok(())
 }

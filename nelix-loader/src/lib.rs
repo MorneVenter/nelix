@@ -1,4 +1,5 @@
 pub mod config;
+pub mod config_file;
 pub mod grammar;
 pub mod workspace_trust;
 
@@ -14,12 +15,19 @@ static RUNTIME_DIRS: std::sync::LazyLock<Vec<PathBuf>> =
 
 static CONFIG_FILE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
+static LANG_CONFIG_FILE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 static LOG_FILE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 pub fn initialize_config_file(specified_file: Option<PathBuf>) {
     let config_file = specified_file.unwrap_or_else(default_config_file);
     ensure_parent_dir(&config_file);
     CONFIG_FILE.set(config_file).ok();
+}
+
+/// Uses another file than `languages.toml` in the config directory. Tests need this.
+pub fn initialize_lang_config_file(file: PathBuf) {
+    LANG_CONFIG_FILE.set(file).ok();
 }
 
 pub fn initialize_log_file(specified_file: Option<PathBuf>) {
@@ -154,7 +162,10 @@ pub fn workspace_lang_config_file() -> PathBuf {
 }
 
 pub fn lang_config_file() -> PathBuf {
-    config_dir().join("languages.toml")
+    LANG_CONFIG_FILE
+        .get()
+        .cloned()
+        .unwrap_or_else(|| config_dir().join("languages.toml"))
 }
 
 pub fn default_log_file() -> PathBuf {

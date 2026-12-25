@@ -1,8 +1,8 @@
-use anyhow::{Context, Error, Result};
-use nelix_loader::VERSION_AND_GIT_HASH;
+use anyhow::{Context, Result};
+use nelix_loader::{VERSION_AND_GIT_HASH, workspace_trust::WorkspaceTrust};
 use nelix_term::application::Application;
 use nelix_term::args::Args;
-use nelix_term::config::{Config, ConfigLoadError};
+use nelix_term::config::Config;
 
 fn setup_logging(verbosity: u64) -> Result<()> {
     let level = match verbosity {
@@ -115,36 +115,14 @@ FLAGS:
         return Ok(1);
     }
 
-    let config = match Config::load_default() {
-        Ok(config) => config,
-        Err(ConfigLoadError::Error(err)) if err.kind() == std::io::ErrorKind::NotFound => {
-            Config::default()
-        }
-        Err(ConfigLoadError::Error(err)) => return Err(Error::new(err)),
-        Err(ConfigLoadError::BadConfig(err)) => {
-            eprintln!("Bad config: {}", err);
-            eprintln!("Press <ENTER> to continue with default config");
-            use std::io::Read;
-            let _ = std::io::stdin().read(&mut []);
-            Config::default()
-        }
-    };
-
-    let workspace_trust =
-        nelix_loader::workspace_trust::WorkspaceTrust::new((&config.editor.workspace_trust).into());
-
-    let lang_loader =
-        nelix_core::config::user_lang_loader(&workspace_trust).unwrap_or_else(|err| {
-            eprintln!("{}", err);
-            eprintln!("Press <ENTER> to continue with default language config");
-            use std::io::Read;
-            // This waits for an enter press.
-            let _ = std::io::stdin().read(&mut []);
-            nelix_core::config::default_lang_loader()
-        });
+    let (config, mut mistakes) = Config::load();
+    let workspace_trust = WorkspaceTrust::new((&config.editor.workspace_trust).into());
+    let (lang_loader, language_mistakes) = nelix_core::config::user_lang_loader(&workspace_trust);
+    mistakes.extend(language_mistakes);
 
     let mut app = Application::new(args, config, lang_loader, workspace_trust)
         .context("unable to start Nelix")?;
+    app.show_config_mistakes(mistakes);
     let mut events = app.event_stream();
 
     let exit_code = app.run(&mut events).await?;

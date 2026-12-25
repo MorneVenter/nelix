@@ -1,4 +1,5 @@
 mod completion;
+pub mod config_mistakes;
 mod document;
 pub(crate) mod editor;
 mod info;
