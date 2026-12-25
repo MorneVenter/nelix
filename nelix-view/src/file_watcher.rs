@@ -722,7 +722,8 @@ mod test {
             // The new folder is watched right after it was reported.
             let mut tries = 0;
             loop {
-                fs::write(&file, "").unwrap();
+                // Emptying an empty file wouldn't count as a change everywhere.
+                fs::write(&file, format!("try {tries}")).unwrap();
                 match receiver.recv_timeout(Duration::from_millis(500)) {
                     Ok(changes) if changes.paths.contains_key(&file) => break,
                     result => assert!(tries < 20, "{result:?}"),
