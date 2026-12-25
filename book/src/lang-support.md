@@ -1,16 +1,63 @@
-## Language Support
+# Language support
 
-The following languages and Language Servers are supported. To use
-Language Server features, you must first [configure][lsp-config] the
-appropriate Language Server.
+Nelix colors, indents and selects code in hundreds of languages by itself. To
+find mistakes, complete code, jump to definitions and format, it needs a language
+server for each language. Nelix can install one for the languages below.
 
-You can check the language support in your installed nelix version with `nlx --health`.
+## Set up a language
 
-Also see the [Language Configuration][lang-config] docs and the [Adding
-Languages][adding-languages] guide for more language configuration information.
+When you open the first file of one of these languages, Nelix offers to set it
+up. Choose **Set up**, and it works a moment later in the files that are open. You
+can also do this at any time under **Languages** in the
+[settings menu](./configuration.md#settings-menu), with `Enter`.
+
+{{#include ./generated/lang-setup.md}}
+
+Where there are several tools, the first is the default. Press `Enter` on a
+language that is on to choose another one, to format files when they are saved, or
+to turn the language off.
+
+"Install this first" is what the language itself needs. Nelix doesn't install
+that, but the menu tells you if it is missing. Some tools run on Node.js or
+Python. Nelix downloads its own copy of those, which other programs don't see.
+
+If you don't want to be asked, choose **Never** when Nelix offers to set up a
+language, or turn off `lsp.offer-setup`.
+
+## Installed tools
+
+Nelix downloads a tool only after you turn on a language or accept an update. Each
+tool comes from its own publisher over HTTPS, in a version that was tested with
+your version of Nelix, and its checksum is verified before it is used.
+
+**Installed tools** on the Languages page shows the versions and how much space
+they take. There you can update a tool, go back to the version before (`b`) or
+remove it (`d`). New versions come with new versions of Nelix.
+
+The tools are in the `tools` folder of the data directory, which is
+`~/.local/share/nelix` on Linux and macOS and `%AppData%\nelix` on Windows.
+Behind a proxy, set the `HTTPS_PROXY` environment variable.
+
+If a tool is on your computer more than once, Nelix uses a command that you set
+yourself in `languages.toml` first, then the copy it installed, and then the one
+in your `PATH`. A tool that you installed another way is therefore found too, and
+the menu shows its language as on.
+
+### If it doesn't work
+
+- The Languages page says in the text at the bottom what went wrong.
+- `nlx --health python` shows which programs Nelix found for a language.
+- There is no build of some tools for Alpine Linux, NixOS or Windows on Arm.
+  Install these with your package manager and Nelix will use them.
+- Language servers start only in a [trusted workspace](./workspace-trust.md).
+
+## Set up another language
+
+For any other language, install its language server yourself. The table below has
+the command that Nelix looks for. If it is in your `PATH`, there is nothing more
+to do. Otherwise, add the server [in `languages.toml`](./languages.md#language-server-configuration).
+
+If your language isn't in the table, see
+[Adding languages](./guides/adding_languages.md).
 
 {{#include ./generated/lang-support.md}}
-
-[lsp-config]: ./languages.md#language-server-configuration
-[lang-config]: ./languages.md
-[adding-languages]: ./guides/adding_languages.md

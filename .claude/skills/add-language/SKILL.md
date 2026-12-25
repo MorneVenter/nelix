@@ -15,6 +15,15 @@ description: Add a language to Nelix or improve an existing one - languages.toml
 4. Build only this grammar while working. In a scratch config directory, not the user's, put `use-grammars = { only = ["<name>"] }` in `languages.toml`, or build all of them with `cargo run -- --grammar fetch` and `cargo run -- --grammar build`.
 5. Write `runtime/queries/<name>/highlights.scm`, then `indents.scm`, `textobjects.scm`, `folds.scm` and `injections.scm`. A few correct patterns are better than many guessed ones.
 
+## Let Nelix install its tools
+
+The languages under `[[language]]` in `nelix-tools/tools.toml` can be switched on in the settings menu. To add one:
+
+1. Check the license of each tool, and that it can be downloaded from its own publisher for every platform.
+2. Add the `[[tool]]` entries and the `[[language]]` entry with the best option first. The header of the file explains the format.
+3. Run `cargo xtask tools-update <tool>` for the checksums, then `cargo xtask tools-check <tool>`, which installs the tool and starts it.
+4. If the default server isn't first in `language-servers` in `languages.toml`, change that, so that nothing has to be written to the user's config.
+
 ## Fixing a query
 
 1. Reproduce it with a small file.
