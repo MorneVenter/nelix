@@ -410,6 +410,19 @@ impl Client {
         self.config.as_ref()
     }
 
+    /// The paths of the workspace folders, or the root if there are none.
+    pub fn folders(&self) -> Vec<PathBuf> {
+        let folders = self.workspace_folders.lock();
+        let folders: Vec<_> = folders
+            .iter()
+            .filter_map(|folder| folder.uri.to_file_path().ok())
+            .collect();
+        if folders.is_empty() {
+            return vec![self.root_path.clone()];
+        }
+        folders
+    }
+
     pub async fn workspace_folders(
         &self,
     ) -> parking_lot::MutexGuard<'_, Vec<lsp::WorkspaceFolder>> {

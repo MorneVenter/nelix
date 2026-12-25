@@ -1,7 +1,10 @@
 use std::ops::Range;
 use std::time::Instant;
 
-use imara_diff::{Algorithm, Diff, Hunk, IndentHeuristic, IndentLevel, InternedInput};
+use imara_diff::{
+    Algorithm, BasicLineDiffPrinter, Diff, Hunk, IndentHeuristic, IndentLevel, InternedInput,
+    UnifiedDiffConfig,
+};
 use ropey::RopeSlice;
 
 use crate::{ChangeSet, Rope, Tendril, Transaction};
@@ -166,9 +169,30 @@ pub fn compare_ropes(before: &Rope, after: &Rope) -> Transaction {
     res
 }
 
+/// The differing lines with some context, in the format of `diff -u` but without a header.
+pub fn unified_diff(before: &Rope, after: &Rope) -> String {
+    let (before, after) = (before.to_string(), after.to_string());
+    let input = InternedInput::new(before.as_str(), after.as_str());
+    let mut diff = Diff::compute(Algorithm::Histogram, &input);
+    diff.postprocess_lines(&input);
+    let printer = BasicLineDiffPrinter(&input.interner);
+    diff.unified_diff(&printer, UnifiedDiffConfig::default(), &input)
+        .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unified_diff_shows_changed_lines() {
+        let (before, after) = (Rope::from("a\nb\nc\n"), Rope::from("a\nB\nc\nd"));
+        assert_eq!(
+            unified_diff(&before, &after),
+            "@@ -1,3 +1,4 @@\n a\n-b\n+B\n c\n+d\n"
+        );
+        assert_eq!(unified_diff(&before, &before), "");
+    }
 
     fn test_identity(a: &str, b: &str) {
         let mut old = Rope::from(a);
