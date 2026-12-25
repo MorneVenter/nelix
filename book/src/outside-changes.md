@@ -44,8 +44,9 @@ The change marks in the gutter and the branch name also follow git commands that
 you run elsewhere. Language servers hear about the files they asked to watch,
 including those you haven't opened.
 
-## Network drives
+## How soon changes show up
 
 Most changes show up at once. Some network drives and containers don't tell about
 changes, and there Nelix looks every 5 seconds and whenever its terminal window
-gains focus.
+gains focus. On Windows, the same goes for files that aren't in a repository or
+another folder with a `.nelix` folder.

@@ -6,6 +6,9 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+/// More than the precision of the clocks that file systems use.
+const PRECISION: Duration = Duration::from_millis(100);
+
 /// What a file's metadata says about its version. If the stamp of a file is the same as before, so
 /// are its contents, unless [`FileStamp::is_recent`] was true for the earlier one. The opposite
 /// doesn't hold, since the metadata can change alone.
@@ -31,10 +34,14 @@ impl FileStamp {
 
     /// Whether the file was changed so shortly ago that another change could get the same time.
     pub fn is_recent(&self) -> bool {
-        /// More than the precision of the clocks that file systems use.
-        const PRECISION: Duration = Duration::from_millis(100);
         self.modified
             .is_none_or(|time| time.elapsed().is_ok_and(|age| age < PRECISION))
+    }
+
+    /// Whether the file may have changed after `time`.
+    pub fn is_since(&self, time: SystemTime) -> bool {
+        self.modified
+            .is_none_or(|modified| modified + PRECISION >= time)
     }
 }
 

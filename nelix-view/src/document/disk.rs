@@ -8,6 +8,7 @@ use std::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
+    time::SystemTime,
 };
 
 use nelix_core::{Rope, Transaction, diff::compare_ropes, encoding::Encoding};
@@ -87,6 +88,7 @@ struct Known {
 /// when its path changes.
 #[derive(Debug)]
 pub struct DiskFile {
+    created: SystemTime,
     known: Mutex<Known>,
     /// Held while saving or checking, so that a half finished save doesn't look like a change.
     access: Arc<tokio::sync::Mutex<()>>,
@@ -101,6 +103,7 @@ impl DiskFile {
         encoding: &'static Encoding,
     ) -> Arc<Self> {
         Arc::new(Self {
+            created: SystemTime::now(),
             known: Mutex::new(Known {
                 stamp,
                 recent: stamp.is_some_and(|stamp| stamp.is_recent()),
@@ -112,6 +115,11 @@ impl DiskFile {
             }),
             access: Arc::default(),
         })
+    }
+
+    /// When the document was opened, or got its path.
+    pub fn created(&self) -> SystemTime {
+        self.created
     }
 
     pub(super) fn text(&self) -> Rope {

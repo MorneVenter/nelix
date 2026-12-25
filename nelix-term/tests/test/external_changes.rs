@@ -457,19 +457,27 @@ fn git(folder: &Path, args: &[&str]) {
     assert!(output.status.success(), "git {args:?}: {error}");
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn switching_branches_updates_every_buffer() -> anyhow::Result<()> {
-    const FILES: usize = 50;
+const FILES: usize = 50;
+
+fn numbered(root: &Path, number: usize) -> PathBuf {
+    let folder = root.join(format!("folder{}", number % 5));
+    folder.join(format!("{number}.txt"))
+}
+
+fn head(doc: &Document) -> Option<String> {
+    doc.version_control_head().map(|head| head.to_string())
+}
+
+/// Opens many files of a repository with the branches `main` and `feature/other`, which is
+/// checked out.
+fn open_repository() -> anyhow::Result<(Editing, PathBuf)> {
     let dir = tempfile::tempdir()?;
     let root = nelix_stdx::path::canonicalize(dir.path());
-    let path = |number: usize| {
-        let folder = root.join(format!("folder{}", number % 5));
-        folder.join(format!("{number}.txt"))
-    };
     let write = |text: &str| {
         for number in 0..FILES {
-            fs::create_dir_all(path(number).parent().unwrap()).unwrap();
-            fs::write(path(number), format!("{text} {number}\n")).unwrap();
+            let path = numbered(&root, number);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, format!("{text} {number}\n")).unwrap();
         }
     };
     git(&root, &["init", "--quiet", "--initial-branch=main"]);
@@ -483,15 +491,38 @@ async fn switching_branches_updates_every_buffer() -> anyhow::Result<()> {
 
     let mut builder = AppBuilder::new();
     for number in 0..FILES {
-        builder = builder.with_file(path(number), None);
+        builder = builder.with_file(numbered(&root, number), None);
     }
-    let mut editing = Editing {
+    let editing = Editing {
         app: builder.build()?,
-        path: path(7),
+        path: numbered(&root, 7),
         dir,
     };
-    let head = |doc: &Document| doc.version_control_head().map(|head| head.to_string());
     assert_eq!(head(editing.doc()).as_deref(), Some("feature/other"));
+    Ok((editing, root))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn switching_branches_right_after_opening_is_noticed() -> anyhow::Result<()> {
+    let (mut editing, root) = open_repository()?;
+    git(&root, &["checkout", "--quiet", "main"]);
+    editing
+        .wait_until(|it| {
+            let mut docs = it.app.editor.documents();
+            docs.all(|doc| {
+                doc.path().is_none()
+                    || head(doc).as_deref() == Some("main")
+                        && doc.text().to_string().starts_with("main")
+            })
+        })
+        .await;
+    editing.finish().await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn switching_branches_updates_every_buffer() -> anyhow::Result<()> {
+    let (mut editing, root) = open_repository()?;
+    let path = |number| numbered(&root, number);
     let edit = format!(":o {}<ret>imine <esc>", path(7).display());
     editing.press(&edit).await?;
 

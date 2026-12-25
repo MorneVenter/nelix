@@ -85,9 +85,16 @@ struct Places {
 /// What tells which commit is checked out in a repository.
 #[derive(Clone)]
 struct Head {
-    files: Vec<(PathBuf, Option<FileStamp>)>,
-    /// The open files in the repository.
-    open: Vec<OpenFile>,
+    files: Vec<PathBuf>,
+    /// The open files in the repository, and the stamps that `files` had when their diff bases
+    /// and branch names were read. `None` if these are outdated.
+    open: Vec<(OpenFile, Option<Stamps>)>,
+}
+
+type Stamps = Vec<Option<FileStamp>>;
+
+fn stamps(files: &[PathBuf]) -> Stamps {
+    files.iter().map(|path| FileStamp::of(path)).collect()
 }
 
 impl OpenFiles {
@@ -125,6 +132,10 @@ impl OpenFiles {
             }
             OpenFilesEvent::Closed(doc) => self.files.remove(&doc).is_some(),
             OpenFilesEvent::Missed => true,
+            OpenFilesEvent::Found => {
+                self.check_heads(false);
+                false
+            }
             OpenFilesEvent::FocusGained => {
                 self.check_all();
                 false
@@ -151,7 +162,7 @@ impl OpenFiles {
             }
         }
         let mut head_files = places.heads.iter().flat_map(|head| &head.files);
-        if head_files.any(|(path, _)| changes.affect(path)) {
+        if head_files.any(|path| changes.affect(path)) {
             self.check_heads(false);
         }
         moved
@@ -186,30 +197,37 @@ impl OpenFiles {
                 Err(_) if if_idle => return,
                 Err(_) => checking.blocking_lock_owned(),
             };
-            let mut changed = Vec::new();
-            let heads = places.lock().heads.clone();
-            for head in heads {
-                let files = head.files.iter();
-                let files: Vec<_> = files
-                    .map(|(path, _)| (path.clone(), FileStamp::of(path)))
-                    .collect();
-                if files != head.files {
-                    changed.push(Head { files, ..head });
+            // Before reading the commits, so that another change meanwhile is found later. Not while
+            // the places are locked, because this can be slow.
+            let heads: Vec<_> = places
+                .lock()
+                .heads
+                .iter()
+                .map(|it| it.files.clone())
+                .collect();
+            let stamps: HashMap<_, _> = heads
+                .into_iter()
+                .map(|files| {
+                    let stamps = stamps(&files);
+                    (files, stamps)
+                })
+                .collect();
+            let mut outdated = Vec::new();
+            for head in &mut places.lock().heads {
+                let Some(stamps) = stamps.get(&head.files) else {
+                    continue;
+                };
+                for (file, seen) in &mut head.open {
+                    if seen.as_ref() != Some(stamps) {
+                        *seen = Some(stamps.clone());
+                        outdated.push(file.clone());
+                    }
                 }
             }
-            if changed.is_empty() {
+            if outdated.is_empty() {
                 return;
             }
-            // Before reading the commits, so that another change meanwhile is found later.
-            for current in &mut places.lock().heads {
-                let same = |head: &&Head| head.files[0].0 == current.files[0].0;
-                if let Some(head) = changed.iter().find(same) {
-                    current.files.clone_from(&head.files);
-                }
-            }
-            for file in changed.into_iter().flat_map(|head| head.open) {
-                refresh_version_control(file);
-            }
+            outdated.into_iter().for_each(refresh_version_control);
             // Another branch has its commit in another file.
             if let Some(events) = events.upgrade() {
                 let _ = events.send(OpenFilesEvent::Missed);
@@ -224,6 +242,7 @@ impl OpenFiles {
         let files: Vec<_> = self.files.values().cloned().collect();
         let places = self.places.clone();
         let subscription = self.subscription.clone();
+        let events = self.events.clone();
         spawn_blocking(move || {
             let (mut found, watches) = Places::find(files);
             let mut places = places.lock();
@@ -231,6 +250,11 @@ impl OpenFiles {
                 found.keep_stamps(&places);
                 *places = found;
                 subscription.watch(watches);
+                drop(places);
+                // Some may be outdated already.
+                if let Some(events) = events.upgrade() {
+                    let _ = events.send(OpenFilesEvent::Found);
+                }
             }
         });
     }
@@ -253,21 +277,31 @@ impl Places {
             places.paths.insert(file.doc, paths);
             if let Some(first) = head_files.first() {
                 let head = heads.entry(first.clone()).or_insert_with(|| Head {
-                    files: head_files
-                        .into_iter()
-                        .map(|path| (path.clone(), FileStamp::of(&path)))
-                        .collect(),
+                    files: head_files,
                     open: Vec::new(),
                 });
-                head.open.push(file);
+                head.open.push((file, None));
+            }
+        }
+        for head in heads.values_mut() {
+            let stamps = stamps(&head.files);
+            for (file, seen) in &mut head.open {
+                // It can have changed between opening the file and now.
+                let opened = file.disk.created();
+                if !stamps.iter().flatten().any(|it| it.is_since(opened)) {
+                    *seen = Some(stamps.clone());
+                }
             }
         }
         places.heads = heads.into_values().collect();
-        let watches = folders.into_iter().map(|(folder, root)| Watch {
-            folder,
-            recursive: false,
-            root: Some(root),
-        });
+        let watches = folders
+            .into_iter()
+            .filter(|(folder, root)| can_watch(folder, root))
+            .map(|(folder, root)| Watch {
+                folder,
+                recursive: false,
+                root: Some(root),
+            });
         (places, watches.collect())
     }
 
@@ -276,15 +310,28 @@ impl Places {
         let old: HashMap<_, _> = old
             .heads
             .iter()
-            .flat_map(|head| &head.files)
-            .map(|(path, stamp)| (path, *stamp))
+            .flat_map(|head| head.open.iter().map(move |open| (&head.files, open)))
+            .map(|(files, (file, seen))| ((file.doc, &file.path), (files, seen)))
             .collect();
-        for (path, stamp) in self.heads.iter_mut().flat_map(|head| &mut head.files) {
-            if let Some(old) = old.get(path) {
-                *stamp = *old;
+        for head in &mut self.heads {
+            for (file, seen) in &mut head.open {
+                if let Some((files, old)) = old.get(&(file.doc, &file.path)) {
+                    // Another branch is checked out if the files are others.
+                    *seen = Option::clone(old).filter(|_| **files == head.files);
+                }
             }
         }
     }
+}
+
+/// Windows refuses to rename a folder while one inside it is watched. In a workspace only its root
+/// is watched, but elsewhere that would get in the way, so there the regular check has to do.
+fn can_watch(folder: &Path, root: &Path) -> bool {
+    let in_workspace = || {
+        let (_, is_fallback) = nelix_loader::find_workspace_in(root);
+        !is_fallback && folder.starts_with(root)
+    };
+    !cfg!(windows) || in_workspace()
 }
 
 /// `path`, and if it is a symlink the paths that it leads to.

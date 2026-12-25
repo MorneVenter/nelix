@@ -31,4 +31,6 @@ pub enum OpenFilesEvent {
     },
     /// The watcher didn't report a change, so it may not be watching the right folders any more.
     Missed,
+    /// The places to look for changes were found.
+    Found,
 }
