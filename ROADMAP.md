@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 to M3 and M5 are done, and M4 is next. All [decisions](#decisions) are made.
+**Status:** M1 to M5 are done and M6 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-25
 
 | Milestone | Outcome | Depends on | Status |
@@ -11,7 +11,7 @@ order, and how we will know each part is finished.
 | [M1: Stabilize and modernize](#m1-stabilize-and-modernize) | A clean, fast, current base to build on | None | Done |
 | [M2: Code folding](#m2-code-folding) | Collapse and expand code in any supported language | M1 | Done |
 | [M3: Automatic file reload](#m3-automatic-file-reload) | Buffers follow changes made on disk, without losing edits | M1 | Done |
-| [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Not started |
+| [M4: File tree](#m4-file-tree) | A sidebar for browsing and managing files | M1, M3 | Done |
 | [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Done |
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Not started |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Not started |
@@ -418,30 +418,49 @@ request: [helix#1125](https://github.com/helix-editor/helix/issues/1125).
 **Goal:** a fast sidebar for browsing and managing files from the keyboard,
 closed by default.
 
-**Where we are now:** `Space e` opens a picker that lists one folder at a time
-and can't change files. Creating, renaming and deleting already notify language
-servers, but there is no copy operation. Upstream request:
+**Where we started:** `Space e` opened a picker that lists one folder at a time
+and can't change files. Creating, renaming, copying and deleting already notified
+language servers. Upstream request:
 [helix#200](https://github.com/helix-editor/helix/issues/200).
+
+**What is left:** nothing.
 
 ### 4.1 Sidebar
 
-- [ ] **4.1.1** Add the sidebar: closed at startup, opened and closed with `Space e` (D13), resizable, and well behaved in narrow terminals.
-- [ ] **4.1.2** Load folders only when expanded, so very large projects open instantly.
-- [ ] **4.1.3** Show folders first, git status, open and modified files, and ignored files (D15).
-- [ ] **4.1.4** Update from the M3 file watcher.
+- [x] **4.1.1** Add the sidebar: closed at startup, opened and closed with `Space e` (D13), resizable, and well behaved in narrow terminals.
+  - Completed: 2026-12-25 in #29
+  - Notes: `FileTreePanel` in `nelix-term/src/ui`. Drag its border or press `<` and `>` to resize it. In a terminal under 50 columns it covers the splits while it has the focus. The picker stays on `Space .`.
+- [x] **4.1.2** Load folders only when expanded, so very large projects open instantly.
+  - Completed: 2026-12-25 in #29
+  - Notes: In a project with 100,000 files the tree is complete in about 15 ms. With all of them in one folder it is drawn at once and the names follow when they are read.
+- [x] **4.1.3** Show folders first, git status, open and modified files, and ignored files (D15).
+  - Completed: 2026-12-25 in #29
+  - Notes: The git marks come from the same source as the changed file picker, so changes that are only staged have none.
+- [x] **4.1.4** Update from the M3 file watcher.
+  - Completed: 2026-12-25 in #29
+  - Notes: It also reads the open folders every 5 seconds, for file systems without notifications.
 
 ### 4.2 Focus and navigation
 
-- [ ] **4.2.1** Move focus between tree and editor with `Space e` and the window keys, and make the focused side obvious.
-- [ ] **4.2.2** Give the tree its own keys, active only while it is focused.
-- [ ] **4.2.3** Reveal the current file in the tree.
-- [ ] **4.2.4** Open files in place or in a horizontal or vertical split.
-- [ ] **4.2.5** Filter the tree by typing.
-- [ ] **4.2.6** Support the mouse for opening, expanding, scrolling and resizing.
+- [x] **4.2.1** Move focus between tree and editor with `Space e` and the window keys, and make the focused side obvious.
+  - Completed: 2026-12-25 in #29
+- [x] **4.2.2** Give the tree its own keys, active only while it is focused.
+  - Completed: 2026-12-25 in #29
+  - Notes: The keys are fixed. `Space` and `:` still work as in the editor.
+- [x] **4.2.3** Reveal the current file in the tree.
+  - Completed: 2026-12-25 in #29
+  - Notes: The tree follows the file that you edit.
+- [x] **4.2.4** Open files in place or in a horizontal or vertical split.
+  - Completed: 2026-12-25 in #29
+- [x] **4.2.5** Filter the tree by typing.
+  - Completed: 2026-12-25 in #29
+  - Notes: It also finds files in folders that are closed.
+- [x] **4.2.6** Support the mouse for opening, expanding, scrolling and resizing.
+  - Completed: 2026-12-25 in #29
 
 ### 4.3 File operations
 
-Proposed keys while the tree is focused:
+Keys while the tree is focused:
 
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
@@ -454,14 +473,27 @@ Proposed keys while the tree is focused:
 | `/` | Filter | `.` | Show or hide hidden and ignored files |
 | `?` | Show all keys | `Esc` | Return to the editor |
 
-- [ ] **4.3.1** Create files and folders, including missing parent folders.
-- [ ] **4.3.2** Rename and move, updating open buffers and letting language servers update imports.
-- [ ] **4.3.3** Copy files and folders.
-- [ ] **4.3.4** Delete to the trash or permanently, with confirmation (D14).
-- [ ] **4.3.5** Apply operations to several marked items.
-- [ ] **4.3.6** Ask before overwriting, and before deleting or replacing a file with unsaved changes.
-- [ ] **4.3.7** Report failures clearly, including which items succeeded when only some did.
-- [ ] **4.3.8** Document the tree in the book and the tutor.
+- [x] **4.3.1** Create files and folders, including missing parent folders.
+  - Completed: 2026-12-25 in #29
+- [x] **4.3.2** Rename and move, updating open buffers and letting language servers update imports.
+  - Completed: 2026-12-25 in #29
+  - Notes: `r` can move too, because the name may contain folders.
+- [x] **4.3.3** Copy files and folders.
+  - Completed: 2026-12-25 in #29
+  - Notes: A copy beside the original gets a new name.
+- [x] **4.3.4** Delete to the trash or permanently, with confirmation (D14).
+  - Completed: 2026-12-25 in #29
+  - Notes: The trash uses the `trash` crate. Over SSH there is none, so `d` asks whether to delete permanently.
+- [x] **4.3.5** Apply operations to several marked items.
+  - Completed: 2026-12-25 in #29
+  - Notes: Renaming is always for one item.
+- [x] **4.3.6** Ask before overwriting, and before deleting or replacing a file with unsaved changes.
+  - Completed: 2026-12-25 in #29
+- [x] **4.3.7** Report failures clearly, including which items succeeded when only some did.
+  - Completed: 2026-12-25 in #29
+- [x] **4.3.8** Document the tree in the book and the tutor.
+  - Completed: 2026-12-25 in #29
+  - Notes: `book/src/file-tree.md` and chapter 15 of the tutor.
 
 **Done when**
 

@@ -29,6 +29,10 @@ impl EditorView {
             self.clear_completion(cxt.editor);
         }
 
+        if self.file_tree.handle_mouse(event, cxt) {
+            return EventResult::Consumed(None);
+        }
+
         let config = cxt.editor.config();
         let MouseEvent {
             kind,

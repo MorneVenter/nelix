@@ -28,6 +28,7 @@ mod test {
     mod completion;
     mod crashes;
     mod external_changes;
+    mod file_tree;
     mod folding;
     mod language_server;
     mod mappings;

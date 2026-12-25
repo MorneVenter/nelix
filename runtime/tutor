@@ -1609,5 +1609,71 @@ letters! that is not good grammar. you can fix this.
 
 
 =================================================================
+=                   CHAPTER 15.1 THE FILE TREE                  =
+=================================================================
+
+ Type space e to open the file tree beside the editor. Type it
+ again to close it, or press Escape to return to the editor.
+
+ In the tree, j and k move. l opens a folder or file and h closes
+ a folder. Type ? to see all keys.
+
+ 1. Type space e to open the tree.
+ 2. Move with j and k , and open a folder with l .
+ 3. Type / and part of a name to see only the files that match.
+    Press Escape to see all of them again.
+ 4. Press Escape to return here. The tree stays open.
+ 5. Type space e to go back to it, and again to close it.
+
+
+
+
+
+
+=================================================================
+=                  CHAPTER 15.2 MANAGING FILES                  =
+=================================================================
+
+ These keys work in the tree. They change real files, so try them
+ in a folder where that does no harm.
+
+ a - Create a file, or a folder if the name ends with /
+ r - Rename
+ y - Copy, x - Cut, p - Paste into the selected folder
+ d - Move to the trash, D - Delete permanently
+ v - Mark, to use the keys above on several files
+
+ The editor asks before it replaces a file or deletes one for good.
+
+
+
+
+
+
+
+
+=================================================================
+=                        CHAPTER 15 RECAP                       =
+=================================================================
+
+ * Type space e to open the file tree, to go to it from the
+   editor, and to close it.
+
+ * Type ? in the tree to see its keys, and / to filter.
+
+ * Press Escape to return to the editor.
+
+
+
+
+
+
+
+
+
+
+
+
+=================================================================
  This tutorial is still a work-in-progress.
  More sections are planned.

@@ -51,6 +51,8 @@ chardetng = "1.0"
 notify = "9.0"
 ignore.workspace = true
 same-file = "1.0.1"
+# Without `jiff`, items in the trash would have no deletion date on Linux.
+trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop", "jiff"] }
 
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

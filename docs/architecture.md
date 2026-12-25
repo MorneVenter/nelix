@@ -108,9 +108,18 @@ document ID and other related state. Views encapsulate the gutter, status line,
 diagnostics, and the inner area where the code is displayed.
 
 The `Tree` lays out the views. It can reserve columns on their left for a
-sidebar (`Editor::set_sidebar_width`), which nothing uses yet. The sidebar is
+sidebar (`Editor::set_sidebar_width`), which the file tree uses. The sidebar is
 below the buffer line and above the command line, draws in `Tree::sidebar_area`,
 and gives way when the terminal is too narrow.
+
+The file tree has three parts:
+
+- `FileTree` (`nelix-view/src/file_tree.rs`) decides which rows there are and what
+  is selected and marked. It never reads files, so it can be tested without them.
+- `nelix-term/src/handlers/file_tree.rs` reads and watches the open folders and
+  asks git for changes, all in the background, and passes on only what is new.
+- `FileTreePanel` (`nelix-term/src/ui/file_tree.rs`) belongs to `EditorView`. It
+  handles keys and the mouse, draws, and starts file operations.
 
 > NOTE: Multiple views are able to display the same document, so the document
 > contains selections for each view. To retrieve, `document.selection()` takes
@@ -139,7 +148,10 @@ tries again.
 or folder. An operation asks the language servers first, does its work on a
 blocking thread, and then `Editor::file_operation_done` updates the open
 documents and tells the servers. None of it runs on the main thread, except what
-finishes at once. Use it for every change to files other than saving.
+finishes at once. Use it for every change to files other than saving. It refuses
+to replace anything unless it is told to with `Existing::Replace`, which needs the
+user's consent. `run_operations` in `nelix-term/src/commands/files.rs` runs several
+and reports which of them failed.
 
 `FileWatcher` (`file_watcher.rs`) tells about changes that other programs make.
 Subscribers name the folders they care about, and get the changes in batches once

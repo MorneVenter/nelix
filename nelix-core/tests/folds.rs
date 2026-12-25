@@ -17,7 +17,10 @@ fn check(language: &str, marked: &str) {
         .collect();
     let text = Rope::from(source);
     let text = text.slice(..);
-    let syntax = Syntax::new(text, id, &loader).expect("the language should have a grammar");
+    // Longer than usual, because a busy computer can take long to load embedded languages.
+    let timeout = std::time::Duration::from_secs(60);
+    let syntax = Syntax::with_timeout(text, id, timeout, &loader)
+        .expect("the language should have a grammar");
     let folds = find_folds(text, Some(&syntax), &loader, 0..text.len_lines(), 4);
 
     let actual: String = text

@@ -5,38 +5,86 @@ use std::{collections::VecDeque, io, sync::Arc};
 use nelix_lsp::Client;
 use nelix_view::{Editor, file_operations::FileOperation};
 
-use crate::{
-    compositor,
-    job::{Callback, Job},
-};
+use crate::job::{Callback, Job};
 
-/// Runs `operation` after letting each language server make the edits it needs, such as updating
-/// imports. Finishes in the background if a server has to be asked or the operation is slow.
-pub(super) fn run_operation(
-    cx: &mut compositor::Context,
-    operation: FileOperation,
-) -> io::Result<()> {
-    let servers = cx.editor.language_servers.iter_clients().cloned().collect();
-    if let Some(job) = next_step(cx.editor, operation, servers)? {
-        cx.jobs.add(job);
-    }
-    Ok(())
+/// What became of a number of operations.
+#[derive(Debug, Default)]
+pub(crate) struct Outcome {
+    pub done: Vec<FileOperation>,
+    pub failed: Vec<(FileOperation, io::Error)>,
 }
 
-/// Asks the first interested server in `servers`, or does the operation if there are none left.
-///
-/// Servers are asked one after another, because each has to see the edits of the one before it.
-fn next_step(
+type Finish = Box<dyn FnOnce(&mut Editor, Outcome) + Send>;
+
+/// Operations that run one after another. One that fails doesn't stop the others.
+struct Batch {
+    /// The first operation, and the servers that still have to be asked about it.
+    current: Option<(FileOperation, VecDeque<Arc<Client>>)>,
+    waiting: VecDeque<FileOperation>,
+    outcome: Outcome,
+    finish: Finish,
+}
+
+/// Runs `operations` after letting each language server make the edits it needs, such as updating
+/// imports, and then calls `finish`. If a server has to be asked or an operation is slow, this
+/// returns a job that does the rest.
+pub(crate) fn run_operations(
     editor: &mut Editor,
-    operation: FileOperation,
-    mut servers: VecDeque<Arc<Client>>,
-) -> io::Result<Option<Job>> {
-    while let Some(server) = servers.pop_front() {
-        let Some(request) = operation.ask(&server) else {
-            continue;
-        };
+    operations: impl IntoIterator<Item = FileOperation>,
+    finish: impl FnOnce(&mut Editor, Outcome) + Send + 'static,
+) -> Option<Job> {
+    let batch = Batch {
+        current: None,
+        waiting: operations.into_iter().collect(),
+        outcome: Outcome::default(),
+        finish: Box::new(finish),
+    };
+    batch.advance(editor)
+}
+
+impl Batch {
+    /// Goes on until something takes long, and returns that as a job.
+    fn advance(mut self, editor: &mut Editor) -> Option<Job> {
+        loop {
+            let (operation, mut servers) = match self.current.take() {
+                Some(current) => current,
+                None => {
+                    let Some(operation) = self.waiting.pop_front() else {
+                        (self.finish)(editor, self.outcome);
+                        return None;
+                    };
+                    let servers = editor.language_servers.iter_clients().cloned().collect();
+                    (operation, servers)
+                }
+            };
+
+            // One after another, because each has to see the edits of the one before it.
+            while let Some(server) = servers.pop_front() {
+                if let Some(request) = operation.ask(&server) {
+                    self.current = Some((operation, servers));
+                    return Some(self.ask(editor, &server, request));
+                }
+            }
+
+            match operation.try_quickly() {
+                Ok(true) => self.done(editor, operation),
+                Ok(false) => return Some(self.perform(operation)),
+                Err(err) => self.outcome.failed.push((operation, err)),
+            }
+        }
+    }
+
+    fn ask(
+        self,
+        editor: &Editor,
+        server: &Arc<Client>,
+        request: impl Future<Output = nelix_lsp::Result<Option<nelix_lsp::lsp::WorkspaceEdit>>>
+        + Send
+        + 'static,
+    ) -> Job {
+        let server = server.clone();
         let basis = editor.edit_basis(None);
-        return Ok(Some(followup(async move {
+        followup(async move {
             let reply = request.await;
             move |editor: &mut Editor| {
                 match reply {
@@ -53,35 +101,31 @@ fn next_step(
                     }
                     Err(err) => log::error!("no edits from {}: {err:?}", server.name()),
                 }
-                next_step(editor, operation, servers).unwrap_or_else(|err| {
-                    report(editor, err);
-                    None
-                })
+                self.advance(editor)
             }
-        })));
+        })
     }
 
-    if operation.try_quickly()? {
+    fn perform(mut self, operation: FileOperation) -> Job {
+        followup(async move {
+            let work = operation.clone();
+            let result = tokio::task::spawn_blocking(move || work.perform())
+                .await
+                .unwrap_or_else(|err| Err(io::Error::other(err)));
+            move |editor: &mut Editor| {
+                match result {
+                    Ok(()) => self.done(editor, operation),
+                    Err(err) => self.outcome.failed.push((operation, err)),
+                }
+                self.advance(editor)
+            }
+        })
+    }
+
+    fn done(&mut self, editor: &mut Editor, operation: FileOperation) {
         editor.file_operation_done(&operation);
-        return Ok(None);
+        self.outcome.done.push(operation);
     }
-    Ok(Some(followup(async move {
-        let work = operation.clone();
-        let result = tokio::task::spawn_blocking(move || work.perform())
-            .await
-            .unwrap_or_else(|err| Err(io::Error::other(err)));
-        move |editor: &mut Editor| {
-            match result {
-                Ok(()) => editor.file_operation_done(&operation),
-                Err(err) => report(editor, err),
-            }
-            None
-        }
-    })))
-}
-
-fn report(editor: &mut Editor, err: io::Error) {
-    editor.set_error(format!("Could not change the file: {err}"));
 }
 
 /// Quitting waits for the job, so that a file is never left half copied.

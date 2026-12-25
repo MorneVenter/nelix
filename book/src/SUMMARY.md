@@ -12,6 +12,7 @@
   - [Syntax aware motions](./syntax-aware-motions.md)
   - [Folding](./folding.md)
   - [Changes from other programs](./outside-changes.md)
+  - [File tree](./file-tree.md)
   - [Pickers](./pickers.md)
   - [Jumplist](./jumplist.md)
   - [Keymap](./keymap.md)

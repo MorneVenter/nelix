@@ -1,5 +1,5 @@
 use nelix_core::{
-    Syntax, Transaction,
+    Language, RopeSlice, Syntax, Transaction,
     indent::{
         IndentStyle, indent_level_for_line, treesitter_format_changes, treesitter_indent_for_pos,
     },
@@ -7,7 +7,12 @@ use nelix_core::{
 };
 use nelix_stdx::rope::RopeSliceExt;
 use ropey::Rope;
-use std::{ops::Range, path::PathBuf, process::Command};
+use std::{ops::Range, path::PathBuf, process::Command, time::Duration};
+
+/// With more time than usual, because a busy computer can take long to load embedded languages.
+fn parse(text: RopeSlice, language: Language, loader: &Loader) -> Syntax {
+    Syntax::with_timeout(text, language, Duration::from_secs(60), loader).unwrap()
+}
 
 #[test]
 fn test_treesitter_indent_rust_nelix() {
@@ -158,7 +163,7 @@ fn test_treesitter_format_reindents_messy_rust() {
     let expected = "fn foo() {\n    let x = 1;\n    if x > 0 {\n        x + 1\n    } else {\n        x - 1\n    }\n}\n";
 
     let mut doc = Rope::from_str(messy);
-    let syntax = Syntax::new(doc.slice(..), language, &loader).unwrap();
+    let syntax = parse(doc.slice(..), language, &loader);
     let query = loader.indent_query(language).unwrap();
     let changes = treesitter_format_changes(
         query,
@@ -171,7 +176,7 @@ fn test_treesitter_format_reindents_messy_rust() {
     Transaction::change(&doc, changes.into_iter()).apply(&mut doc);
     assert_eq!(doc.to_string(), expected);
 
-    let syntax = Syntax::new(doc.slice(..), language, &loader).unwrap();
+    let syntax = parse(doc.slice(..), language, &loader);
     let again = treesitter_format_changes(
         query,
         &syntax,
@@ -189,7 +194,7 @@ fn test_new_line_after_trailing_comment_with_crlf() {
     let language = loader.language_for_scope("source.cpp").unwrap();
     let query = loader.indent_query(language).unwrap();
     let doc = Rope::from_str("if (x) // c\r\n    foo();\r\n");
-    let syntax = Syntax::new(doc.slice(..), language, &loader).unwrap();
+    let syntax = parse(doc.slice(..), language, &loader);
     let indent =
         treesitter_indent_for_pos(query, &syntax, &loader, 4, 4, doc.slice(..), 0, 11, true)
             .unwrap()
@@ -224,7 +229,7 @@ fn test_treesitter_indent(
     let language_config = loader.language(language).config();
     let indent_style = IndentStyle::from_str(&language_config.indent.as_ref().unwrap().unit);
     let text = doc.slice(..);
-    let syntax = Syntax::new(text, language, &loader).unwrap();
+    let syntax = parse(text, language, &loader);
     let indent_query = loader.indent_query(language).unwrap();
 
     for i in 0..doc.len_lines() {

@@ -373,7 +373,7 @@ fn move_buffer_impl(
         .context("Scratch buffer cannot be moved. Use :write instead")?;
 
     // A bare file name has an empty parent, and `~` has to be expanded before it is checked.
-    let new_path = nelix_stdx::path::canonicalize(new_path);
+    let new_path = move_target(&old_path, &new_path);
     // if new_path is a directory, append the original file name
     // to move the file into that directory.
     let new_path = old_path
@@ -393,15 +393,24 @@ fn move_buffer_impl(
         }
     }
 
-    // A case-only rename on a case-insensitive filesystem names the same file, so compare
-    // file identity rather than paths.
-    if !options.force
-        && new_path.symlink_metadata().is_ok()
-        && !same_file::is_same_file(&old_path, &new_path).unwrap_or(false)
-    {
+    if !options.force && is_taken(&old_path, &new_path) {
         bail!("can't move file, destination exists (use :mv! to overwrite it)");
     }
 
-    let operation = FileOperation::r#move(&old_path, &new_path);
-    files::run_operation(cx, operation).context("Could not move file")
+    // What may not be replaced was found above.
+    let existing = if options.force {
+        Existing::Replace
+    } else {
+        Existing::Keep
+    };
+    let operation = FileOperation::r#move(&old_path, &new_path, existing);
+    let job = files::run_operations(cx.editor, [operation], |editor, outcome| {
+        for (_, err) in outcome.failed {
+            editor.set_error(format!("Could not move file: {err}"));
+        }
+    });
+    if let Some(job) = job {
+        cx.jobs.add(job);
+    }
+    Ok(())
 }

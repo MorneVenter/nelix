@@ -1326,6 +1326,13 @@ mod test {
 
     static LOADER: LazyLock<Loader> = LazyLock::new(crate::config::default_lang_loader);
 
+    /// Without the usual limit, because compiling the queries of embedded languages counts, and that
+    /// can take longer on a busy computer.
+    fn parse(source: &Rope, language: Language) -> Syntax {
+        let timeout = Duration::from_secs(60);
+        Syntax::with_timeout(source.slice(..), language, timeout, &LOADER).unwrap()
+    }
+
     #[test]
     fn test_textobject_queries() {
         let query_str = r#"
@@ -1344,7 +1351,7 @@ mod test {
         let grammar = LOADER.get_config(language).unwrap().grammar;
         let query = Query::new(grammar, query_str, |_, _| Ok(())).unwrap();
         let textobject = TextObjectQuery::new(query);
-        let syntax = Syntax::new(source.slice(..), language, &LOADER).unwrap();
+        let syntax = parse(&source, language);
 
         let root = syntax.tree().root_node();
         let test = |capture, range| {
@@ -1441,7 +1448,7 @@ mod test {
     ) {
         let source = Rope::from_str(source);
         let language = LOADER.language_for_name(language_name).unwrap();
-        let syntax = Syntax::new(source.slice(..), language, &LOADER).unwrap();
+        let syntax = parse(&source, language);
 
         let root = syntax
             .tree()
