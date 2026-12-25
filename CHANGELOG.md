@@ -46,6 +46,9 @@ Features:
 - Installed tools can be updated, rolled back and removed on the Languages page of the menu
 - A mistake in `config.toml` or `languages.toml` no longer turns off the whole file. Nelix leaves out the wrong value, names its line and offers to correct it
 
+- A new [documentation site](https://morneventer.github.io/nelix/), with a guide for the first hour, guides for people who come from Vim or Helix, and lists of all keys, commands and settings. It shows the latest release, and the development version is one click away
+- The tutorial, `nlx --tutor`, is rewritten. It is shorter, and has lessons for the file tree, folding and settings
+
 Commands:
 
 - `toggle_fold`, `fold_all` and `open_all_folds`
@@ -55,6 +58,7 @@ Commands:
 
 Usability improvements:
 
+- The descriptions of commands, settings and `nlx` options say more clearly what they do
 - Files open sooner, because syntax highlighting is prepared in the background
 - Typing in large files is much faster, and so is starting a new line
 - Files with very long lines, such as minified JavaScript, are usable
