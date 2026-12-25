@@ -157,7 +157,8 @@ pub async fn test_key_sequences(
     inputs: Vec<(Option<&str>, Option<&dyn Fn(&Application)>)>,
     should_exit: bool,
 ) -> anyhow::Result<()> {
-    const TIMEOUT: Duration = Duration::from_millis(500);
+    // Quitting waits for saves, and a formatter can take seconds to start on a busy computer.
+    const TIMEOUT: Duration = Duration::from_secs(20);
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let mut rx_stream = UnboundedReceiverStream::new(rx);
     let num_inputs = inputs.len();

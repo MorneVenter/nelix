@@ -22,7 +22,7 @@ cargo xtask bench target/release/nlx <baseline nlx>   # compare two
 ```
 
 Comparing takes about a minute. If something looks much slower (1.5 times and
-3 ms) it measures both up to twice more and keeps the best results, because
+3 ms) it measures both up to five times more and keeps the best results, because
 another program can slow a single run several times over. CI does this for every
 pull request, against the commit it is based on.
 

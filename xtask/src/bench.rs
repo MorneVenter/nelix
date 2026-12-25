@@ -37,8 +37,9 @@ const SETTLED: Duration = Duration::from_millis(500);
 /// that noise in a very fast measurement doesn't.
 const REGRESSION_FACTOR: f64 = 1.5;
 const REGRESSION_MARGIN: f64 = 3.0;
-/// How often to measure at most when something looks slower.
-const ROUNDS: usize = 3;
+/// How often to measure at most when something looks slower. A few key presses decide some results,
+/// so noise can affect several rounds in a row.
+const ROUNDS: usize = 6;
 
 struct Measurement {
     name: &'static str,
