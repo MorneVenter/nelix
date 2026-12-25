@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub(super) fn write_impl(
+fn write_impl(
     cx: &mut compositor::Context,
     path: Option<&str>,
     options: WriteOptions,
@@ -143,7 +143,7 @@ pub(super) fn insert_final_newline(doc: &mut Document, view_id: ViewId) {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct WriteOptions {
+struct WriteOptions {
     pub force: bool,
     pub auto_format: bool,
     pub code_actions: bool,
@@ -502,7 +502,7 @@ pub(super) fn force_write_all_quit(
 }
 
 /// Closes all views once everything is written, and then sets the exit code.
-pub(super) fn quit_all_impl(
+fn quit_all_impl(
     cx: &mut compositor::Context,
     force: bool,
     exit_code: Option<i32>,
@@ -582,4 +582,117 @@ pub(super) fn force_cquit(
         .and_then(|code| code.parse::<i32>().ok())
         .unwrap_or(1);
     quit_all_impl(cx, true, Some(exit_code))
+}
+
+pub(super) fn exit(
+    cx: &mut compositor::Context,
+    args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    if doc!(cx.editor).is_modified() {
+        write_impl(
+            cx,
+            args.first(),
+            WriteOptions {
+                force: false,
+                auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
+                code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
+            },
+        )?;
+    }
+    quit_impl(cx, false)
+}
+
+pub(super) fn force_exit(
+    cx: &mut compositor::Context,
+    args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    if doc!(cx.editor).is_modified() {
+        write_impl(
+            cx,
+            args.first(),
+            WriteOptions {
+                force: true,
+                auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
+                code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
+            },
+        )?;
+    }
+    quit_impl(cx, false)
+}
+
+pub(super) fn quit(
+    cx: &mut compositor::Context,
+    _args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    log::debug!("quitting...");
+
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    quit_impl(cx, false)
+}
+
+/// Closes the current view once everything is written.
+fn quit_impl(cx: &mut compositor::Context, force: bool) -> anyhow::Result<()> {
+    let view_id = view!(cx.editor).id;
+    cx.after_writes(move |cx| {
+        // last view and we have unsaved changes
+        if !force && cx.editor.tree.views().count() == 1 {
+            buffers_remaining_impl(cx.editor)?
+        }
+        if cx.editor.tree.contains(view_id) {
+            cx.editor.close(view_id);
+        }
+        Ok(())
+    })
+}
+
+pub(super) fn force_quit(
+    cx: &mut compositor::Context,
+    _args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    quit_impl(cx, true)
+}
+
+/// Update the [`Document`] if it has been modified.
+pub(super) fn update(
+    cx: &mut compositor::Context,
+    args: Args,
+    event: PromptEvent,
+) -> anyhow::Result<()> {
+    if event != PromptEvent::Validate {
+        return Ok(());
+    }
+
+    let (_view, doc) = current!(cx.editor);
+    if doc.is_modified() {
+        write_impl(
+            cx,
+            None,
+            WriteOptions {
+                force: false,
+                auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
+                code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
+            },
+        )
+    } else {
+        Ok(())
+    }
 }
