@@ -47,6 +47,9 @@ futures-util = { version = "0.3", features = ["std", "async-await"], default-fea
 slotmap.workspace = true
 
 chardetng = "1.0"
+# Notifications about changed files. There is no portable way to get them from std.
+notify = "9.0"
+ignore.workspace = true
 same-file = "1.0.1"
 
 serde = { version = "1.0", features = ["derive"] }

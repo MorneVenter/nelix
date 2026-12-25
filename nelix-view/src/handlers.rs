@@ -1,14 +1,16 @@
 use completion::{CompletionEvent, CompletionHandler};
 use nelix_event::send_blocking;
-use tokio::sync::mpsc::Sender;
+use open_files::OpenFilesEvent;
+use tokio::sync::mpsc::{Sender, UnboundedSender};
 
 use crate::handlers::lsp::SignatureHelpInvoked;
-use crate::{DocumentId, Editor, ViewId};
+use crate::{DocumentId, Editor, ViewId, file_watcher::FileWatcher};
 
 pub mod completion;
 pub mod dap;
 pub mod diagnostics;
 pub mod lsp;
+pub mod open_files;
 pub mod word_index;
 
 #[derive(Debug)]
@@ -28,6 +30,8 @@ pub struct Handlers {
     pub pull_diagnostics: Sender<lsp::PullDiagnosticsEvent>,
     pub pull_all_documents_diagnostics: Sender<lsp::PullAllDocumentsDiagnosticsEvent>,
     pub code_action_hint: Sender<lsp::CodeActionHintEvent>,
+    pub file_watcher: FileWatcher,
+    pub open_files: UnboundedSender<OpenFilesEvent>,
 }
 
 impl Handlers {

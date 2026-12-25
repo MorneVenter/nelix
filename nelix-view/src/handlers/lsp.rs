@@ -7,7 +7,11 @@ use crate::editor::Action;
 use crate::events::{
     DiagnosticsDidChange, DocumentDidChange, DocumentDidClose, LanguageServerInitialized,
 };
-use crate::{Document, DocumentId, Editor, ViewId, file_operations::FileOperation};
+use crate::{
+    Document, DocumentId, Editor, ViewId,
+    file_operations::FileOperation,
+    file_watcher::{ChangeKind, FileWatcher, Watch},
+};
 use nelix_core::Uri;
 use nelix_core::diagnostic::DiagnosticProvider;
 use nelix_event::register_hook;
@@ -31,6 +35,35 @@ pub enum SignatureHelpEvent {
     ReTrigger,
     Cancel,
     RequestComplete { open: bool },
+}
+
+/// Tells language servers about changes that other programs make to the files they asked about.
+pub(crate) fn watch_files(watcher: &FileWatcher, handler: &nelix_lsp::file_event::Handler) {
+    let mut folders = handler.watched_folders();
+    let handler = handler.downgrade();
+    let subscription = watcher.subscribe(move |changes| {
+        let changes = changes.paths.into_iter().map(|(path, kind)| {
+            let kind = match kind {
+                ChangeKind::Created => lsp::FileChangeType::CREATED,
+                ChangeKind::Changed => lsp::FileChangeType::CHANGED,
+                ChangeKind::Deleted => lsp::FileChangeType::DELETED,
+            };
+            (path, kind)
+        });
+        handler.files_changed_outside(changes.collect());
+    });
+    // Ends when the handler does.
+    tokio::spawn(async move {
+        while folders.changed().await.is_ok() {
+            let folders = folders.borrow_and_update().clone();
+            let watches = folders.into_iter().map(|folder| Watch {
+                folder,
+                recursive: true,
+                root: None,
+            });
+            subscription.watch(watches.collect());
+        }
+    });
 }
 
 pub struct PullDiagnosticsEvent {

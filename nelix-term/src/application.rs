@@ -9,7 +9,7 @@ use nelix_lsp::{
 use nelix_stdx::path::get_relative_path;
 use nelix_view::{
     Align, Editor, align_view,
-    document::{DocumentOpenError, DocumentSavedEventResult},
+    document::{ChangedOnDisk, DocumentOpenError, DocumentSavedEventResult},
     editor::{ConfigEvent, EditorEvent},
     graphics::Rect,
     theme,
@@ -29,7 +29,7 @@ use crate::{
     ui::{self, overlay::overlaid},
 };
 
-use log::{debug, error, info, warn};
+use log::{error, info, warn};
 use std::{
     io::{IsTerminal, stdin},
     path::Path,
@@ -659,31 +659,23 @@ impl Application {
         let doc_save_event = match doc_save_event {
             Ok(event) => event,
             Err(err) => {
-                self.editor.set_error(err.to_string());
+                if let Some(refused) = err.downcast_ref::<ChangedOnDisk>() {
+                    handlers::open_files::save_was_refused(&mut self.editor, refused);
+                } else {
+                    self.editor.set_error(err.to_string());
+                }
                 self.jobs.foreground.write_failed(err);
                 return;
             }
         };
 
-        let doc = match self.editor.document_mut(doc_save_event.doc_id) {
-            None => {
-                warn!(
-                    "received document saved event for non-existent doc id: {}",
-                    doc_save_event.doc_id
-                );
-
-                return;
-            }
-            Some(doc) => doc,
-        };
-
-        debug!(
-            "document {:?} saved with revision {}",
-            doc.path(),
-            doc_save_event.revision
-        );
-
-        doc.set_last_saved_revision(doc_save_event.revision, doc_save_event.save_time);
+        if !self.editor.document_saved(&doc_save_event) {
+            warn!(
+                "received document saved event for non-existent doc id: {}",
+                doc_save_event.doc_id
+            );
+            return;
+        }
 
         let lines = doc_save_event.text.len_lines();
         let size = doc_save_event.text.len_bytes();
@@ -715,8 +707,6 @@ impl Application {
             Size::HumanReadable(size, SUFFIX[i])
         };
 
-        self.editor
-            .set_doc_path(doc_save_event.doc_id, &doc_save_event.path);
         self.editor.set_status(format!(
             "'{}' written, {lines}L {size}",
             get_relative_path(&doc_save_event.path).to_string_lossy(),

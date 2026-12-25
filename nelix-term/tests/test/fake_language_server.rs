@@ -11,6 +11,8 @@
 //! - `diagnostics`: with an edit, and each opened file gets a diagnostic
 //! - `prefixed`: with an edit, and the completion is `$some-name`
 //! - `slow-start`: with an edit, and the server isn't initialized before the release file exists
+//! - `watch`: with an edit, and the server asks for changes to `*.watched` files around the first
+//!   opened file. It adds a line to `<release file>.changed` for each: the kind of change and URI
 //!
 //! It adds a line to `<release file>.opened` for each file that is opened: its process, version and
 //! URI.
@@ -31,6 +33,7 @@ fn main() -> io::Result<()> {
     let mut reply = args.next().expect("the kind of reply");
 
     let mut completions = 0;
+    let mut watching = false;
     let mut stdin = io::stdin().lock();
     while let Some(message) = read(&mut stdin)? {
         let (Some(method), id) = (message["method"].as_str(), &message["id"]) else {
@@ -54,6 +57,32 @@ fn main() -> io::Result<()> {
                     "method": "textDocument/publishDiagnostics",
                     "params": { "uri": uri, "diagnostics": diagnostics },
                 }))?;
+            }
+        }
+        if method == "textDocument/didOpen" && reply == "watch" && !watching {
+            watching = true;
+            let uri = message["params"]["textDocument"]["uri"].as_str();
+            let folder = uri.and_then(|uri| uri.rsplit_once('/')).unwrap_or_default();
+            let pattern = json!({ "baseUri": folder.0, "pattern": "**/*.watched" });
+            let options = json!({ "watchers": [{ "globPattern": pattern }] });
+            let registration = json!({
+                "id": "watch",
+                "method": "workspace/didChangeWatchedFiles",
+                "registerOptions": options,
+            });
+            send(json!({
+                "id": 1,
+                "method": "client/registerCapability",
+                "params": { "registrations": [registration] },
+            }))?;
+        }
+        if method == "workspace/didChangeWatchedFiles" {
+            let log = release.with_extension("changed");
+            let mut log = File::options().create(true).append(true).open(log)?;
+            let changes = message["params"]["changes"].as_array();
+            for change in changes.into_iter().flatten() {
+                let uri = change["uri"].as_str().unwrap_or_default();
+                log.write_all(format!("{} {uri}\n", change["type"]).as_bytes())?;
             }
         }
         if method == "initialize" && reply == "slow-start" {

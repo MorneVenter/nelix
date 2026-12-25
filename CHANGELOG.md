@@ -36,6 +36,9 @@ Breaking changes:
 Features:
 
 - Code folding: `zf` closes and opens the fold at the cursor, `zF` closes all folds and `zO` opens them. Marks in the gutter show what can fold and can be clicked. 15 popular languages fold by syntax, and others by indentation
+- Open files follow changes that other programs make. Unsaved changes are never overwritten: the file is marked `[conflict]`, and `:w` lets you compare the versions and choose one. Files that are gone are marked `[deleted]` and stay open
+- The change marks in the gutter and the branch name follow git commands that you run elsewhere
+- Language servers hear about files that other programs change
 
 Commands:
 

@@ -2,6 +2,8 @@
 
 use super::*;
 
+use nelix_view::document::DiskStatus;
+
 fn write_impl(
     cx: &mut compositor::Context,
     path: Option<&str>,
@@ -311,6 +313,8 @@ pub(in crate::commands) fn buffers_remaining_impl(editor: &mut Editor) -> anyhow
 #[derive(Debug, Clone, Copy)]
 pub struct WriteAllOptions {
     pub force: bool,
+    /// The user didn't ask for it, so files that other programs changed or deleted are left alone.
+    pub automatic: bool,
     pub write_scratch: bool,
     pub auto_format: bool,
     pub code_actions: bool,
@@ -331,7 +335,7 @@ pub fn write_all_impl(
         .into_iter()
         .filter_map(|id| {
             let doc = doc!(cx.editor, &id);
-            if !doc.is_modified() {
+            if !doc.is_modified() || options.automatic && doc.disk_status() != DiskStatus::InStep {
                 return None;
             }
             if doc.path().is_none() {
@@ -409,6 +413,8 @@ pub fn write_all_impl(
 
         if let Some(job) = job {
             cx.jobs.add(job);
+        } else if options.automatic {
+            cx.editor.save_automatically(doc_id)?;
         } else {
             cx.editor.save::<PathBuf>(doc_id, None, force)?;
         }
@@ -434,6 +440,7 @@ pub(super) fn write_all(
         cx,
         WriteAllOptions {
             force: false,
+            automatic: false,
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
@@ -454,6 +461,7 @@ pub(super) fn force_write_all(
         cx,
         WriteAllOptions {
             force: true,
+            automatic: false,
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
@@ -473,6 +481,7 @@ pub(super) fn write_all_quit(
         cx,
         WriteAllOptions {
             force: false,
+            automatic: false,
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),
@@ -493,6 +502,7 @@ pub(super) fn force_write_all_quit(
         cx,
         WriteAllOptions {
             force: true,
+            automatic: false,
             write_scratch: true,
             auto_format: !args.has_flag(WRITE_NO_FORMAT_FLAG.name),
             code_actions: !args.has_flag(WRITE_NO_CODE_ACTIONS_FLAG.name),

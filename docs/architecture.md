@@ -114,6 +114,19 @@ blocking thread, and then `Editor::file_operation_done` updates the open
 documents and tells the servers. None of it runs on the main thread, except what
 finishes at once. Use it for every change to files other than saving.
 
+`FileWatcher` (`file_watcher.rs`) tells about changes that other programs make.
+Subscribers name the folders they care about, and get the changes in batches once
+things calm down. It is in `Handlers`, so any feature can subscribe. Some file
+systems send no notifications, so don't rely on it alone for anything that must
+not be missed.
+
+`DiskFile` (`document/disk.rs`) remembers the contents of a document's file as the
+editor last read or wrote them. Comparing with these tells an outside change from
+a new timestamp or the editor's own save. A document shares it with the tasks that
+save and check the file, which take turns. `nelix-term/src/handlers/open_files.rs`
+runs the checks when the watcher reports something, when the terminal gains focus
+and every few seconds, and `Editor::follow_disk` applies what they find.
+
 `Info` is the autoinfo box that shows hints when awaiting another key with bindings
 like `g` and `m`. It is attached to the viewport as a whole.
 

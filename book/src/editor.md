@@ -197,7 +197,8 @@ name = "rust"
 ### `[editor.auto-save]` Section
 
 Control auto save behavior. `auto-save = true` in the `[editor]` section is a
-short form that sets only `focus-lost`.
+short form that sets only `focus-lost`. Auto-save leaves files alone that
+[another program changed](./outside-changes.md).
 
 {{#include ./generated/settings.md:auto-save}}
 

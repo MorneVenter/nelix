@@ -27,6 +27,7 @@ mod test {
     mod commands;
     mod completion;
     mod crashes;
+    mod external_changes;
     mod folding;
     mod language_server;
     mod mappings;

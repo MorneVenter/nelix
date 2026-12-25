@@ -247,3 +247,40 @@ fn packs_of_version_3_can_be_read() {
 
     assert_eq!(git::get_diff_base(&file, true).unwrap(), b"one\n");
 }
+
+/// The files that are watched have to change with each command that moves to another commit.
+#[test]
+fn head_files_change_with_the_commit() {
+    use nelix_stdx::FileStamp;
+
+    let temp_git = empty_git_repo();
+    let repo = nelix_stdx::path::canonicalize(temp_git.path().canonicalize().unwrap());
+    let file = repo.join("file.txt");
+    std::fs::write(&file, "one").unwrap();
+    create_commit(&repo, true);
+    let stamps = || -> Vec<_> {
+        let files = git::get_head_files(&file, true).unwrap();
+        let stamps = files.iter().map(|file| FileStamp::of(file));
+        files.iter().cloned().zip(stamps).collect()
+    };
+
+    let mut before = stamps();
+    let mut run = |args: &str| {
+        exec_git_cmd(args, &repo);
+        let after = stamps();
+        assert_ne!(before, after, "`git {args}`");
+        before = after;
+    };
+    run("commit --allow-empty -m message");
+    run("checkout -b feature/nested");
+    run("commit --allow-empty -m message");
+    run("pack-refs --all");
+    run("reset --hard HEAD~1");
+    run("checkout --detach");
+
+    let linked = repo.join("linked");
+    exec_git_cmd("worktree add linked main", &repo);
+    let files = git::get_head_files(&linked.join("file.txt"), true).unwrap();
+    assert!(files[0].exists() && files[0] != repo.join(".git").join("HEAD"));
+    assert!(files.contains(&repo.join(".git").join("refs").join("heads").join("main")));
+}
