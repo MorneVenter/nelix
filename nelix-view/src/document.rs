@@ -8,7 +8,7 @@ use nelix_core::folding::ClosedFolds;
 use nelix_core::snippets::{ActiveSnippet, SnippetRenderCtx};
 use nelix_core::text_annotations::Overlay;
 use nelix_event::TaskController;
-use nelix_stdx::faccess::readonly;
+use nelix_stdx::{FileStamp, faccess::readonly};
 use nelix_vcs::{DiffHandle, DiffProviderRegistry};
 use std::sync::OnceLock;
 use thiserror;
@@ -19,10 +19,9 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
-use std::time::SystemTime;
 
 use nelix_core::{
-    ChangeSet, Diagnostic, LineEnding, Range, Rope, Selection, Syntax,
+    ChangeSet, Diagnostic, LineEnding, Range, Rope, Selection, Syntax, Transaction,
     editor_config::EditorConfig,
     encoding,
     history::{History, State},
@@ -38,6 +37,7 @@ use crate::{
 
 mod annotations;
 mod diagnostics;
+mod disk;
 mod folds;
 mod formatting;
 mod history;
@@ -51,13 +51,16 @@ pub use annotations::{
     DocumentColorSwatches, DocumentHighlights, DocumentInlayHints, DocumentInlayHintsId,
     DocumentLink,
 };
+pub use disk::{ChangedOnDisk, DiskChange, DiskContents, DiskFile, DiskStatus, Followed};
 pub use folds::FoldsSnapshot;
 pub use formatting::FormatterError;
 pub use history::SavePoint;
 pub use mode::Mode;
 use parsing::DocumentSyntax;
 pub use parsing::RecentSyntax;
-pub use saving::{DocumentSavedEvent, DocumentSavedEventFuture, DocumentSavedEventResult};
+pub use saving::{
+    DocumentSavedEvent, DocumentSavedEventFuture, DocumentSavedEventResult, SaveMode,
+};
 pub use transcoding::{from_reader, read_to_string, to_writer};
 
 const DEFAULT_INDENT: IndentStyle = IndentStyle::Tabs;
@@ -134,9 +137,7 @@ pub struct Document {
 
     savepoints: Vec<Weak<SavePoint>>,
 
-    // Last time we wrote to the file. This will carry the time the file was last opened if there
-    // were no saves.
-    last_saved_time: SystemTime,
+    disk: Arc<DiskFile>,
 
     last_saved_revision: usize,
     version: i32, // should be usize?
@@ -193,7 +194,7 @@ impl fmt::Debug for Document {
             .field("changes", &self.changes)
             .field("old_state", &self.old_state)
             // .field("history", &self.history)
-            .field("last_saved_time", &self.last_saved_time)
+            .field("disk", &self.disk)
             .field("last_saved_revision", &self.last_saved_revision)
             .field("version", &self.version)
             .field("modified_since_accessed", &self.modified_since_accessed)
@@ -225,8 +226,10 @@ impl Document {
         let line_ending = config.load().default_line_ending.into();
         let changes = ChangeSet::new(text.slice(..));
         let old_state = None;
+        let disk = DiskFile::new(None, text.clone(), encoding);
 
         Self {
+            disk,
             id: DocumentId::default(),
             active_snippet: None,
             path: None,
@@ -253,7 +256,6 @@ impl Document {
             version: 0,
             history: Cell::new(History::default()),
             savepoints: Vec::new(),
-            last_saved_time: SystemTime::now(),
             last_saved_revision: 0,
             modified_since_accessed: false,
             language_servers: HashMap::new(),
@@ -307,8 +309,11 @@ impl Document {
         };
         encoding = encoding.or(editor_config.encoding);
 
+        let mut stamp = None;
         // Open the file if it exists, otherwise assume it is a new file (and thus empty).
         let (rope, encoding, has_bom, lossy_decode) = if path.exists() {
+            // The stamp must not be newer than the text, or a change in between would go unnoticed.
+            stamp = FileStamp::of(path);
             let mut file = std::fs::File::open(path)?;
             from_reader(&mut file, encoding)?
         } else {
@@ -325,6 +330,7 @@ impl Document {
 
         // set the path and try detecting the language
         doc.set_path(Some(path));
+        doc.disk.set_known(stamp, doc.text.clone(), encoding);
         if detect_language {
             doc.detect_language(&loader);
         }
@@ -393,29 +399,41 @@ impl Document {
         // Once we have a valid path we check if its readonly status has changed
         self.detect_readonly();
 
-        let mut file = std::fs::File::open(&path)?;
-        let (rope, _, has_bom, lossy_decode) = from_reader(&mut file, Some(encoding))?;
-        self.has_bom = has_bom;
-        self.lossy_decode = lossy_decode;
+        let Some(contents) = DiskContents::read(&path, encoding)? else {
+            bail!("can't find file to reload from {:?}", self.display_name());
+        };
+        let changes = nelix_core::diff::compare_ropes(self.text(), &contents.text);
+        self.replace_with(view, contents, &changes);
 
-        // Calculate the difference between the buffer and source text, and apply it.
-        // This is not considered a modification of the contents of the file regardless
-        // of the encoding.
-        let transaction = nelix_core::diff::compare_ropes(self.text(), &rope);
-        self.apply(&transaction, view.id);
+        self.set_version_control(
+            provider_registry.get_diff_base(&path, trust_full),
+            provider_registry.get_current_head_name(&path, trust_full),
+        );
+
+        Ok(())
+    }
+
+    /// Replaces the text with the contents of the file. This doesn't count as a modification,
+    /// regardless of the encoding.
+    fn replace_with(&mut self, view: &mut View, contents: DiskContents, changes: &Transaction) {
+        self.apply(changes, view.id);
         self.append_changes_to_history(view);
         self.reset_modified();
-        self.pickup_last_saved_time();
+        self.in_step_with(contents);
         self.detect_indent_and_line_ending();
+    }
 
-        match provider_registry.get_diff_base(&path, trust_full) {
+    /// Sets what the version control system says about the file.
+    pub fn set_version_control(
+        &mut self,
+        diff_base: Option<Vec<u8>>,
+        head: Option<Arc<ArcSwap<Box<str>>>>,
+    ) {
+        match diff_base {
             Some(diff_base) => self.set_diff_base(diff_base),
             None => self.diff_handle = None,
         }
-
-        self.version_control_head = provider_registry.get_current_head_name(&path, trust_full);
-
-        Ok(())
+        self.version_control_head = head;
     }
 
     /// Sets the [`Document`]'s encoding with the encoding correspondent to `label`.
@@ -450,7 +468,8 @@ impl Document {
         self.path = path;
 
         self.detect_readonly();
-        self.pickup_last_saved_time();
+        let stamp = self.path.as_deref().and_then(FileStamp::of);
+        self.disk = DiskFile::new(stamp, self.disk.text(), self.encoding);
     }
 
     /// Select text within the [`Document`]. This opens the folds that hide a cursor or an end of

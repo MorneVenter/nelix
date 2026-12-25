@@ -4,16 +4,21 @@ use std::{
     future::Future,
     io,
     path::{Path, PathBuf},
-    time::SystemTime,
 };
 
-use anyhow::bail;
+use anyhow::{Context, bail};
 use arc_swap::access::DynAccess;
 use futures_util::future::BoxFuture;
-use nelix_core::{Rope, encoding};
-use nelix_stdx::faccess::{copy_metadata, readonly};
+use nelix_core::{
+    Rope,
+    encoding::{self, Encoding},
+};
+use nelix_stdx::{
+    FileStamp,
+    faccess::{copy_metadata, readonly},
+};
 
-use super::{Document, to_writer};
+use super::{ChangedOnDisk, Document, to_writer};
 use crate::DocumentId;
 
 /// Whether the file is in a directory for temporary files, where other programs hand over files
@@ -29,7 +34,8 @@ fn is_temporary(path: &Path) -> bool {
 #[derive(Debug, Clone)]
 pub struct DocumentSavedEvent {
     pub revision: usize,
-    pub save_time: SystemTime,
+    pub stamp: Option<FileStamp>,
+    pub encoding: &'static Encoding,
     pub doc_id: DocumentId,
     pub path: PathBuf,
     pub text: Rope,
@@ -39,17 +45,27 @@ pub type DocumentSavedEventResult = Result<DocumentSavedEvent, anyhow::Error>;
 
 pub type DocumentSavedEventFuture = BoxFuture<'static, DocumentSavedEventResult>;
 
+/// How a save treats changes that other programs made to the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveMode {
+    /// The editor saves by itself. Neither overwrites changes nor brings back a deleted file.
+    Automatic,
+    /// Doesn't overwrite changes.
+    Careful,
+    Force,
+}
+
 impl Document {
     pub fn save<P: Into<PathBuf>>(
         &mut self,
         path: Option<P>,
-        force: bool,
+        mode: SaveMode,
     ) -> Result<
         impl Future<Output = Result<DocumentSavedEvent, anyhow::Error>> + 'static + Send,
         anyhow::Error,
     > {
         let path = path.map(|path| path.into());
-        self.save_impl(path, force)
+        self.save_impl(path, mode)
 
         // futures_util::future::Ready<_>,
     }
@@ -59,7 +75,7 @@ impl Document {
     fn save_impl(
         &mut self,
         path: Option<PathBuf>,
-        force: bool,
+        mode: SaveMode,
     ) -> Result<
         impl Future<Output = Result<DocumentSavedEvent, anyhow::Error>> + 'static + Send,
         anyhow::Error,
@@ -68,6 +84,8 @@ impl Document {
             "submitting save of doc '{:?}'",
             self.path().map(|path| path.to_string_lossy())
         );
+
+        let force = mode == SaveMode::Force;
 
         // we clone and move text + path into the future so that we asynchronously save the current
         // state without blocking any further edits.
@@ -99,12 +117,17 @@ impl Document {
         let atomic_save = self.config.load().atomic_save;
 
         let encoding_with_bom_info = (self.encoding, self.has_bom);
-        let check_mtime = !force && self.path.as_ref() == Some(&path);
-        let last_saved_time = self.last_saved_time;
+        // Saving to another path says nothing about the current file.
+        let disk = (self.path.as_ref() == Some(&path)).then(|| self.disk.clone());
+        let name = self.display_name().into_owned();
 
         // We encode the file according to the `Document`'s encoding.
         let future = async move {
             use tokio::fs;
+            let _access = match &disk {
+                Some(disk) => Some(disk.access().await),
+                None => None,
+            };
             // Find unmappable characters before the file is truncated. UTF-8 and UTF-16 can
             // encode any character.
             if encoding_with_bom_info.0.output_encoding() != encoding::UTF_8 {
@@ -123,12 +146,18 @@ impl Document {
             }
 
             // Protect against overwriting changes made externally
-            if check_mtime
-                && let Ok(metadata) = fs::metadata(&path).await
-                && let Ok(mtime) = metadata.modified()
-                && last_saved_time < mtime
-            {
-                bail!("file modified by an external process, use :w! to overwrite");
+            if let Some(disk) = disk.clone().filter(|_| !force) {
+                let automatic = mode == SaveMode::Automatic;
+                let path = path.clone();
+                let changed =
+                    tokio::task::spawn_blocking(move || disk.is_changed(&path, automatic)).await?;
+                if changed.context("can't tell whether another program changed the file")? {
+                    bail!(ChangedOnDisk {
+                        doc_id,
+                        name,
+                        automatic,
+                    });
+                }
             }
             let write_path = tokio::fs::read_link(&path)
                 .await
@@ -217,11 +246,6 @@ impl Document {
             }
             .await;
 
-            let save_time = match fs::metadata(&write_path).await {
-                Ok(metadata) => metadata.modified().unwrap_or(SystemTime::now()),
-                Err(_) => SystemTime::now(),
-            };
-
             if let Some(backup) = backup {
                 if must_copy {
                     let mut delete = true;
@@ -258,9 +282,19 @@ impl Document {
 
             write_result?;
 
+            // Only now, because copying the metadata changes it.
+            let stamp = fs::metadata(&path)
+                .await
+                .ok()
+                .map(|it| FileStamp::from(&it));
+            if let Some(disk) = &disk {
+                disk.set_known(stamp, text.clone(), encoding_with_bom_info.0);
+            }
+
             let event = DocumentSavedEvent {
                 revision: current_rev,
-                save_time,
+                stamp,
+                encoding: encoding_with_bom_info.0,
                 doc_id,
                 path,
                 text: text.clone(),
@@ -279,31 +313,6 @@ impl Document {
         };
 
         Ok(future)
-    }
-
-    pub fn pickup_last_saved_time(&mut self) {
-        self.last_saved_time = match self.path() {
-            Some(path) => match path.metadata() {
-                Ok(metadata) => match metadata.modified() {
-                    Ok(mtime) => mtime,
-                    Err(err) => {
-                        log::debug!(
-                            "Could not fetch file system's mtime, falling back to current system time: {}",
-                            err
-                        );
-                        SystemTime::now()
-                    }
-                },
-                Err(err) => {
-                    log::debug!(
-                        "Could not fetch file system's mtime, falling back to current system time: {}",
-                        err
-                    );
-                    SystemTime::now()
-                }
-            },
-            None => SystemTime::now(),
-        };
     }
 
     /// If there are unsaved modifications.
@@ -328,16 +337,15 @@ impl Document {
         self.last_saved_revision = current_revision;
     }
 
-    /// Set the document's latest saved revision to the given one.
-    pub fn set_last_saved_revision(&mut self, rev: usize, save_time: SystemTime) {
+    /// Notes that a save has succeeded.
+    pub(crate) fn mark_saved(&mut self, event: &DocumentSavedEvent) {
         log::debug!(
             "doc {} revision updated {} -> {}",
             self.id,
             self.last_saved_revision,
-            rev
+            event.revision
         );
-        self.last_saved_revision = rev;
-        self.last_saved_time = save_time;
+        self.last_saved_revision = event.revision;
         self.lossy_decode = false;
     }
 

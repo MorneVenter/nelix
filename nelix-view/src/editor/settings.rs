@@ -191,7 +191,7 @@ pub const STATUSLINE_ELEMENTS: &[Choice] = &[
     ),
     choice(
         "file-modification-indicator",
-        "The indicator to show whether the file is modified (a `[+]` appears when there are unsaved changes)",
+        "The indicator to show whether the file is modified (`[+]` for unsaved changes, `[conflict]` if another program changed the file too, `[deleted]` if the file is gone)",
     ),
     choice(
         "file-encoding",

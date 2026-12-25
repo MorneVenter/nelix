@@ -1,12 +1,16 @@
 use crate::{
     Document, DocumentId, View, ViewId,
     document::{
-        DocumentOpenError, DocumentSavedEventFuture, DocumentSavedEventResult, FoldsSnapshot, Mode,
-        SavePoint,
+        DocumentOpenError, DocumentSavedEvent, DocumentSavedEventFuture, DocumentSavedEventResult,
+        FoldsSnapshot, Mode, SaveMode, SavePoint,
     },
     events::{DocumentDidClose, DocumentDidOpen, DocumentFocusLost},
     graphics::{CursorKind, Rect},
-    handlers::{Handlers, dap::DebuggerReply},
+    handlers::{
+        self, Handlers,
+        dap::DebuggerReply,
+        open_files::{OpenFile, OpenFilesEvent},
+    },
     info::Info,
     input::KeyEvent,
     register::Registers,
@@ -44,7 +48,7 @@ use anyhow::{Error, anyhow, bail};
 
 pub use nelix_core::diagnostic::Severity;
 use nelix_core::{
-    Change, Position, Range, Selection, Uri,
+    Change, Position, Range, Rope, Selection, Uri,
     auto_pairs::AutoPairs,
     diagnostic::DiagnosticProvider,
     syntax::{self, config::LanguageServerFeature},
@@ -235,6 +239,7 @@ impl Editor {
         workspace_trust: WorkspaceTrust,
     ) -> Self {
         let language_servers = nelix_lsp::Registry::new(syn_loader.clone());
+        handlers::lsp::watch_files(&handlers.file_watcher, &language_servers.file_event_handler);
         let conf = config.load();
         let auto_pairs = (&conf.auto_pairs).into();
 
@@ -445,6 +450,39 @@ impl Editor {
         self.launch_language_servers(doc_id)
     }
 
+    /// Notes that a document was saved. Returns false if it is closed already.
+    pub fn document_saved(&mut self, event: &DocumentSavedEvent) -> bool {
+        let Some(doc) = self.document_mut(event.doc_id) else {
+            return false;
+        };
+        doc.mark_saved(event);
+        if doc.path() != Some(&event.path) {
+            self.set_doc_path(event.doc_id, &event.path);
+            let disk = doc!(self, &event.doc_id).disk_file();
+            disk.set_known(event.stamp, event.text.clone(), event.encoding);
+        }
+        true
+    }
+
+    /// Has the file of a document checked for changes by other programs from now on.
+    fn follow_file(&self, doc_id: DocumentId) {
+        let doc = doc!(self, &doc_id);
+        let Some(path) = doc.path() else {
+            return;
+        };
+        let file = OpenFile {
+            doc: doc_id,
+            path: path.to_owned(),
+            disk: doc.disk_file().clone(),
+            root: doc.workspace_root().to_owned(),
+            trust_full: self
+                .workspace_trust
+                .query(doc.workspace_root(), TrustQuery::Git)
+                .is_trusted(),
+        };
+        let _ = self.handlers.open_files.send(OpenFilesEvent::Opened(file));
+    }
+
     pub fn set_doc_path(&mut self, doc_id: DocumentId, path: &Path) {
         let doc = doc_mut!(self, &doc_id);
         let old_path = doc.path();
@@ -467,6 +505,7 @@ impl Editor {
         doc.language_servers.clear();
         doc.set_path(Some(path));
         doc.detect_editor_config();
+        self.follow_file(doc_id);
         self.refresh_doc_language(doc_id)
     }
 
@@ -765,6 +804,15 @@ impl Editor {
         )
     }
 
+    /// Shows text that doesn't have a file. It counts as saved, so it can be closed right away.
+    pub fn show_text(&mut self, text: Rope, language: &str, action: Action) -> DocumentId {
+        let mut doc = Document::from(text, None, self.config.clone(), self.syn_loader.clone());
+        if let Err(err) = doc.set_language_by_language_id(language, &self.syn_loader.load()) {
+            log::warn!("no highlighting: {err}");
+        }
+        self.new_file_from_document(action, doc)
+    }
+
     pub fn new_file_from_stdin(&mut self, action: Action) -> Result<DocumentId, Error> {
         let (stdin, encoding, has_bom) = crate::document::read_to_string(&mut stdin(), None)?;
         let doc = Document::from(
@@ -821,6 +869,7 @@ impl Editor {
             );
 
             let id = self.new_document(doc);
+            self.follow_file(id);
             self.launch_language_servers(id);
 
             nelix_event::dispatch(DocumentDidOpen {
@@ -856,6 +905,10 @@ impl Editor {
 
         // This will also disallow any follow-up writes
         self.saves.remove(&doc_id);
+        let _ = self
+            .handlers
+            .open_files
+            .send(OpenFilesEvent::Closed(doc_id));
 
         enum Action {
             Close(ViewId),
@@ -930,15 +983,32 @@ impl Editor {
         path: Option<P>,
         force: bool,
     ) -> anyhow::Result<()> {
+        let mode = if force {
+            SaveMode::Force
+        } else {
+            SaveMode::Careful
+        };
+        self.save_with(doc_id, path.map(Into::into), mode)
+    }
+
+    /// Saves without being asked to, which leaves alone what other programs did to the file.
+    pub fn save_automatically(&mut self, doc_id: DocumentId) -> anyhow::Result<()> {
+        self.save_with(doc_id, None, SaveMode::Automatic)
+    }
+
+    fn save_with(
+        &mut self,
+        doc_id: DocumentId,
+        path: Option<PathBuf>,
+        mode: SaveMode,
+    ) -> anyhow::Result<()> {
         // convert a channel of futures to pipe into main queue one by one
         // via stream.then() ? then push into main future
 
-        let path = path.map(|path| path.into());
         let doc = doc_mut!(self, &doc_id);
-        let doc_save_future = doc.save(path, force)?;
+        let doc_save_future = doc.save(path, mode)?;
 
-        // When a file is written to, notify the file event handler.
-        // Note: This can be removed once proper file watching is implemented.
+        // Language servers hear of it at once, and also where watching files doesn't work.
         let handler = self.language_servers.file_event_handler.clone();
         let future = async move {
             let res = doc_save_future.await;
@@ -1236,11 +1306,7 @@ impl Editor {
                     }
                 };
 
-                // The document can be closed already.
-                if let Some(doc) = self.document_mut(save_event.doc_id) {
-                    doc.set_last_saved_revision(save_event.revision, save_event.save_time);
-                    self.set_doc_path(save_event.doc_id, &save_event.path);
-                }
+                self.document_saved(&save_event);
             }
         }
 

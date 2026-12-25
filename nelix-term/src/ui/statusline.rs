@@ -479,11 +479,8 @@ fn render_file_modification_indicator<'a, F>(context: &mut RenderContext<'a>, wr
 where
     F: Fn(&mut RenderContext<'a>, Span<'a>) + Copy,
 {
-    let title = if context.doc.is_modified() {
-        "[+]"
-    } else {
-        "   "
-    };
+    // Padded to avoid shifting other elements with the first change.
+    let title = format!("{:3}", context.doc.disk_mark());
 
     write(context, title.into());
 }

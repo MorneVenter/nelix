@@ -10,6 +10,7 @@ use crate::handlers::auto_save::AutoSaveHandler;
 use crate::handlers::diagnostics::PullDiagnosticsHandler;
 use crate::handlers::signature_help::SignatureHelpHandler;
 
+use nelix_view::file_watcher::FileWatcher;
 pub use nelix_view::handlers::{Handlers, word_index};
 
 use self::document_colors::DocumentColorsHandler;
@@ -22,6 +23,7 @@ pub mod diagnostics;
 mod document_colors;
 mod document_highlight;
 mod document_links;
+pub mod open_files;
 mod prompt;
 mod signature_help;
 mod snippet;
@@ -40,6 +42,9 @@ pub fn setup(config: Arc<ArcSwap<Config>>) -> Handlers {
     let pull_diagnostics = PullDiagnosticsHandler::default().spawn();
     let pull_all_documents_diagnostics = PullAllDocumentsDiagnosticHandler::default().spawn();
 
+    let file_watcher = FileWatcher::spawn();
+    let open_files = open_files::spawn(&file_watcher);
+
     let handlers = Handlers {
         completions: nelix_view::handlers::completion::CompletionHandler::new(event_tx),
         signature_hints,
@@ -50,6 +55,8 @@ pub fn setup(config: Arc<ArcSwap<Config>>) -> Handlers {
         pull_diagnostics,
         pull_all_documents_diagnostics,
         code_action_hint,
+        file_watcher,
+        open_files,
     };
 
     nelix_view::handlers::register_hooks(&handlers);

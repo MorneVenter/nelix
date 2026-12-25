@@ -116,7 +116,7 @@ select the whole file:
 
 reload a file from disk:
 * vim: `:e<ret>`
-* nelix: `:reload<ret>` (or `:reload-all<ret>` to reload all the buffers without unsaved changes)
+* nelix: files without unsaved changes [reload by themselves](./outside-changes.md). `:reload<ret>` also discards unsaved changes
 
 run shell command:
 * vim: `:!command`

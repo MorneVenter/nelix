@@ -615,3 +615,42 @@ async fn a_completion_replaces_the_prefix_that_it_repeats() -> anyhow::Result<()
     server.wait_for_text("import\n$some-name\n").await;
     server.close().await
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn servers_are_told_what_other_programs_change() -> anyhow::Result<()> {
+    let mut server = SlowServer::start("text\n", "watch").await?;
+    let folder = server.path.with_file_name("folder");
+    std::fs::create_dir(&folder)?;
+    let file = folder.join("some.watched");
+    let log = server.dir.path().join("release.changed");
+    let changes = move || std::fs::read_to_string(&log).unwrap_or_default();
+
+    // The server may only ask for it after the first of these.
+    let started = Instant::now();
+    while changes().is_empty() {
+        assert!(started.elapsed() < PATIENCE);
+        std::fs::write(&file, format!("{started:?}{:?}", started.elapsed()))?;
+        std::fs::write(folder.join("some.other"), "")?;
+        server.run_for_a_while().await;
+    }
+    assert!(!changes().contains("other"), "{}", changes());
+
+    let count = changes().lines().count();
+    std::fs::remove_file(&file)?;
+    server
+        .wait_until(|_| changes().lines().count() > count)
+        .await;
+    let deleted = format!("3 {}", uri(&file));
+    assert_eq!(changes().lines().last(), Some(deleted.as_str()));
+
+    // What the editor saves is reported once.
+    let count = changes().lines().count();
+    let open = format!(":o {}<ret>ix<esc>:w<ret>", file.display());
+    server.press(&open).await?;
+    server
+        .wait_until(|_| changes().lines().count() > count)
+        .await;
+    server.run_for_a_while().await;
+    assert_eq!(changes().lines().count(), count + 1, "{}", changes());
+    server.close().await
+}

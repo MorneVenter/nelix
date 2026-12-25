@@ -9,6 +9,7 @@ use crate::{
 };
 
 use nelix_core::{Position, unicode::width::UnicodeWidthStr};
+use nelix_view::handlers::open_files::OpenFilesEvent;
 use nelix_view::{
     Editor, ViewId,
     document::Mode,
@@ -573,12 +574,15 @@ impl Component for EditorView {
             Event::IdleTimeout => self.handle_idle_timeout(&mut cx),
             Event::FocusGained => {
                 self.terminal_focused = true;
+                let open_files = &context.editor.handlers.open_files;
+                let _ = open_files.send(OpenFilesEvent::FocusGained);
                 EventResult::Consumed(None)
             }
             Event::FocusLost => {
                 if context.editor.config().auto_save.focus_lost {
                     let options = commands::typed::writing::WriteAllOptions {
                         force: false,
+                        automatic: true,
                         write_scratch: false,
                         auto_format: false,
                         code_actions: false,
