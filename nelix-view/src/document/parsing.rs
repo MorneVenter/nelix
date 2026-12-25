@@ -23,8 +23,8 @@ const WAIT_AFTER_EDIT: Duration = Duration::from_millis(8);
 
 #[derive(Debug, Clone, Copy)]
 struct Limits {
-    /// How long parsing one layer may take. Nothing waits for it that long. It limits the memory
-    /// that a huge file takes, which grows by about 150 MB for each second.
+    /// How long parsing may take, with all embedded languages. Nothing waits for it that long. It
+    /// limits the memory that a huge file takes, which grows by about 150 MB for each second.
     parse: Duration,
     /// The same for updating a tree, which is followed by a full parse if it fails.
     update: Duration,
@@ -482,7 +482,14 @@ mod test {
         let (mut syntax, loader) = rust_with_limits(&text, limits);
         assert!(finished(&syntax).is_none());
 
-        // Short enough to finish before the limit is checked.
+        // The next text is fast enough. The thread that gave up may not have let go yet.
+        let parser = loop {
+            match Arc::get_mut(&mut syntax.parser) {
+                Some(parser) => break parser,
+                None => std::thread::yield_now(),
+            }
+        };
+        parser.limits.parse = LIMITS.parse;
         let old_text = text.clone();
         let edit = Transaction::change(&old_text, [(28, text.len_chars(), None)].into_iter());
         assert!(edit.apply(&mut text));
