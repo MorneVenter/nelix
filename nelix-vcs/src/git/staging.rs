@@ -107,7 +107,7 @@ pub fn change_index(
             format!("0 {no_object}\t")
         }
         Some(IndexChange::Write(text)) => {
-            let path = program::option("--path=", &*gix::path::from_bstr(path.as_bstr())?);
+            let path = program::option("--path=", &gix::path::from_bstr(path.as_bstr())?);
             let args = ["hash-object", "-w", "--stdin"].map(OsStr::new);
             let id = program::run(&folder, args.into_iter().chain([&*path]), &text)?;
             let id = id.to_str()?.trim();

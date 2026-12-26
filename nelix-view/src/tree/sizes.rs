@@ -42,7 +42,7 @@ pub(super) fn distribute(total: u16, shares: &[u32], smallest: &[u16]) -> Vec<u1
             sizes[index] = (room * share(index) / all) as u16;
         }
         // Rounding leaves something for the last one.
-        if let Some(last) = rest().last() {
+        if let Some(last) = rest().next_back() {
             let others: u16 = rest().filter(|&it| it != last).map(|it| sizes[it]).sum();
             sizes[last] = room as u16 - others;
         }

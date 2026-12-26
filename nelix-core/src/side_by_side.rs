@@ -6,7 +6,13 @@
 
 use std::ops::Range;
 
-use crate::{Position, RopeSlice, folding::ClosedFolds, text_annotations::LineAnnotation};
+use crate::{
+    Position, Rope, RopeSlice,
+    doc_formatter::TextFormat,
+    folding::ClosedFolds,
+    text_annotations::{LineAnnotation, TextAnnotations},
+    visual_offset_from_block,
+};
 
 /// Changed lines: those on the left, and those on the right that replace them.
 pub type Change = [Range<usize>; 2];
@@ -48,6 +54,136 @@ impl LineAnnotation for FillerRows<'_> {
         _doc_line: usize,
     ) -> Position {
         Position::new(self.0.rows_before(line_end_char_idx), 0)
+    }
+}
+
+/// The rows from the start of a line to the next one. `annotations` have no folds and no filler.
+pub fn line_height(
+    text: RopeSlice,
+    line: usize,
+    format: &TextFormat,
+    annotations: &TextAnnotations,
+) -> usize {
+    let start = text.line_to_char(line);
+    let end = text.line_to_char(line + 1);
+    let (position, _) = visual_offset_from_block(text, start, end, format, annotations);
+    // The last line has no next one.
+    let is_last = line + 1 == text.len_lines();
+    (position.row + usize::from(is_last)).max(1)
+}
+
+/// The lines of a text that soft wrap makes higher than one row. They are kept, because measuring
+/// every line of a large text takes too long to do after each key.
+#[derive(Default)]
+pub struct WrappedLines {
+    text: Rope,
+    format: Option<TextFormat>,
+    lines: Vec<(usize, usize)>,
+}
+
+impl WrappedLines {
+    /// The lines and their heights for `text`. Measures only the lines that changed since the last
+    /// time.
+    pub fn update(&mut self, text: &Rope, format: &TextFormat) -> &[(usize, usize)] {
+        if !format.soft_wrap {
+            *self = Self::default();
+            return &self.lines;
+        }
+        if self.format.as_ref() != Some(format) {
+            self.format = Some(format.clone());
+            self.lines = wrapped_lines(text.slice(..), 0..text.len_lines(), format);
+        } else if !self.text.is_instance(text) {
+            let [old, new] = changed_lines(&self.text, text);
+            let below = self.lines.partition_point(|&(line, _)| line < old.end);
+            let below = self.lines.split_off(below);
+            let above = self.lines.partition_point(|&(line, _)| line < old.start);
+            self.lines.truncate(above);
+            self.lines
+                .extend(wrapped_lines(text.slice(..), new.clone(), format));
+            let moved = |(line, height)| (line - old.end + new.end, height);
+            self.lines.extend(below.into_iter().map(moved));
+        }
+        self.text = text.clone();
+        &self.lines
+    }
+}
+
+fn wrapped_lines(text: RopeSlice, lines: Range<usize>, format: &TextFormat) -> Vec<(usize, usize)> {
+    let width = usize::from(format.viewport_width);
+    let annotations = TextAnnotations::default();
+    let is_short = |line: RopeSlice| {
+        // No character takes more columns than bytes, apart from tabs.
+        line.len_bytes() < width
+            && (line.len_bytes() * usize::from(format.tab_width) < width
+                || !line.chars().any(|ch| ch == '\t'))
+    };
+    let start = lines.start;
+    let texts = text.lines_at(start).take(lines.len());
+    texts
+        .enumerate()
+        .filter(|(_, line)| !is_short(*line))
+        .map(|(index, _)| {
+            let line = start + index;
+            (line, line_height(text, line, format, &annotations))
+        })
+        .filter(|(_, height)| *height > 1)
+        .collect()
+}
+
+/// The lines between the ones that two texts have in common at the start and the end.
+fn changed_lines(old: &Rope, new: &Rope) -> [Range<usize>; 2] {
+    let shorter = old.len_bytes().min(new.len_bytes());
+    let above = common_len(
+        old.chunks().map(str::as_bytes),
+        new.chunks().map(str::as_bytes),
+        |a, b| a.iter().zip(b).take_while(|(a, b)| a == b).count(),
+        |bytes, len| &bytes[len..],
+    );
+    let below = common_len(
+        chunks_from_end(old),
+        chunks_from_end(new),
+        |a, b| {
+            let pairs = a.iter().rev().zip(b.iter().rev());
+            pairs.take_while(|(a, b)| a == b).count()
+        },
+        |bytes, len| &bytes[..bytes.len() - len],
+    );
+    let below = below.min(shorter - above);
+    [old, new].map(|text| text.byte_to_line(above)..text.byte_to_line(text.len_bytes() - below) + 1)
+}
+
+/// The chunks of a text, from the last to the first.
+fn chunks_from_end(text: &Rope) -> impl Iterator<Item = &[u8]> {
+    let (chunks, ..) = text.chunks_at_byte(text.len_bytes());
+    chunks.reversed().map(str::as_bytes)
+}
+
+/// How many bytes two texts have in common, counted from the first chunk.
+fn common_len<'a>(
+    mut a: impl Iterator<Item = &'a [u8]>,
+    mut b: impl Iterator<Item = &'a [u8]>,
+    common: impl Fn(&[u8], &[u8]) -> usize,
+    rest: impl Fn(&'a [u8], usize) -> &'a [u8],
+) -> usize {
+    let mut len = 0;
+    let (mut left, mut right): (&[u8], &[u8]) = (&[], &[]);
+    loop {
+        while left.is_empty() {
+            let Some(chunk) = a.next() else { return len };
+            left = chunk;
+        }
+        while right.is_empty() {
+            let Some(chunk) = b.next() else { return len };
+            right = chunk;
+        }
+        let compared = left.len().min(right.len());
+        let same = common(left, right);
+        len += same;
+        if same < compared {
+            return len;
+        }
+        left = rest(left, compared);
+        right = rest(right, compared);
     }
 }
 
@@ -255,6 +391,42 @@ mod test {
             .collect();
         rows.dedup();
         rows
+    }
+
+    #[test]
+    fn only_edited_lines_are_measured_again() {
+        let format = TextFormat {
+            soft_wrap: true,
+            viewport_width: 10,
+            ..TextFormat::default()
+        };
+        let long = "word word word word\n";
+        let texts = [
+            String::new(),
+            long.into(),
+            format!("a\n{long}b\n{long}"),
+            format!("a\n{long}{long}b\n{long}"),
+            format!("a\r\n{long}new\n{long}b\n{long}no end, but long"),
+            format!("{long}b\n{long}no end, but long"),
+            "å\nä\n".into(),
+            "å\nö\n".into(),
+            long.repeat(200),
+            format!(
+                "{}{}",
+                long.repeat(90),
+                "word word word words\n".repeat(110)
+            ),
+            format!("{}{long}", "\t\t\tx\n".repeat(3)),
+        ];
+        for from in &texts {
+            for to in &texts {
+                let mut wrapped = WrappedLines::default();
+                wrapped.update(&Rope::from(from.as_str()), &format);
+                let to = Rope::from(to.as_str());
+                let expected = wrapped_lines(to.slice(..), 0..to.len_lines(), &format);
+                assert_eq!(wrapped.update(&to, &format), expected, "{from:?} to {to:?}");
+            }
+        }
     }
 
     #[test]

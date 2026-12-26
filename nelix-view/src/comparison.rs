@@ -7,7 +7,7 @@ use nelix_core::{
     Rope, Selection, char_idx_at_visual_offset,
     folding::FoldRange,
     side_by_side,
-    side_by_side::{Change, Side},
+    side_by_side::{Change, Side, WrappedLines, line_height},
     visual_offset_from_anchor, visual_offset_from_block,
 };
 use nelix_vcs::DiffHandle;
@@ -54,6 +54,7 @@ pub struct Comparison {
     folds: [Vec<FoldRange>; 2],
     positions: [Option<ViewPosition>; 2],
     layout: Option<Layout>,
+    wrapped: [WrappedLines; 2],
 }
 
 /// Everything that the blank rows depend on.
@@ -192,6 +193,7 @@ impl Editor {
             folds: Default::default(),
             positions: [None; 2],
             layout: None,
+            wrapped: Default::default(),
         });
         self.update_comparison();
         let view = self.tree.get(right.view);
@@ -358,7 +360,9 @@ impl Editor {
         }
         let tall_lines = [LEFT, RIGHT].map(|side| {
             let (view, doc) = sides[side];
-            with_wrapped_lines(view, doc, &layout.annotated[side])
+            let format = doc.text_format(view.inner_width(doc), None);
+            let wrapped = comparison.wrapped[side].update(doc.text(), &format);
+            with_wrapped_lines(&layout.annotated[side], wrapped)
         });
         let [left, right] = [LEFT, RIGHT].map(|side| {
             let (view, doc) = sides[side];
@@ -502,34 +506,18 @@ fn annotated_lines(view: &View, doc: &Document) -> Vec<(usize, usize)> {
     lines.sort_unstable();
     lines.dedup();
     let annotations = view.unfolded_annotations(doc);
-    let height = |line| view.line_height(text, line, &format, &annotations);
+    let height = |line| line_height(text, line, &format, &annotations);
     lines.into_iter().map(|line| (line, height(line))).collect()
 }
 
-/// Adds the lines that are wrapped.
+/// Adds the wrapped lines to those with annotations, which are measured already.
 fn with_wrapped_lines(
-    view: &View,
-    doc: &Document,
     annotated: &[(usize, usize)],
+    wrapped: &[(usize, usize)],
 ) -> Vec<(usize, usize)> {
-    let text = doc.text().slice(..);
-    let format = doc.text_format(view.inner_width(doc), None);
-    let mut lines = annotated.to_vec();
-    if format.soft_wrap {
-        let annotations = view.unfolded_annotations(doc);
-        let width = usize::from(format.viewport_width);
-        for (index, line) in text.lines().enumerate() {
-            // No character takes more columns than bytes, apart from tabs.
-            let is_short = line.len_bytes() < width
-                && (line.len_bytes() * usize::from(format.tab_width) < width
-                    || !line.chars().any(|ch| ch == '\t'));
-            if !is_short {
-                let height = view.line_height(text, index, &format, &annotations);
-                lines.push((index, height));
-            }
-        }
-        lines.sort_unstable();
-        lines.dedup();
-    }
+    let is_measured = |line: usize| annotated.binary_search_by_key(&line, |it| it.0).is_ok();
+    let wrapped = wrapped.iter().filter(|(line, _)| !is_measured(*line));
+    let mut lines: Vec<_> = annotated.iter().chain(wrapped).copied().collect();
+    lines.sort_unstable();
     lines
 }

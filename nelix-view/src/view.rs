@@ -483,24 +483,6 @@ impl View {
         annotations
     }
 
-    /// The rows from the start of a line to the next one, with text below it but no filler.
-    pub(crate) fn line_height(
-        &self,
-        text: RopeSlice,
-        line: usize,
-        format: &TextFormat,
-        annotations: &TextAnnotations,
-    ) -> usize {
-        let start = text.line_to_char(line);
-        let end = text.line_to_char(line + 1);
-        let row = visual_offset_from_block(text, start, end, format, annotations)
-            .0
-            .row;
-        // The last line has no next one.
-        let is_last = line + 1 == text.len_lines();
-        (row + usize::from(is_last)).max(1)
-    }
-
     /// Everything that can make a line higher, without folds and filler.
     pub(crate) fn unfolded_annotations<'a>(&self, doc: &'a Document) -> TextAnnotations<'a> {
         let mut annotations = self.text_annotations_impl(doc, None, true);

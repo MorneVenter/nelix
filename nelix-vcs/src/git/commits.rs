@@ -86,7 +86,7 @@ pub fn blame(
     };
     let options = gix::blame::Options {
         diff_algorithm: Algorithm::Histogram,
-        ranges: gix::blame::BlameRanges::PartialFile(vec![line..line + 1]),
+        ranges: gix::blame::BlameRanges::PartialFile(std::iter::once(line..line + 1).collect()),
         since: None,
         rewrites: Some(RENAMES),
         debug_track_path: false,

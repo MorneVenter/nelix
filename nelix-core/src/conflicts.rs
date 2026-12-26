@@ -131,8 +131,8 @@ mod test {
     fn keeps_what_was_chosen() {
         let text = "<<<<<<< a\n1\n||||||| b\n2\n=======\n3\n>>>>>>> c\n";
         let conflict = &find(&text.into())[0];
-        assert_eq!(conflict.keep(Side::Ours), [1..2]);
-        assert_eq!(conflict.keep(Side::Theirs), [5..6]);
+        assert_eq!(conflict.keep(Side::Ours), std::slice::from_ref(&(1..2)));
+        assert_eq!(conflict.keep(Side::Theirs), std::slice::from_ref(&(5..6)));
         assert_eq!(conflict.keep(Side::Both), [1..2, 5..6]);
     }
 }

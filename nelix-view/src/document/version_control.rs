@@ -78,10 +78,9 @@ impl Document {
 
     /// Starts to compare the changed text in parallel.
     pub(super) fn update_diffs(&self) {
-        for diff in [&self.diff_handle, &self.unstaged_diff, &self.compared] {
-            if let Some(diff) = diff {
-                diff.update_document(self.text.clone(), false);
-            }
+        let diffs = [&self.diff_handle, &self.unstaged_diff, &self.compared];
+        for diff in diffs.into_iter().flatten() {
+            diff.update_document(self.text.clone(), false);
         }
     }
 }

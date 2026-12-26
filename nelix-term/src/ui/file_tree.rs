@@ -406,12 +406,14 @@ impl FileTreePanel {
             }
             (Prefix::Window, key!('q') | ctrl!('q')) => self.close(cx.editor),
             (Prefix::Next, key!('g')) => {
-                if !tree.select_change(&self.changes, Direction::Forward) {
+                let was_found = tree.select_change(&self.changes, Direction::Forward);
+                if !was_found {
                     cx.editor.set_status("No more changed files below");
                 }
             }
             (Prefix::Previous, key!('g')) => {
-                if !tree.select_change(&self.changes, Direction::Backward) {
+                let was_found = tree.select_change(&self.changes, Direction::Backward);
+                if !was_found {
                     cx.editor.set_status("No more changed files above");
                 }
             }
