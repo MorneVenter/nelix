@@ -1,14 +1,13 @@
 # Install Nelix
 
 > [!IMPORTANT]
-> Nelix has no release yet. Until the first one, [build it from
-> source](./building-from-source.md) or use [Nix](#nix). The rest of this page works
-> from the first release on.
+> Nelix is in beta. Expect some rough edges, and keep files you care about in version
+> control. Please [report](https://github.com/MorneVenter/nelix/issues) what goes wrong.
 
 | System | Use |
 | --- | --- |
-| macOS | [Homebrew](#homebrew) or the [install script](#install-script) |
-| Windows | [winget](#winget) |
+| macOS | The [install script](#install-script) |
+| Windows | The [archive](#archives) |
 | Debian, Ubuntu, Mint | The [Debian package](#debian-package) or the [install script](#install-script) |
 | Other Linux systems | The [install script](#install-script) or the [AppImage](#appimage) |
 | NixOS | The [flake](#nix) |
@@ -32,20 +31,6 @@ uninstall Nelix, delete both.
 
 On Linux it needs glibc 2.35 or newer, which Ubuntu 22.04, Debian 12 and Fedora 36
 have.
-
-## Homebrew
-
-```sh
-brew install morneventer/nelix/nelix
-```
-
-## winget
-
-```sh
-winget install MorneVenter.Nelix
-```
-
-A new version appears here a few days after its release.
 
 ## Debian package
 
@@ -94,8 +79,8 @@ says what to do.
 ## If macOS or Windows warns you
 
 Nelix isn't signed with a paid Apple or Microsoft certificate, so both systems warn
-about files that a browser downloaded. The install script, Homebrew and winget
-avoid this. Otherwise, first [check the download](#check-a-download), then allow it.
+about files that a browser downloaded. The install script
+avoids this. Otherwise, first [check the download](#check-a-download), then allow it.
 
 **On macOS**, the message says that `nlx` can't be opened or that Apple couldn't
 check it. Remove the mark that the browser put on the folder:

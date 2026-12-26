@@ -81,15 +81,10 @@ On Linux and macOS:
 curl -fsSL https://github.com/MorneVenter/nelix/releases/latest/download/install.sh | sh
 ```
 
-On Windows:
+On Windows, [download the archive](install.md#archives) and unpack it. There are also
+[packages for Debian and others](install.md).
 
-```sh
-winget install MorneVenter.Nelix
-```
-
-These work from the first release on. Until then,
-[build Nelix from source](building-from-source.md). For Homebrew, Debian and
-others, see [all ways to install it](install.md).
+Nelix is in beta, so expect some rough edges.
 
 Then start it with `nlx`. If you are new to modal editors, spend
 [your first hour](first-hour.md) with the guide. If you aren't, read what is

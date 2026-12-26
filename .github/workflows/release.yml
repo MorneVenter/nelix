@@ -367,9 +367,10 @@ jobs:
           done
           python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" ~/.local/bin/nlx
 
-      # The formula as it will be published, except that it finds the archive here.
+      # The formula as it will be published, except that it finds the archive here. Homebrew isn't
+      # published yet (roadmap M9), so it is only tried in dry runs and can't hold up a release.
       - name: Homebrew
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'push' }}
         run: |
           brew tap-new --no-git nelix/try
           formula=$(brew --repository nelix/try)/Formula/nelix.rb
@@ -415,9 +416,10 @@ jobs:
           7z x "dist/$NAME.zip"
           python .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" "$NAME/nlx.exe"
 
-      # The manifests as they will be published, except that they find the archive here.
+      # The manifests as they will be published, except that they find the archive here. As with
+      # Homebrew, only in dry runs until M9.
       - name: winget
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'push' }}
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -452,7 +454,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
-      name: release # waits for an approval, and has the secrets
+      name: release # waits for an approval
       url: https://github.com/MorneVenter/nelix/releases/tag/${{ github.ref_name }}
     permissions:
       contents: write # create the release
@@ -461,26 +463,9 @@ jobs:
     env:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
-      # Before anything is public.
-      - name: Check that the secrets are set
-        run: |
-          [[ -n $HOMEBREW_TAP_KEY && -n $WINGET_TOKEN ]] || {
-            echo "::error::The 'release' environment needs the secrets HOMEBREW_TAP_KEY and WINGET_TOKEN. See docs/releases.md"
-            exit 1
-          }
-        env:
-          HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
-          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - uses: actions/checkout@v7
-        with:
-          repository: MorneVenter/homebrew-nelix
-          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
-          path: tap
 
       - uses: actions/download-artifact@v8
         with:
@@ -500,19 +485,7 @@ jobs:
             dist/SHA256SUMS
 
       - name: Publish on GitHub
-        id: github
         run: .github/scripts/publish-github.sh dist
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-
-      # The channels below download from the public release, so they come after it.
-      - name: Publish on Homebrew
-        run: .github/scripts/publish-homebrew.sh dist/channels/nelix.rb tap
-
-      - name: Publish on winget
-        if: ${{ !cancelled() && steps.github.outcome == 'success' }}
-        run: .github/scripts/publish-winget.sh dist/channels/winget
-        env:
-          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
-          FORK_OWNER: ${{ github.repository_owner }}

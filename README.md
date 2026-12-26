@@ -23,8 +23,18 @@ In Nelix, you select first and then act, so you always see what a command will c
 
 # Get started
 
-Nelix has no release yet. Until then, you can
-[build it from source](https://morneventer.github.io/nelix/building-from-source.html).
+Nelix is in beta. It is ready to try, but expect some rough edges, and please
+[report](https://github.com/MorneVenter/nelix/issues) what goes wrong.
+
+On Linux and macOS:
+
+```sh
+curl -fsSL https://github.com/MorneVenter/nelix/releases/latest/download/install.sh | sh
+```
+
+On Windows, [download the archive](https://morneventer.github.io/nelix/install.html#archives)
+and unpack it. There are also
+[packages for Debian and others](https://morneventer.github.io/nelix/install.html).
 
 Then run `nlx --tutor`. It teaches the basics in half an hour.
 

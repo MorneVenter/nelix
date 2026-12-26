@@ -4,7 +4,7 @@ This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
 **Status:** M1 to M7 are done and M8 is next. All [decisions](#decisions) are made.
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 | Milestone | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
@@ -16,9 +16,11 @@ order, and how we will know each part is finished.
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Done |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Done |
 | [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Not started |
+| [M9: Package managers](#m9-package-managers) | Nelix can be installed with Homebrew and winget | M6, the beta | Not started |
 
-Nothing is released until all eight milestones are done. The
-[first release](#first-release) follows them.
+`26.12` is a [beta](#beta), released before M8. The [first proper
+release](#first-release) follows in 2027, when M1 to M8 are done. M9 can come before
+or after it.
 
 ## How to use this document
 
@@ -56,7 +58,7 @@ affects.
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
 | D1 | Code folding was listed as both M2 and M6. What should M6 be? | Keep folding as M2 and make M6 **session persistence**: reopen files, splits, cursor positions and folds where you left off. The other candidates are side-by-side diffs and an integrated terminal. | No. M6 is new release pipelines and M7 is a new documentation site. |
-| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | No. Release only after every milestone is done. |
+| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | No. Originally only after every milestone. Changed on 2026-12-26: `26.12` is released as a beta after M7, and the first proper release waits until M1 to M8 are done. |
 
 ### M1 decisions
 
@@ -110,7 +112,7 @@ affects.
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
 | D25 | Do we pay to sign the macOS and Windows builds? Without it, people who download Nelix in a browser see a security warning. It needs a paid Apple developer account and a Windows signing certificate. | Not for the first release. Publish checksums and signed build records, which are free, and add paid signing if the warnings put people off. | No paid signing. Publish the free checksums and build records, and explain the warning in the install guide. |
-| D26 | Where do we publish? | GitHub Releases with an install script, Homebrew, winget and a Debian package. Leave other package managers to volunteers. | Yes |
+| D26 | Where do we publish? | GitHub Releases with an install script, Homebrew, winget and a Debian package. Leave other package managers to volunteers. | Yes. Changed on 2026-12-26: only GitHub Releases, with the install script and all downloads, to begin with. Homebrew and winget became M9. |
 | D27 | Do we keep mdBook for the documentation site? | Yes, with our own design. The generated pages already work with it, and it needs no extra toolchain. A different site generator gives more design freedom, but adds one to maintain. | Yes |
 
 ## Risks
@@ -624,7 +626,7 @@ supported platform, with no manual steps.
 
 **Where we are now:** done. `release.yml` builds, tests and publishes from one tag,
 and [docs/releases.md](docs/releases.md) explains it. Its one-time setup, which only
-the owner of the repository can do, is still needed before the first release.
+the owner of the repository can do, is still needed before the beta.
 
 ### 6.1 Building
 
@@ -657,6 +659,7 @@ the owner of the repository can do, is still needed before the first release.
   - Completed: 2026-12-25 in #32
   - Notes: Homebrew uses our own tap. Its main list doesn't accept new projects that few people use yet.
   - Notes: Never tried for real yet: the push to the tap and the winget pull request. A dry run installs from both, but can't publish.
+  - Notes: Taken out of the release on 2026-12-26 and moved to M9. Dry runs still install from both.
 - [x] **6.2.5** Require one approval before anything becomes public.
   - Completed: 2026-12-25 in #32
   - Notes: The reviewer is a repository setting. A release stops if it is missing.
@@ -748,7 +751,7 @@ Writing it follows [our style guide](docs/writing.md).
 ## M8: General cleanup
 
 **Goal:** the loose ends of earlier milestones are tied up before the first
-release.
+proper release.
 
 ### 8.1 Grammars
 
@@ -765,11 +768,41 @@ release.
 - Every grammar is current, or its entry says why it isn't.
 - A file in any bundled language opens without a crash or a hang.
 
+## M9: Package managers
+
+**Goal:** people can install and update Nelix with the package manager they already
+use.
+
+**Where we are now:** a release only publishes on GitHub. `cargo xtask release-files`
+still writes the Homebrew formula and the winget manifests, and dry runs install from
+them. `publish-homebrew.sh` and `publish-winget.sh` in `.github/scripts` are written
+but not used. #32 has the steps of `release.yml` that ran them, and the instructions
+for the setup and for withdrawing a release that were in `docs/releases.md`.
+
+- [ ] **9.1** Publish to our own Homebrew tap from the release workflow. This needs a `homebrew-nelix` repository and a deploy key.
+- [ ] **9.2** Open the winget pull request from the release workflow. This needs a fork of `microsoft/winget-pkgs` and a token.
+- [ ] **9.3** Add both to the readme, the home page, the install page and `docs/releases.md`.
+
+**Done when**
+
+- One tag updates GitHub, Homebrew and winget, and a failed channel can be run again.
+- `brew install` and `winget install` work on a clean computer.
+
+## Beta
+
+`26.12`, the last version of 2026. It gets Nelix into people's hands before the
+first proper release, and has a normal version number. It is published on GitHub only, with an install
+script for Linux and macOS and downloads for every platform.
+
+- [ ] **B.1** Do the one-time setup in [docs/releases.md](docs/releases.md#set-up-once).
+- [ ] **B.2** Publish `26.12` through the M6 pipeline.
+- [ ] **B.3** Sort what people report into what has to be fixed before the first proper release and what can wait. Urgent fixes go out as `26.12.1` and so on.
+
 ## First release
 
-Starts when M1 to M8 are done.
+The first proper release, in 2027. Starts when the beta is out and M1 to M8 are done.
 
-- [ ] **R.1** Set the version to the release month. `Cargo.toml` and the changelog currently say `26.12`.
+- [ ] **R.1** Set the version to the release month, and remove the notes about the beta from the readme, the home page and the install page.
 - [ ] **R.2** Run a release candidate through the M6 pipeline and use it daily for two weeks.
 - [ ] **R.3** Fix what that finds, then publish.
 

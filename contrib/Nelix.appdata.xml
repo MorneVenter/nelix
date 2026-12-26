@@ -36,6 +36,10 @@
   <url type="vcs-browser">https://github.com/MorneVenter/nelix</url>
   <url type="bugtracker">https://github.com/MorneVenter/nelix/issues</url>
 
+  <releases>
+    <release version="26.12" date="2026-12-28"/>
+  </releases>
+
   <content_rating type="oars-1.1" />
 
   <recommends>

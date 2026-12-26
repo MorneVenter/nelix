@@ -60,8 +60,8 @@ body:
     attributes:
       label: Installation Method
       description: >
-        How you installed Nelix - the Nix flake, built from source, downloaded a binary from the releases page, etc.
-      placeholder: "source / flake / releases page"
+        How you installed Nelix - the install script, a file from the releases page, the Nix flake, built from source, etc.
+      placeholder: "install script / releases page / flake / source"
     validations:
       required: true
   - type: input
