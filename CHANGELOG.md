@@ -33,6 +33,10 @@ Updated languages and queries:
 - Ripple: `.tsrx` files, with indentation and text objects
 - RPM spec: scripts in a spec file have colors
 
+Packaging:
+
+- The Nix flake builds again. It uses the Rust version Nelix is developed with, not the older one in nixpkgs
+
 # 26.12 (2026-12-26)
 
 The first version of Nelix, and a beta. It is ready to try for daily work, but expect some rough edges, and keep files you care about in version control. Please [report](https://github.com/MorneVenter/nelix/issues) what goes wrong or gets in your way.

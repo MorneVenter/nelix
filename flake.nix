@@ -32,11 +32,21 @@
       gitRev = self.rev or self.dirtyRev or null;
     in
     {
-      packages = eachSystem (system: {
-        inherit (pkgsFor.${system}) nelix;
+      packages = lib.mapAttrs (system: pkgs: {
+        # The compiler in nixpkgs can be older than the one Nelix needs.
+        nelix =
+          let
+            toolchain = pkgs.pkgsBuildHost.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          in
+          pkgs.nelix.override {
+            rustPlatform = pkgs.makeRustPlatform {
+              cargo = toolchain;
+              rustc = toolchain;
+            };
+          };
         /*
-          The default Nelix build. Uses the latest stable Rust toolchain, and unstable
-          nixpkgs.
+          The default Nelix build. Uses the Rust toolchain in `rust-toolchain.toml`, and
+          unstable nixpkgs.
 
           The build inputs can be overridden with the following:
 
@@ -47,23 +57,10 @@
           packages.${system}.default.overrideAttrs { buildType = "debug"; };
         */
         default = self.packages.${system}.nelix;
+      }) pkgsFor;
+      checks = eachSystem (system: {
+        inherit (self.packages.${system}) nelix;
       });
-      checks = lib.mapAttrs (
-        system: pkgs:
-        let
-          # Get Nelix's MSRV toolchain to build with by default.
-          msrvToolchain = pkgs.pkgsBuildHost.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-          msrvPlatform = pkgs.makeRustPlatform {
-            cargo = msrvToolchain;
-            rustc = msrvToolchain;
-          };
-        in
-        {
-          nelix = self.packages.${system}.nelix.override {
-            rustPlatform = msrvPlatform;
-          };
-        }
-      ) pkgsFor;
 
       # Devshell behavior is preserved.
       devShells = lib.mapAttrs (system: pkgs: {
