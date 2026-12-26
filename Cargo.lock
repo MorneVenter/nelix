@@ -3407,7 +3407,6 @@ dependencies = [
 [[package]]
 name = "tree-house-bindings"
 version = "0.3.2"
-source = "git+https://github.com/helix-editor/tree-house?rev=cdaa1913bda634301068f7050f900f1cccde2f4c#cdaa1913bda634301068f7050f900f1cccde2f4c"
 dependencies = [
  "cc",
  "libloading",

@@ -760,7 +760,7 @@ proper release.
   - Notes: 20 grammars were updated. The comments in `languages.toml` say why LaTeX, embedded-template and Scheme stay on an old revision, and that EsDL, Gas and Odin use a branch that is ahead of the main one.
   - Notes: Every scanner was run on damaged and deeply nested text with an address sanitizer. 18 could crash the editor. `nlx --grammar fetch` now applies the patches in `nelix-loader/grammar-patches` to them. VHDL is not one of them: the mistake that was noted for it could not be found.
   - Notes: The mistakes are not reported upstream yet.
-  - Notes: Some TSX files with syntax errors still have no colors until the error is fixed. Nelix gives up after 3 seconds, and the editor keeps working meanwhile.
+  - Notes: Some TSX files with syntax errors had no colors until the error was fixed, because tree-sitter never finished recovering from it. `vendor` has a copy of tree-sitter with the fix from 0.27.1, until `tree-house` uses that version.
   - Notes: The Nix workflow builds the package.
   - Notes: Moved here from 7.5.1, because it has nothing to do with the documentation site.
 

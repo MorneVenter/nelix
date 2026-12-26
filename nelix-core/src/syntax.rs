@@ -1442,6 +1442,22 @@ mod test {
         assert!(Syntax::with_timeout(text.slice(..), language, timeout, &loader).is_ok());
     }
 
+    /// tree-sitter 0.26 returns to the same place forever here, unless it is patched.
+    #[test]
+    fn recovering_from_a_syntax_error_ends() {
+        let language = LOADER.language_for_name("tsx").unwrap();
+        for text in [
+            "<a {{b:>c:d(e f)\n",
+            "<div style={{ textAlign:>Note: This is important. /*",
+        ] {
+            let source = Rope::from(text);
+            // Parsing this takes well under a millisecond.
+            let timeout = Duration::from_secs(5);
+            let syntax = Syntax::with_timeout(source.slice(..), language, timeout, &LOADER);
+            assert!(syntax.is_ok(), "gave up on {text:?}");
+        }
+    }
+
     #[track_caller]
     fn assert_pretty_print(
         language_name: &str,

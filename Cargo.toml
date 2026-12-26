@@ -17,6 +17,7 @@ members = [
   "nelix-stdx",
   "xtask",
 ]
+exclude = ["vendor"]
 
 default-members = [
   "nelix-term"
@@ -37,6 +38,11 @@ inherits = "test"
 package.nelix-core.opt-level = 2
 package.nelix-tui.opt-level = 2
 package.nelix-term.opt-level = 2
+
+# tree-house has no revision with a tree-sitter newer than 0.26.9, which needs a fix. See
+# vendor/README.md.
+[patch."https://github.com/helix-editor/tree-house"]
+tree-house-bindings = { path = "vendor/tree-house-bindings" }
 
 [workspace.dependencies]
 # The latest release, 0.4.0, searches the whole file for embedded languages after every edit.
