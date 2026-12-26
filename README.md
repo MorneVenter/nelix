@@ -32,8 +32,9 @@ On Linux and macOS:
 curl -fsSL https://github.com/MorneVenter/nelix/releases/latest/download/install.sh | sh
 ```
 
-On Windows, and for Homebrew, Debian and others, see
-[all ways to install it](https://morneventer.github.io/nelix/install.html).
+On Windows, [download the archive](https://morneventer.github.io/nelix/install.html#archives)
+and unpack it. There are also
+[packages for Debian and others](https://morneventer.github.io/nelix/install.html).
 
 Then run `nlx --tutor`. It teaches the basics in half an hour.
 

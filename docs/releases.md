@@ -3,13 +3,12 @@
 Pushing a version tag to GitHub releases Nelix. The
 [release workflow](../.github/workflows/release.yml) builds it for every platform,
 tests it, installs and starts every package, and then waits for one approval. After
-that it publishes everything without any further steps:
+that it publishes everything on
+[GitHub Releases](https://github.com/MorneVenter/nelix/releases): archives, Debian
+packages and AppImages, the source with all grammars, the install script, and checksums.
 
-| Where | What |
-| --- | --- |
-| [GitHub Releases](https://github.com/MorneVenter/nelix/releases) | Archives, Debian packages and AppImages, the source with all grammars, the install script, and checksums |
-| [Homebrew tap](https://github.com/MorneVenter/homebrew-nelix) | The formula for macOS |
-| [winget](https://github.com/microsoft/winget-pkgs) | A pull request, which Microsoft reviews. This usually takes a few hours to a few days |
+Homebrew and winget follow in [milestone 9](../ROADMAP.md#m9-package-managers). Dry runs
+already try the files for them, but nothing is published there.
 
 > [!IMPORTANT]
 > `26.12` is a beta. The first proper release, in 2027, has to wait until every milestone
@@ -24,28 +23,13 @@ that it publishes everything without any further steps:
 
 ## Set up once
 
-Only the owner of the repository can do this. A release stops before it publishes
-anything if a step is missing.
+Only the owner of the repository can do this. Without it, a release stops before it
+publishes anything.
 
-1. **Approval.** In the repository settings, under Environments, create an
-   environment named `release`. Turn on "Required reviewers" and add yourself. Leave
-   "Prevent self-review" off if you are the only reviewer. Under "Deployment branches
-   and tags", choose "Selected branches and tags" and add the tag rule `[0-9]*`.
-2. **Homebrew.** Create a public repository named `homebrew-nelix` with a README, so
-   that it isn't empty. Make a key for it:
-
-   ```sh
-   ssh-keygen -t ed25519 -N "" -C "Nelix releases" -f tap-key
-   ```
-
-   Add `tap-key.pub` to `homebrew-nelix` under Settings, Deploy keys, and allow write
-   access. Add the contents of `tap-key` to the `release` environment as a secret
-   named `HOMEBREW_TAP_KEY`. Then delete both files.
-3. **winget.** Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs)
-   to your account. Create a [classic token](https://github.com/settings/tokens) with
-   only the `public_repo` scope, and add it to the `release` environment as a secret
-   named `WINGET_TOKEN`. When the token expires, replace the secret. On your first
-   pull request there, a bot asks you to accept Microsoft's contributor agreement.
+In the repository settings, under Environments, create an environment named `release`.
+Turn on "Required reviewers" and add yourself. Leave "Prevent self-review" off if you are
+the only reviewer. Under "Deployment branches and tags", choose "Selected branches and
+tags" and add the tag rule `[0-9]*`.
 
 ## Try a release first
 
@@ -58,7 +42,7 @@ The packages of a dry run are at the bottom of its page, under Artifacts. Use th
 try a version before you release it. They already have the final version number, so
 don't pass them on as a release.
 
-A dry run can't try the signing, the approval, the upload and the secrets.
+A dry run can't try the signing, the approval and the upload.
 
 ## Release
 
@@ -95,9 +79,9 @@ without leading zeros: `27.5.0` and `27.5.1`.
 4. After about an hour, GitHub asks you to approve the release. Open the run, look at
    the results, and choose "Review deployments" to approve or reject it.
 5. When the run is done, check the
-   [release page](https://github.com/MorneVenter/nelix/releases) and follow the winget
-   pull request, which is linked in the last step of the run. A few minutes later, the
-   [documentation site](https://morneventer.github.io/nelix/) shows the new version.
+   [release page](https://github.com/MorneVenter/nelix/releases). A few minutes
+   later, the [documentation site](https://morneventer.github.io/nelix/) shows the new
+   version.
 
 ## If something fails
 
@@ -115,7 +99,7 @@ without leading zeros: `27.5.0` and `27.5.1`.
 
 **While publishing,** choose "Re-run failed jobs" and approve again. This is always
 safe. The files on GitHub become public together, once all of them have arrived. A
-release that is already public isn't changed, and channels that are done are skipped.
+release that is already public isn't changed.
 
 Never move or reuse a tag after its release was public. Release a fix with the next
 number instead.
@@ -133,24 +117,11 @@ it first:
    gh release delete 27.05 --repo MorneVenter/nelix
    ```
 
-2. **Homebrew.** In a checkout of `homebrew-nelix`, go back to the previous formula.
-   For the very first release, delete `Formula/nelix.rb` instead.
-
-   ```sh
-   git revert HEAD && git push
-   ```
-
-3. **Documentation.** Run
+2. **Documentation.** Run
    [Docs deploy](https://github.com/MorneVenter/nelix/actions/workflows/docs-deploy.yml)
    in the Actions tab, so that the site goes back to the release before it.
-4. **winget.** If the pull request is still open, close it. Otherwise open one in
-   [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) that deletes the
-   folder `manifests/m/MorneVenter/Nelix/27.05`, and give the reason.
-5. Say in `CHANGELOG.md`, below the heading of that version, that it was withdrawn and
+3. Say in `CHANGELOG.md`, below the heading of that version, that it was withdrawn and
    why. Then release the fix as `27.05.1`.
-
-If a secret may have leaked, also delete the deploy key and the token, and make new
-ones.
 
 ## Check a download
 
