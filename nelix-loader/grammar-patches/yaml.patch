@@ -1,0 +1,13 @@
+diff --git a/src/scanner.cc b/src/scanner.cc
+index 33de032..4c9c2e8 100644
+--- a/src/scanner.cc
++++ b/src/scanner.cc
+@@ -156,7 +156,7 @@ struct Scanner {
+       typ_itr = ind_typ_stk.begin() + 1,
+       typ_end = ind_typ_stk.end(),
+       len_itr = ind_len_stk.begin() + 1;
+-    for (; typ_itr != typ_end && i < TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++typ_itr, ++len_itr) {
++    for (; typ_itr != typ_end && i + 1 < TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++typ_itr, ++len_itr) {
+       buffer[i++] = *typ_itr;
+       buffer[i++] = *len_itr;
+     }

@@ -1,0 +1,19 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index 051cafe..0e61a5c 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -1838,6 +1838,14 @@
+       const struct NestedScanner* const this,
+       char* const buffer
+     ) {
++      // Forget the state if it doesn't fit
++      size_t total_size = sizeof(nest_address) + sizeof(unsigned)
++        + scanner_serialized_size(&this->current_context);
++      for (unsigned i = 0; i < this->enclosing_contexts.size; i++) {
++        total_size += sizeof(unsigned) + array_get(&this->enclosing_contexts, i)->size;
++      }
++      if (total_size > TREE_SITTER_SERIALIZATION_BUFFER_SIZE) return 0;
++
+       unsigned offset = 0;
+       unsigned copied = 0;
+ 

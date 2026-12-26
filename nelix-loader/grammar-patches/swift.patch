@@ -1,0 +1,14 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index 6d53d68..c3fbb19 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -924,6 +924,9 @@ static enum TokenType find_possible_compiler_directive(TSLexer *lexer) {
+             if (expected_char == '\0') {
+                 full_match = dir_idx;
+                 lexer->mark_end(lexer);
++                // Nothing follows the end of the name, so don't read past it
++                possible_directives[dir_idx] = false;
++                continue;
+             }
+ 
+             if (expected_char != lexer->lookahead) {

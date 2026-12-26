@@ -38,5 +38,5 @@ runs:
       uses: actions/cache@v6
       with:
         path: runtime/grammars
-        key: ${{ runner.os }}-${{ runner.arch }}-tree-sitter-grammars-${{ hashFiles('languages.toml') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-tree-sitter-grammars-${{ hashFiles('languages.toml', 'nelix-loader/grammar-patches/*') }}
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-tree-sitter-grammars-

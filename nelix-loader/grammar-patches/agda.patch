@@ -1,0 +1,15 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index 904e183..1702bd4 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -258,9 +258,7 @@ void tree_sitter_agda_external_scanner_deserialize(void *payload,
+     VEC_CLEAR(scanner->indents);
+ 
+     if (length == 0) {
+-        if (buffer == NULL) {
+-            VEC_PUSH(scanner->indents, 0);
+-        }
++        VEC_PUSH(scanner->indents, 0);
+         return;
+     }
+ 

@@ -1,3 +1,5 @@
+mod patches;
+
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -400,6 +402,22 @@ impl VendoredGrammar {
         Ok(())
     }
 
+    /// Applies `diff` to the checked out revision, unless that was done before.
+    fn patch(&self, diff: &str) -> Result<()> {
+        // Inside `.git`, so that it isn't part of the sources.
+        let file = ".git/nelix.patch";
+        fs::write(self.dir.join(file), diff)?;
+
+        let is_applied = git(&self.dir, ["apply", "--reverse", "--check", file]).is_ok();
+        if !is_applied {
+            // An older version of the patch may be in place.
+            git(&self.dir, ["checkout", "--", "."])?;
+            git(&self.dir, ["apply", file])?;
+        }
+
+        Ok(())
+    }
+
     /// Initializes the grammar directory.
     ///
     /// Creates directory and sets it up as a git repo, with remote set correctly.
@@ -463,11 +481,15 @@ fn fetch_grammar(grammar: GrammarConfiguration) -> Result<FetchStatus> {
     let repo = VendoredGrammar::new(&grammar.grammar_id);
 
     let (object_format, revision) = extract_object_format_from_revision(&revision);
+    let patch = patches::find(&grammar.grammar_id, revision);
 
     // WARN: Must init before other operations are done.
     repo.init(&remote, object_format)?;
 
     if repo.revision().is_some_and(|rev| rev == revision) {
+        if let Some(patch) = patch {
+            repo.patch(patch)?;
+        }
         return Ok(FetchStatus::GitUpToDate);
     }
 
@@ -479,6 +501,9 @@ fn fetch_grammar(grammar: GrammarConfiguration) -> Result<FetchStatus> {
         }
         std::thread::sleep(Duration::from_secs(2 << attempt));
         attempt += 1;
+    }
+    if let Some(patch) = patch {
+        repo.patch(patch)?;
     }
 
     Ok(FetchStatus::GitUpdated {
@@ -782,7 +807,29 @@ pub fn load_runtime_file(language: &str, filename: &str) -> Result<String, std::
 
 #[cfg(test)]
 mod tests {
-    use super::is_transient_fetch_error;
+    use super::{VendoredGrammar, git, is_transient_fetch_error};
+    use std::fs;
+
+    #[test]
+    fn a_patch_is_applied_once_and_replaces_an_older_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let grammar = VendoredGrammar {
+            dir: dir.path().to_path_buf(),
+        };
+        let source = dir.path().join("scanner.c");
+        git(dir.path(), ["init"]).unwrap();
+        fs::write(&source, "one\ntwo\n").unwrap();
+        git(dir.path(), ["add", "."]).unwrap();
+        let patch = |line: &str| {
+            format!("--- a/scanner.c\n+++ b/scanner.c\n@@ -1,2 +1,2 @@\n one\n-two\n+{line}\n")
+        };
+
+        for line in ["three", "three", "four"] {
+            grammar.patch(&patch(line)).unwrap();
+            let content = fs::read_to_string(&source).unwrap();
+            assert_eq!(content.lines().collect::<Vec<_>>(), ["one", line]);
+        }
+    }
 
     #[test]
     fn only_server_failures_are_retried() {

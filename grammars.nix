@@ -62,6 +62,8 @@ let
           (lib.importJSON treeSitterJSON).metadata.version or "0"
         else
           "0";
+      # The same fixes that `nlx --grammar fetch` applies, see `nelix-loader/src/grammar/patches.rs`
+      patch = ./nelix-loader/grammar-patches/${grammar.name}.patch;
     in
     # see https://github.com/NixOS/nixpkgs/blob/79a616fd724cfc5c3ea28d5ca6d1355d196b07e9/pkgs/by-name/tr/tree-sitter/grammars/build-grammar.nix
     tree-sitter.passthru.buildGrammar {
@@ -69,6 +71,7 @@ let
       version = "${srcVersion}+${source.shortRev}";
       src = source;
       location = grammar.source.subpath or null;
+      patches = lib.optional (builtins.pathExists patch) patch;
     };
   grammarsToBuild = builtins.filter includeGrammarIf gitGrammars;
   builtGrammars = builtins.map (grammar: {
