@@ -130,6 +130,9 @@ affects.
 | D35 | Does the first proper release wait for M9? | No. M9 can come after it. | It waits for M9, but not for M10. |
 | D36 | What may the list of recent files store? | Only paths, on this computer, listed for each workspace. No setting, and no cursor positions or sessions. | Yes |
 | D37 | When are all matches of a search highlighted, with a count such as `3/17`? | While typing the search and while stepping with `n` and `N`. `Escape` in normal mode or an edit clears them. No setting. | Yes |
+| D38 | What does staging do with unsaved edits? | Stage the text in the buffer, because the marks in the gutter include unsaved edits too. Staging never saves the file. | Yes |
+| D39 | How does the file tree show folders? | With a minimal icon of an open or closed folder, in place of the arrows `▾` and `▸`. | Yes |
+| D40 | Which keys does the file tree have? | Letters for everything, close to those of file trees in Neovim, such as `o` to open. The arrow keys and `Enter` work too, but nobody needs them. | Yes |
 
 ## Risks
 
@@ -828,6 +831,11 @@ in all files of a project and AI completion, which aren't planned yet.
 - `render_bufferline` in `nelix-term/src/ui/editor/drawing.rs` doesn't remember where it
   drew each name, and cuts off the names that don't fit.
 - `nelix-loader` has folders for config, cache and data, but none for state.
+- The file tree draws its rows in `nelix-term/src/ui/file_tree/drawing.rs`, always with an
+  arrow before a folder. `icons::folder` adds a filled icon after it if `nerd-fonts` allows
+  that, by default only in Kitty, Ghostty and WezTerm.
+- The keys of the tree are fixed, in `nelix-term/src/ui/file_tree.rs`. It already has `h`
+  `j` `k` `l`, `a`, `r`, `d`, `D`, `y`, `x`, `p`, `s`, `S` and `v`, but no `o`.
 
 ### Keys
 
@@ -855,7 +863,7 @@ These are free today, except `Space g`. They can still change while building.
   - From the popup, a key opens the diff of the file in that commit. This part needs 9.2.3.
 - [ ] **9.1.4** Stage and unstage one change or a whole file (D28).
   - The marks in the gutter compare with the last commit, but staging has to compare with the index. A change can be staged in part.
-  - `git` stages what is saved, so decide what to do with unsaved edits: ask to save, or stage the text of the buffer.
+  - Stage the text of the buffer, not the file on disk, and don't save the file (D38). Give `git` the bytes that saving would write, with the same encoding and line endings. `git hash-object -w --stdin --path` followed by `git update-index` does this and applies filters.
   - New and deleted files, and a repository without a commit, have to work too.
 - [ ] **9.1.5** Show what is staged in the gutter, the changed files and the file tree.
   - Staged changes stay visible, but look different. `status` has to compare the last commit with the index too.
@@ -892,7 +900,16 @@ These are free today, except `Space g`. They can still change while building.
 - [ ] **9.3.5** Add a picker for recent files that remembers them after a restart (D36).
   - Add a state folder to `nelix-loader`. Several running editors share the list, so save it without losing what another one wrote.
   - Leave out deleted files, the current file and files that `git` opens, such as commit messages. Limit the length.
-- [ ] **9.3.6** Document these in the book, and in the tutor where they help beginners.
+- [ ] **9.3.6** Show folders in the file tree with an open or closed folder icon instead of an arrow (D39).
+  - Use outlined icons in one color, such as `\u{f114}` and `\u{f115}` of Nerd Fonts, and line up the names of files and folders without the column of the arrow.
+  - Terminals without these symbols would show boxes, so they keep the arrows. Make it easy to find out that `nerd-fonts` turns the icons on.
+- [ ] **9.3.7** Complete the letter keys of the file tree (D40).
+  - `o` opens a file, or opens and closes a folder, like `Enter`.
+  - `c` copies, like `y`. `q` closes the tree. `P` goes to the folder around the selected item.
+  - `W` closes all folders. `E` opens everything in the selected folder, without ignored files and up to a limit, because folders are only read when they open.
+  - `]g` and `[g` go to the next and previous file that changed in git.
+  - The keys that exist keep their meaning. Show letters first in the help (`?`) and in the book.
+- [ ] **9.3.8** Document these in the book, and in the tutor where they help beginners.
 
 **Done when**
 
@@ -900,6 +917,7 @@ These are free today, except `Space g`. They can still change while building.
 - Staging never loses unsaved text or something that was staged before.
 - Blame, history and diffs work without the `git` program, and nothing freezes the editor.
 - Scrolling a side-by-side diff and stepping through a search meet the D6 targets.
+- Everything in the file tree can be reached without the arrow keys, and opened without `Enter`.
 - No setting was added.
 
 ## M10: Package managers
