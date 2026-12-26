@@ -44,6 +44,7 @@
     "reset"
     "initial"
     "inst"
+    "memory"
     "assert"
     "struct"
     "enum"

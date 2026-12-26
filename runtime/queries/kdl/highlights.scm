@@ -4,6 +4,8 @@
 
     (node_comment)
     (node_field_comment)
+    (node_children_comment)
+    (version)
 
     ; these do not show up as comments in Nelix as they are also highlighted as
     ; normal nodes
@@ -18,15 +20,21 @@
 
 (type (_) @type) @punctuation.bracket
 
-(keyword) @keyword
+(keyword) @constant.builtin
 
-(string) @string
+[
+  (string)
+  (multi_line_string)
+] @string
+(escape) @constant.character.escape
 (number) @constant.numeric
 (boolean) @constant.builtin.boolean
 
 "." @punctuation.delimiter
 
 "=" @operator
+
+";" @punctuation.delimiter
 
 "{" @punctuation.bracket
 "}" @punctuation.bracket

@@ -1,216 +1,321 @@
 ; Variables
+
 (identifier) @variable
+
+((identifier) @type
+  (#match? @type "^[A-Z]"))
+
+[
+  (hole)
+  (synth_hole)
+  (named_hole)
+] @variable.builtin
+
+(explicit_binder name: (identifier) @variable.parameter)
+(implicit_binder name: (identifier) @variable.parameter)
+(strict_implicit_binder name: (identifier) @variable.parameter)
+(instance_binder name: (identifier) @variable.parameter)
+
+(field
+  name: (identifier) @variable.other.member)
+
+(proj
+  field: (identifier) @variable.other.member)
+
+(paren
+  arg_name: (identifier) @variable.parameter)
 
 ; Namespaces
 
+(import
+  name: (identifier) @namespace)
 (open
+  namespace: (identifier) @namespace)
+(export
   namespace: (identifier) @namespace)
 (namespace
   name: (identifier) @namespace)
 (section
   name: (identifier) @namespace)
+(end
+  name: (identifier) @namespace)
 
-;; Identifier naming conventions
-((identifier) @type
- (#match? @type "^[A-Z]"))
+; Declarations
 
-(arrow) @type
-(product) @type
+(def name: (identifier) @function)
+(theorem name: (identifier) @function)
+(abbrev name: (identifier) @function)
+(opaque name: (identifier) @function)
+(constant name: (identifier) @function)
+(axiom name: (identifier) @function)
+(instance name: (identifier) @function)
+(where_aux_def name: (identifier) @function)
 
-;; Declarations
+(structure name: (identifier) @type)
+(inductive name: (identifier) @type)
+
+(ctor name: (identifier) @type.enum.variant)
+(ctor_alt name: (identifier) @type.enum.variant)
+
+(attributes
+  name: (identifier) @attribute)
+
+(app
+  fn: (identifier) @function)
+
+; Types
+
+[
+  (type_const)
+  (sort_const)
+  (prop_const)
+] @type.builtin
+
+; Keywords
 
 [
   "abbrev"
-  "def"
-  "theorem"
-  "constant"
-  "instance"
-  "axiom"
-  "example"
-  "inductive"
-  "structure"
-  "class"
-
-  "deriving"
-
-  "section"
-  "namespace"
-] @keyword
-
-(attributes
-  (identifier) @function)
-
-(abbrev
-  name: (identifier) @type)
-(def
-  name: (identifier) @function)
-(theorem
-  name: (identifier) @function)
-(constant
-  name: (identifier) @type)
-(instance
-  name: (identifier) @function)
-(instance
-  type: (identifier) @type)
-(axiom
-  name: (identifier) @function)
-(structure
-  name: (identifier) @type)
-(structure
-  extends: (identifier) @type)
-
-(where_decl
-  type: (identifier) @type)
-
-(proj
-  name: (identifier) @field)
-
-(binders
-  type: (identifier) @type)
-
-["if" "then" "else"] @keyword.control.conditional
-
-["for" "in" "do"] @keyword.control.repeat
-
-"import" @keyword.control.import
-
-; Tokens
-
-[
-  "!"
-  "$"
-  "%"
-  "&&"
-  "*"
-  "*>"
-  "+"
-  "++"
-  "-"
-  "/"
-  "::"
-  ":="
-  "<"
-  "<$>"
-  "<*"
-  "<*>"
-  "<="
-  "<|"
-  "<|>"
-  "="
-  "=="
-  "=>"
-  ">"
-  ">"
-  ">="
-  ">>"
-  ">>="
-  "@"
-  "^"
-  "|>"
-  "|>."
-  "||"
-  "←"
-  "→"
-  "↔"
-  "∘"
-  "∧"
-  "∨"
-  "≠"
-  "≤"
-  "≥"
-] @operator
-
-[
-  "@&"
-] @operator
-
-[
+  "alias"
   "attribute"
+  "axiom"
   "by"
+  "constant"
+  "def"
+  "deriving"
   "end"
-  "export"
+  "example"
   "extends"
-  "fun"
-  "let"
+  "from"
+  "generalizing"
   "have"
-  "match"
-  "open"
-  "return"
+  "haveI"
+  "initialize"
+  "instance"
+  "let"
+  "letI"
+  "namespace"
+  "obtain"
+  "opaque"
+  "section"
+  "set"
+  "set_option"
+  "show"
+  "suffices"
+  "theorem"
+  "lemma"
   "universe"
+  "universes"
+  "using"
   "variable"
   "where"
-  "with"
-  "λ"
-  (hash_command)
-  (prelude)
-  (sorry)
-] @keyword
-
-[
-  "prefix"
+  "elab_rules"
   "infix"
   "infixl"
   "infixr"
-  "postfix"
-  "notation"
+  "macro"
   "macro_rules"
+  "notation"
+  "postfix"
+  "prefix"
   "syntax"
-  "elab"
-  "builtin_initialize"
+  (mutual)
 ] @keyword
 
 [
+  "class"
+  "inductive"
+  "structure"
+] @keyword.storage.type
+
+[
+  "local"
+  "mut"
   "noncomputable"
+  "nonrec"
   "partial"
   "private"
   "protected"
+  "scoped"
   "unsafe"
-] @keyword
+  (public)
+] @keyword.storage.modifier
 
 [
-  "apply"
-  "exact"
-  "rewrite"
-  "rw"
-  "simp"
-  (trivial)
-] @keyword
+  "fun"
+  "λ"
+] @keyword.function
 
 [
-  "catch"
-  "finally"
-  "try"
-] @exception
-
-((apply
-  name: (identifier) @exception)
- (#match? @exception "throw"))
+  "by_cases"
+  "case"
+  "cases"
+  "else"
+  "if"
+  "induction"
+  "match"
+  "then"
+  "with"
+] @keyword.control.conditional
 
 [
-  "unless"
-  "mut"
-] @keyword
+  "do"
+  "for"
+  "in"
+] @keyword.control.repeat
 
-[(true) (false)] @constant.builtin.boolean
+[
+  "export"
+  "import"
+  "open"
+  (all)
+  (meta)
+  (moduleTk)
+  (prelude)
+] @keyword.control.import
 
-(number) @constant.numeric.integer
-(float) @constant.numeric.float
+[
+  "#check"
+  "#check_failure"
+  "#eval"
+  "#exit"
+  "#print"
+  "#print_axioms"
+  "#reduce"
+  "#synth"
+  "#version"
+] @keyword.directive
 
-(comment) @comment
-(char) @constant.character
-(string) @string
-(interpolated_string) @string
-; (escape_sequence) @string.escape
+[
+  "forall"
+  "∀"
+  "exists"
+  "∃"
+] @keyword.operator
 
-; Reset highlighting in string interpolation
+(sorry) @error
+
+; Literals
+
+[
+  (true_const)
+  (false_const)
+] @constant.builtin.boolean
+
+(num_lit) @constant.numeric.integer
+(scientific_lit) @constant.numeric.float
+(char_lit) @constant.character
+(name_lit) @string.special.symbol
+
+[
+  (str_lit)
+  (raw_string)
+  (interpolated_str)
+] @string
+
+(escape_sequence) @constant.character.escape
+
 (interpolation) @none
-
 (interpolation
   "{" @punctuation.special
   "}" @punctuation.special)
 
-["(" ")" "[" "]" "{" "}" "⟨" "⟩"] @punctuation.bracket
+; Comments
 
-["|" "," "." ":" ";"] @punctuation.delimiter
+(line_comment) @comment.line
+(block_comment) @comment.block
+[
+  (doc_comment)
+  (module_doc_comment)
+] @comment.block.documentation
 
-(sorry) @error
+; Operators
+
+[
+  ":="
+  "->"
+  "→"
+  "<->"
+  "↔"
+  "=>"
+  "↦"
+  "<-"
+  "←"
+  "="
+  "≠"
+  "!="
+  "=="
+  "≡"
+  "<"
+  "≤"
+  "<="
+  ">"
+  "≥"
+  ">="
+  "∈"
+  "∉"
+  "⊆"
+  "⊂"
+  "∪"
+  "∩"
+  "¬"
+  "!"
+  "∧"
+  "&&"
+  "∨"
+  "||"
+  "+"
+  "-"
+  "*"
+  "/"
+  "%"
+  "^"
+  "∣"
+  "×"
+  "::"
+  "++"
+  "∘"
+  "•"
+  "|>"
+  "<|"
+  ">>"
+  ">>="
+  "=<<"
+  "<$>"
+  "<*>"
+  "<|>"
+  "&&&"
+  "|||"
+  "^^^"
+  "<<<"
+  ">>>"
+  "$"
+  "@"
+  "@&"
+  "⁻¹"
+  "▸"
+] @operator
+
+; Punctuation
+
+[
+  ","
+  "."
+  ":"
+  ";"
+  "|"
+] @punctuation.delimiter
+
+[
+  "("
+  ")"
+  "["
+  "]"
+  "{"
+  "}"
+  "⟨"
+  "⟩"
+  "⦃"
+  "⦄"
+  "#["
+  "@["
+] @punctuation.bracket

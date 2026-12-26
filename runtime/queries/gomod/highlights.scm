@@ -5,6 +5,7 @@
   "toolchain"
   "tool"
   "exclude"
+  "ignore"
   "retract"
   "module"
 ] @keyword

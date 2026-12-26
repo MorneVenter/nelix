@@ -3,7 +3,11 @@
   (statement_block)
   (component_body)
   (class_body)
+  (enum_body)
   (object)
+  (jsx_statement_container)
+  (jsx_template_block)
+  (jsx_switch_body)
   (object_pattern)
   (array)
   (array_pattern)
@@ -12,12 +16,16 @@
 
 ; Fold multi-line JSX elements
 (jsx_element) @fold
+(jsx_fragment) @fold
 
-; Fold style elements
+; Fold style elements (bodied and self-closing)
 (style_element) @fold
 
-; Fold server blocks
-(server_block) @fold
+; Fold script elements
+(script_element) @fold
+
+; Fold submodules
+(module_declaration) @fold
 
 ; Fold comments
 (comment) @fold
