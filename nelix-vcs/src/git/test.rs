@@ -45,6 +45,8 @@ fn empty_git_repo() -> TempDir {
     exec_git_cmd("init", tmp.path());
     exec_git_cmd("config user.email test@example.com", tmp.path());
     exec_git_cmd("config user.name nelix-test", tmp.path());
+    // Git for Windows turns this on by default.
+    exec_git_cmd("config core.autocrlf false", tmp.path());
     tmp
 }
 
@@ -191,8 +193,6 @@ fn trusted_repo_filters_run() {
 fn reused_repo_follows_commits_branches_and_config() {
     let temp_git = empty_git_repo();
     let repo = temp_git.path();
-    // Git for Windows turns this on by default.
-    exec_git_cmd("config core.autocrlf false", repo);
     let file = repo.join("file.txt");
     std::fs::write(&file, "one\n").unwrap();
     create_commit(repo, true);
@@ -217,7 +217,6 @@ fn packs_of_version_3_can_be_read() {
     let repo = temp_git.path();
     let file = repo.join("file.txt");
     std::fs::write(&file, "one\n").unwrap();
-    exec_git_cmd("config core.autocrlf false", repo);
     create_commit(repo, true);
     exec_git_cmd("repack -a -d", repo);
 
