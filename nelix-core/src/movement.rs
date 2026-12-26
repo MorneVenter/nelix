@@ -2415,7 +2415,9 @@ mod test {
         let source = "fn a() {\n    // hello\n}\nfn b() {}\n";
         let doc = Rope::from(source);
         let text = doc.slice(..);
-        let syntax = Syntax::new(text, lang, &loader).unwrap();
+        // The first parse also loads the queries, which can take long on a busy computer.
+        let timeout = std::time::Duration::from_secs(60);
+        let syntax = Syntax::with_timeout(text, lang, timeout, &loader).unwrap();
         let range = goto_treesitter_object(
             text,
             Range::point(source.find("hello").unwrap()),
