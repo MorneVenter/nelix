@@ -3,6 +3,8 @@ pub mod config_mistakes;
 mod document;
 pub(crate) mod editor;
 mod file_tree;
+mod frame;
+mod icons;
 mod info;
 pub mod lsp;
 mod markdown;

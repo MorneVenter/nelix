@@ -15,13 +15,14 @@ use nelix_loader::workspace_trust::TrustQuery;
 use nelix_view::{
     Editor,
     document::Mode,
-    editor::Action,
+    editor::{Action, FileTreePosition},
     file_tree::{FileTree, git::Changes, listing::Contents, listing::Entry},
     graphics::Rect,
     handlers::file_tree::FileTreeEvent,
     info::Info,
     input::{KeyEvent, MouseButton, MouseEvent, MouseEventKind},
     keyboard::KeyCode,
+    tree::Side,
 };
 
 use crate::{
@@ -32,6 +33,7 @@ use crate::{
 use operations::Clipboard;
 
 const DEFAULT_WIDTH: u16 = 32;
+const DEFAULT_FLOATING_WIDTH: u16 = 64;
 /// The narrowest that it can be made. The layout doesn't show a narrower one.
 const MIN_WIDTH: u16 = 12;
 const MAX_WIDTH: u16 = 200;
@@ -66,6 +68,8 @@ pub struct FileTreePanel {
     focus: Focus,
     /// The width that the user wants. It can get less in a narrow terminal.
     width: u16,
+    /// The same for the floating window, which has room for more.
+    floating_width: u16,
     scroll: usize,
     prefix: Option<Prefix>,
     pressed: Option<Pressed>,
@@ -87,6 +91,7 @@ impl Default for FileTreePanel {
             is_shown: false,
             focus: Focus::Editor,
             width: DEFAULT_WIDTH,
+            floating_width: DEFAULT_FLOATING_WIDTH,
             scroll: 0,
             prefix: None,
             pressed: None,
@@ -98,6 +103,10 @@ impl Default for FileTreePanel {
             requested: HashSet::new(),
         }
     }
+}
+
+fn position(editor: &Editor) -> FileTreePosition {
+    editor.config().file_tree_position
 }
 
 /// The workspace that Nelix was started in, or that of the current file if it is in another one.
@@ -138,7 +147,7 @@ impl FileTreePanel {
             self.scroll = 0;
         }
         self.is_shown = true;
-        editor.set_sidebar_width(self.width);
+        self.make_room(editor);
         self.request_folders(editor);
     }
 
@@ -150,8 +159,19 @@ impl FileTreePanel {
             tree.clear_filter();
         }
         self.unfocus();
-        editor.set_sidebar_width(0);
+        self.make_room(editor);
         let _ = editor.handlers.file_tree.send(FileTreeEvent::Closed);
+    }
+
+    /// Reserves the columns that the tree needs beside the splits, also after its position
+    /// changed.
+    pub(crate) fn make_room(&self, editor: &mut Editor) {
+        let (side, width) = match position(editor) {
+            FileTreePosition::Left => (Side::Left, self.width),
+            FileTreePosition::Right => (Side::Right, self.width),
+            FileTreePosition::Floating => (Side::Left, 0),
+        };
+        editor.set_sidebar(side, if self.is_shown { width } else { 0 });
     }
 
     pub fn focus(&mut self, editor: &mut Editor) {
@@ -196,14 +216,20 @@ impl FileTreePanel {
         }
     }
 
-    /// Where the tree is. If there is no room beside the splits, it covers them while it has the
-    /// focus.
+    /// Where the tree is. If it floats or has no room beside the splits, it covers them while it
+    /// has the focus.
     fn area(&self, editor: &Editor) -> Option<Rect> {
         if !self.is_shown {
             return None;
         }
-        let beside = editor.tree.sidebar_area();
-        beside.or_else(|| (self.focus != Focus::Editor).then(|| editor.tree.area()))
+        if let Some(beside) = editor.tree.sidebar_area() {
+            return Some(beside);
+        }
+        let area = editor.tree.area();
+        (self.focus != Focus::Editor).then(|| match position(editor) {
+            FileTreePosition::Floating => floating_area(area, self.floating_width),
+            FileTreePosition::Left | FileTreePosition::Right => area,
+        })
     }
 
     /// The selected document is another one now.
@@ -328,7 +354,7 @@ impl FileTreePanel {
     }
 
     /// What the next key can do.
-    pub fn key_hints(&self) -> Option<Info> {
+    pub fn key_hints(&self, editor: &Editor) -> Option<Info> {
         match self.prefix? {
             Prefix::Goto => Some(Info::new(
                 "Goto",
@@ -337,7 +363,10 @@ impl FileTreePanel {
             Prefix::Window => Some(Info::new(
                 "Window",
                 &[
-                    ("l, right", "Go to the editor"),
+                    match position(editor) {
+                        FileTreePosition::Right => ("h, left", "Go to the editor"),
+                        _ => ("l, right", "Go to the editor"),
+                    },
                     ("w, C-w", "Go to the next view"),
                     ("q, C-q", "Close the file tree"),
                 ],
@@ -346,13 +375,23 @@ impl FileTreePanel {
     }
 
     fn finish_prefix(&mut self, prefix: Prefix, key: KeyEvent, cx: &mut Context) {
+        let position = position(cx.editor);
         let Some(tree) = &mut self.tree else {
             return;
         };
         match (prefix, key) {
             (Prefix::Goto, key!('g')) => tree.select(0),
             (Prefix::Goto, key!('e')) => tree.select(usize::MAX),
-            (Prefix::Window, key!('l') | ctrl!('l') | key!(Right)) => self.unfocus(),
+            (Prefix::Window, key!('l') | ctrl!('l') | key!(Right))
+                if position != FileTreePosition::Right =>
+            {
+                self.unfocus()
+            }
+            (Prefix::Window, key!('h') | ctrl!('h') | key!(Left))
+                if position == FileTreePosition::Right =>
+            {
+                self.unfocus()
+            }
             (Prefix::Window, key!('w') | ctrl!('w')) => {
                 self.unfocus();
                 let first = cx.editor.tree.traverse().next().map(|(id, _)| id);
@@ -399,8 +438,14 @@ impl FileTreePanel {
                 let query = tree.filter().unwrap_or_default().to_owned();
                 tree.set_filter(&query);
             }
-            key!('<') => self.set_width(self.width.saturating_sub(RESIZE_STEP), cx.editor),
-            key!('>') => self.set_width(self.width.saturating_add(RESIZE_STEP), cx.editor),
+            key!('<') => {
+                let width = self.current_width(cx.editor);
+                self.set_width(width.saturating_sub(RESIZE_STEP), cx.editor)
+            }
+            key!('>') => {
+                let width = self.current_width(cx.editor);
+                self.set_width(width.saturating_add(RESIZE_STEP), cx.editor)
+            }
 
             key!('a') => self.create(cx),
             key!('r') => self.rename(cx),
@@ -491,13 +536,27 @@ impl FileTreePanel {
         }
     }
 
+    fn current_width(&self, editor: &Editor) -> u16 {
+        match position(editor) {
+            FileTreePosition::Floating => self.floating_width,
+            FileTreePosition::Left | FileTreePosition::Right => self.width,
+        }
+    }
+
     fn set_width(&mut self, width: u16, editor: &mut Editor) {
-        self.width = width.clamp(MIN_WIDTH, MAX_WIDTH);
-        editor.set_sidebar_width(self.width);
+        let width = width.clamp(MIN_WIDTH, MAX_WIDTH);
+        if position(editor) == FileTreePosition::Floating {
+            self.floating_width = floating_area(editor.tree.area(), width)
+                .width
+                .max(MIN_WIDTH);
+            return;
+        }
+        self.width = width;
+        self.make_room(editor);
         if let Some(area) = editor.tree.sidebar_area() {
             // Otherwise making it narrower again would do nothing at first.
             self.width = area.width.max(MIN_WIDTH);
-            editor.set_sidebar_width(self.width);
+            self.make_room(editor);
         }
     }
 
@@ -511,7 +570,11 @@ impl FileTreePanel {
                 if self.pressed == Some(Pressed::Border)
                     && let Some(area) = cx.editor.tree.sidebar_area()
                 {
-                    self.set_width(column.saturating_sub(area.x) + 1, cx.editor);
+                    let width = match cx.editor.tree.sidebar_side() {
+                        Side::Left => column.saturating_sub(area.x) + 1,
+                        Side::Right => area.right().saturating_sub(column),
+                    };
+                    self.set_width(width, cx.editor);
                 }
                 return true;
             }
@@ -526,19 +589,20 @@ impl FileTreePanel {
             (area.left()..area.right()).contains(&column)
                 && (area.top()..area.bottom()).contains(&row)
         };
-        let Some(area) = self.area(cx.editor).filter(|area| is_inside(*area)) else {
+        if !self.area(cx.editor).is_some_and(is_inside) {
             if matches!(kind, MouseEventKind::Down(_)) {
                 self.unfocus();
             }
             return false;
-        };
+        }
+        let content_area = self.content_area(cx.editor);
         let rows_area = self.rows_area(cx.editor);
         let Some(tree) = &mut self.tree else {
             return false;
         };
         let scroll_lines = cx.editor.config().scroll_lines.unsigned_abs();
         match kind {
-            MouseEventKind::Down(MouseButton::Left) if column + 1 == area.right() => {
+            MouseEventKind::Down(MouseButton::Left) if !is_inside(content_area) => {
                 self.pressed = Some(Pressed::Border);
             }
             MouseEventKind::Down(MouseButton::Left) => {
@@ -583,6 +647,18 @@ impl FileTreePanel {
             }
         }
     }
+}
+
+/// The middle of `area`, with some of the text still visible around it.
+fn floating_area(area: Rect, width: u16) -> Rect {
+    let width = width.min(area.width.saturating_sub(4));
+    let height = area.height - area.height / 5;
+    Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    )
 }
 
 /// Whether the editor handles `key` even while the tree has the focus: the space menu, command

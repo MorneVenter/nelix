@@ -107,8 +107,8 @@ A `View` represents an open split in the UI. It holds the currently open
 document ID and other related state. Views encapsulate the gutter, status line,
 diagnostics, and the inner area where the code is displayed.
 
-The `Tree` lays out the views. It can reserve columns on their left for a
-sidebar (`Editor::set_sidebar_width`), which the file tree uses. The sidebar is
+The `Tree` lays out the views. It can reserve columns on either side of them for
+a sidebar (`Editor::set_sidebar`), which the file tree uses unless it floats. The sidebar is
 below the buffer line and above the command line, draws in `Tree::sidebar_area`,
 and gives way when the terminal is too narrow.
 

@@ -1,6 +1,7 @@
 use super::*;
 
 use nelix_core::diagnostic::Severity;
+use nelix_term::application::Application;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn history_completion() -> anyhow::Result<()> {
@@ -243,4 +244,64 @@ async fn files_in_folders_with_spaces_are_completed() -> anyhow::Result<()> {
         .await?;
     }
     Ok(())
+}
+
+fn screen(app: &Application) -> String {
+    let screen = app.screen();
+    let area = *screen.area();
+    let line = |row| -> String {
+        let cells = (0..area.width).filter_map(|column| screen.get(column, row));
+        cells.map(|cell| cell.symbol.as_str()).collect()
+    };
+    let lines: Vec<_> = (0..area.height).map(line).collect();
+    lines.join("\n")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn commands_are_typed_in_a_floating_window() -> anyhow::Result<()> {
+    let mut app = AppBuilder::new().build()?;
+    let check = |app: &Application| {
+        let screen = screen(app);
+        assert!(screen.contains("╭─ Command ─"), "{screen}");
+        assert!(screen.contains("│ : write"), "{screen}");
+        assert!(screen.contains("write-quit-all"), "{screen}");
+        assert!(screen.contains("Write changes to disk"), "{screen}");
+    };
+    let is_gone = |app: &Application| assert!(!screen(app).contains("Command"));
+    test_key_sequences(
+        &mut app,
+        vec![
+            (Some(":write"), Some(&check)),
+            (Some("<esc>"), Some(&is_gone)),
+        ],
+        false,
+    )
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_leaves_the_match_visible() -> anyhow::Result<()> {
+    let lines: String = (0..200).map(|line| format!("line {line}\n")).collect();
+    let mut app = AppBuilder::new()
+        .with_input_text(format!("#[|]#{lines}"))
+        .build()?;
+    let check = |app: &Application| {
+        let screen = screen(app);
+        assert!(screen.contains("╭─ Search ─"), "{screen}");
+        assert!(screen.contains("line 199 "), "{screen}");
+    };
+    test_key_sequences(&mut app, vec![(Some("/199"), Some(&check))], false).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_command_line_can_be_at_the_bottom() -> anyhow::Result<()> {
+    let mut config = helpers::test_config();
+    config.editor.command_line = nelix_view::editor::CommandLineStyle::Bottom;
+    let mut app = AppBuilder::new().with_config(config).build()?;
+    let check = |app: &Application| {
+        let screen = screen(app);
+        assert!(screen.lines().last().unwrap().starts_with(":write"));
+        assert!(!screen.contains("Command"), "{screen}");
+    };
+    test_key_sequences(&mut app, vec![(Some(":write"), Some(&check))], false).await
 }

@@ -4,6 +4,16 @@ Press `:` to type a [command](./commands.md). This page is about everything you 
 after its name. The same rules apply to `:` commands in [key
 bindings](./key-bindings.md).
 
+What you type appears in a window over the text, with completions and help for the
+command below it. Searches and other questions use the same window. A search is near the
+bottom, so that you can see what it finds. In a very small terminal, and with this
+setting, you type in the last line of the screen instead:
+
+```toml
+[editor]
+command-line = "bottom"
+```
+
 ## Arguments and quotes
 
 Spaces separate arguments: `:open README.md CHANGELOG.md` opens two files. Put quotes

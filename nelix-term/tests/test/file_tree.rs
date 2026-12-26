@@ -8,7 +8,12 @@ use std::{
 };
 
 use nelix_term::application::Application;
-use nelix_view::{doc, document::Mode, graphics::Modifier};
+use nelix_view::{
+    doc,
+    document::Mode,
+    editor::{FileTreePosition, NerdFonts},
+    graphics::Modifier,
+};
 use tempfile::TempDir;
 
 use super::*;
@@ -675,5 +680,117 @@ async fn the_mouse_opens_files_and_changes_the_width() -> anyhow::Result<()> {
         .await;
     project.press("ix<esc>").await?;
     assert!(doc!(project.app.editor).is_modified());
+    Ok(())
+}
+
+/// A project in an editor with other settings. The tree is still closed.
+fn project_with(
+    files: &[&str],
+    change: impl FnOnce(&mut nelix_view::editor::Config),
+) -> anyhow::Result<Project> {
+    let (root, dir) = workspace(files)?;
+    let mut config = helpers::test_config();
+    change(&mut config.editor);
+    let app = AppBuilder::new()
+        .with_config(config)
+        .with_file(root.join(files[0]), None)
+        .build()?;
+    Ok(Project {
+        app,
+        root,
+        _dir: dir,
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn it_can_be_on_the_right() -> anyhow::Result<()> {
+    let mut project = project_with(&["a.txt", "b.txt"], |config| {
+        config.file_tree_position = FileTreePosition::Right;
+    })?;
+    project.press("<space>e").await?;
+    project.wait_for(|it| it.screen().contains("b.txt")).await;
+    let screen_width = project.app.screen().area().width;
+    let area = project.app.editor.tree.sidebar_area().unwrap();
+    assert_eq!(area.right(), screen_width);
+    assert!(project.line(area.y, area.x..area.right()).starts_with('│'));
+
+    // The window keys are mirrored: this goes to the text, and to the tree again.
+    project.press("<C-w>hix<esc>").await?;
+    assert!(doc!(project.app.editor).is_modified());
+    project.press("<C-w>lj<ret>").await?;
+    assert_eq!(project.current_file(), Path::new("b.txt"));
+
+    // Dragging the border to the left makes it wider.
+    let left = MouseButton::Left;
+    for (kind, column) in [
+        (MouseEventKind::Down(left), area.x),
+        (MouseEventKind::Drag(left), area.x - 5),
+        (MouseEventKind::Up(left), area.x - 5),
+    ] {
+        project.mouse(kind, column, 5).await;
+    }
+    let new = project.app.editor.tree.sidebar_area().unwrap();
+    assert_eq!((new.width, new.right()), (area.width + 5, screen_width));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn it_can_float_until_a_file_is_opened() -> anyhow::Result<()> {
+    let mut project = project_with(&["a.txt", "b.txt"], |config| {
+        config.file_tree_position = FileTreePosition::Floating;
+    })?;
+    project.press("<space>e").await?;
+    project.wait_for(|it| it.screen().contains("b.txt")).await;
+    assert_eq!(project.app.editor.tree.sidebar_area(), None);
+    assert!(project.screen().contains("╭─ Files ─"));
+
+    project.press("j<ret>").await?;
+    assert_eq!(project.current_file(), Path::new("b.txt"));
+    assert!(!project.screen().contains("─ Files ─"));
+
+    project.press("<space>e").await?;
+    assert!(project.screen().contains("─ Files ─"));
+    // Clicking beside it closes it too.
+    project
+        .mouse(MouseEventKind::Down(MouseButton::Left), 0, 0)
+        .await;
+    assert!(!project.screen().contains("─ Files ─"));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn it_moves_when_the_setting_changes() -> anyhow::Result<()> {
+    let mut project = Project::open(&["a.txt", "b.txt"]).await?;
+    assert_eq!(project.app.editor.tree.sidebar_area().unwrap().x, 0);
+    project
+        .press("<esc>:set file-tree-position right<ret>")
+        .await?;
+    let is_right = |it: &Project| {
+        let area = it.app.editor.tree.sidebar_area();
+        area.is_some_and(|area| area.x > 0)
+    };
+    project.wait_for(is_right).await;
+    project
+        .press(":set file-tree-position floating<ret>")
+        .await?;
+    project
+        .wait_for(|it| it.app.editor.tree.sidebar_area().is_none())
+        .await;
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_and_folders_have_icons() -> anyhow::Result<()> {
+    let mut project = project_with(&["a.rs", "b/c.rs"], |config| {
+        config.nerd_fonts = NerdFonts::Always;
+    })?;
+    project.press("<space>e.").await?;
+    project
+        .wait_for_rows(&["▸ \u{f07b} b", "  \u{e7a8} a.rs"])
+        .await;
+    project.press("kl").await?;
+    project
+        .wait_for_rows(&["▾ \u{f07c} b", "    \u{e7a8} c.rs", "  \u{e7a8} a.rs"])
+        .await;
     Ok(())
 }

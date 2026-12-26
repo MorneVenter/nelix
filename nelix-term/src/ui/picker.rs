@@ -751,7 +751,7 @@ impl<T: 'static + Send + Sync, D: 'static + Send + Sync> Picker<T, D> {
         let line_area = area.clip_right(count.len() as u16 + 1);
 
         // render the prompt first since it will clear its background
-        self.prompt.render(line_area, surface, cx);
+        self.prompt.render_prompt(line_area, surface, cx);
 
         surface.set_stringn(
             (area.x + area.width).saturating_sub(count.len() as u16 + 1),

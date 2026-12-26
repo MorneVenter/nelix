@@ -19,6 +19,7 @@ use std::{
     collections::{HashMap, HashSet},
     num::NonZeroU8,
     path::PathBuf,
+    sync::LazyLock,
     time::Duration,
 };
 
@@ -257,6 +258,9 @@ pub struct Config {
     pub auto_info: bool,
     pub file_picker: FilePickerConfig,
     pub file_explorer: FileExplorerConfig,
+    pub file_tree_position: FileTreePosition,
+    pub command_line: CommandLineStyle,
+    pub nerd_fonts: NerdFonts,
     pub statusline: StatusLineConfig,
     pub cursor_shape: CursorShapeConfig,
     pub true_color: bool,
@@ -679,6 +683,56 @@ impl Default for CursorShapeConfig {
     }
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FileTreePosition {
+    #[default]
+    Left,
+    Right,
+    /// In a window over the splits, for as long as it has the focus.
+    Floating,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CommandLineStyle {
+    #[default]
+    Floating,
+    Bottom,
+}
+
+/// Whether to draw icons, which need a font with the symbols of Nerd Fonts.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NerdFonts {
+    /// Only in terminals that bring the symbols along, whatever the font.
+    #[default]
+    Auto,
+    Always,
+    Never,
+}
+
+impl NerdFonts {
+    pub fn is_enabled(self) -> bool {
+        static IS_BUILT_IN: LazyLock<bool> = LazyLock::new(|| {
+            let read = |name| std::env::var(name).ok();
+            has_nerd_font_symbols(read("TERM").as_deref(), read("TERM_PROGRAM").as_deref())
+        });
+        match self {
+            Self::Auto => *IS_BUILT_IN,
+            Self::Always => true,
+            Self::Never => false,
+        }
+    }
+}
+
+/// Whether this is Kitty, Ghostty or WezTerm. Other variables that these set are of no use,
+/// because a different terminal that was started from them has these too.
+fn has_nerd_font_symbols(term: Option<&str>, program: Option<&str>) -> bool {
+    matches!(term, Some("xterm-kitty" | "xterm-ghostty" | "wezterm"))
+        || matches!(program, Some("ghostty" | "WezTerm"))
+}
+
 /// bufferline render modes
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -1043,6 +1097,9 @@ impl Default for Config {
             auto_info: true,
             file_picker: FilePickerConfig::default(),
             file_explorer: FileExplorerConfig::default(),
+            file_tree_position: FileTreePosition::default(),
+            command_line: CommandLineStyle::default(),
+            nerd_fonts: NerdFonts::default(),
             statusline: StatusLineConfig::default(),
             cursor_shape: CursorShapeConfig::default(),
             true_color: false,
@@ -1087,5 +1144,26 @@ impl Default for SearchConfig {
             wrap_around: true,
             smart_case: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::has_nerd_font_symbols;
+
+    #[test]
+    fn finds_terminals_that_bring_icons_along() {
+        assert!(has_nerd_font_symbols(Some("xterm-kitty"), None));
+        assert!(has_nerd_font_symbols(Some("xterm-ghostty"), None));
+        assert!(has_nerd_font_symbols(
+            Some("xterm-256color"),
+            Some("WezTerm")
+        ));
+        assert!(!has_nerd_font_symbols(
+            Some("xterm-256color"),
+            Some("vscode")
+        ));
+        assert!(!has_nerd_font_symbols(Some("tmux-256color"), Some("tmux")));
+        assert!(!has_nerd_font_symbols(None, None));
     }
 }
