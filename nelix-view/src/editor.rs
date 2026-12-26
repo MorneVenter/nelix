@@ -1049,9 +1049,9 @@ impl Editor {
         };
     }
 
-    /// Reserves columns on the left of the splits for a sidebar, or none if `width` is 0.
-    pub fn set_sidebar_width(&mut self, width: u16) {
-        if self.tree.set_sidebar_width(width) {
+    /// Reserves columns beside the splits for a sidebar, or none if `width` is 0.
+    pub fn set_sidebar(&mut self, side: tree::Side, width: u16) {
+        if self.tree.set_sidebar(side, width) {
             self._refresh();
         }
     }

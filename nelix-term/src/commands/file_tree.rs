@@ -23,3 +23,10 @@ pub(super) fn focus_file_tree(cx: &mut Context) -> bool {
     }
     is_visible
 }
+
+/// Goes to the tree if it is on this side of the splits.
+pub(super) fn focus_file_tree_on(cx: &mut Context, side: tree::Side) {
+    if cx.editor.tree.sidebar_side() == side {
+        focus_file_tree(cx);
+    }
+}

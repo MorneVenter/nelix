@@ -492,7 +492,7 @@ impl Component for EditorView {
                     self.on_next_key.is_none() && self.keymaps.pending().is_empty();
 
                 if is_new_sequence && self.file_tree.handle_key(key, &self.keymaps, &mut cx) {
-                    cx.editor.autoinfo = self.file_tree.key_hints();
+                    cx.editor.autoinfo = self.file_tree.key_hints(cx.editor);
                 } else if !self.on_next_key(OnKeyCallbackKind::PseudoPending, &mut cx, key) {
                     match mode {
                         Mode::Insert => {

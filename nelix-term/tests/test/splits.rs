@@ -293,7 +293,7 @@ async fn clicks_and_the_cursor_allow_for_a_sidebar() -> anyhow::Result<()> {
         .with_config(config)
         .with_input_text("#[o|]#ne\ntwo\nthree\n")
         .build()?;
-    app.editor.set_sidebar_width(30);
+    app.editor.set_sidebar(nelix_view::tree::Side::Left, 30);
     for key in nelix_view::input::parse_macro("<C-w>v")? {
         app.handle_terminal_events(Ok(helpers::key(key))).await;
     }

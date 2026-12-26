@@ -20,6 +20,16 @@ takes them in turn. `Ctrl-w q` closes the tree while you are in it.
 The status line and the selected file are brighter on the side that gets your
 keys. `Space` and `:` work in the tree as they do in the editor.
 
+The tree is on the left. To have it on the right, or in a window over the text that
+closes when you open a file, change where it is:
+
+```toml
+[editor]
+file-tree-position = "right" # or "floating"
+```
+
+On the right, `Ctrl-w l` goes to the tree and `Ctrl-w h` goes back.
+
 If the terminal is too narrow to show both, the tree covers the editor until you
 return to it.
 
@@ -59,6 +69,15 @@ change the width.
 Folders come first. Files that are open in the editor are bold and have the same
 marks as in the status line, such as `[+]` for unsaved changes. Hidden files and
 those that git ignores are dimmed.
+
+Files and folders have icons in Kitty, Ghostty and WezTerm. For another terminal, choose
+a [Nerd Font](https://www.nerdfonts.com) in its settings and turn the icons on. Do this
+inside tmux too:
+
+```toml
+[editor]
+nerd-fonts = "always"
+```
 
 The right column shows what you changed and haven't staged or committed in git. A
 folder has a mark if something in it does.

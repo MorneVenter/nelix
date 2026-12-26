@@ -1,5 +1,8 @@
 use crate::compositor::{Component, Compositor, Context, Event, EventResult};
-use crate::{alt, ctrl, key, shift, ui};
+use crate::{
+    alt, ctrl, key, shift,
+    ui::{self, frame, icons},
+};
 use arc_swap::ArcSwap;
 use nelix_core::syntax;
 use nelix_view::document::Mode;
@@ -17,8 +20,9 @@ use nelix_core::{
     unicode::width::UnicodeWidthStr,
 };
 use nelix_view::{
-    Editor,
-    graphics::{CursorKind, Margin, Rect},
+    Editor, Theme,
+    editor::CommandLineStyle,
+    graphics::{CursorKind, Margin, Modifier, Rect, Style},
 };
 
 type PromptCharHandler = Box<dyn Fn(&mut Prompt, char, &Context)>;
@@ -463,81 +467,110 @@ impl Prompt {
 
 const BASE_WIDTH: u16 = 30;
 
+const MAX_COMPLETION_ROWS: u16 = 10;
+
+/// The most columns that a floating prompt takes.
+const FLOATING_WIDTH: u16 = 80;
+
+/// In a smaller terminal, the prompt is at the bottom.
+const MIN_FLOATING_SIZE: (u16, u16) = (30, 10);
+
+/// The number of columns and rows for completions in an area of this width.
+fn completion_grid(completions: &[Completion], width: u16) -> (u16, u16) {
+    let max_len = completions
+        .iter()
+        .map(|(_, completion)| completion.content.len() as u16)
+        .max()
+        .unwrap_or(BASE_WIDTH)
+        .max(BASE_WIDTH);
+    let columns = std::cmp::max(1, width / max_len);
+    let rows = (completions.len() as u16)
+        .div_ceil(columns)
+        .min(MAX_COMPLETION_ROWS);
+    (columns, rows)
+}
+
+/// Where the parts of a floating prompt are. All but `area` are without the frame.
+#[derive(Debug, PartialEq, Eq)]
+struct FloatingLayout {
+    area: Rect,
+    line: Rect,
+    completions: Rect,
+    doc: Rect,
+}
+
+impl FloatingLayout {
+    /// `rows` and `doc_rows` are the heights that the completions and documentation would like to
+    /// have. They get less if there is no room, and are above the line if it is `at_bottom`.
+    fn new(viewport: Rect, rows: u16, doc_rows: u16, at_bottom: bool) -> Self {
+        let width = viewport.width.saturating_sub(4).min(FLOATING_WIDTH);
+        let x = viewport.x + (viewport.width - width) / 2;
+        // At the bottom there are the status line and the line for messages.
+        let bottom = viewport.bottom().saturating_sub(2);
+        let top = match at_bottom {
+            true => viewport.y,
+            false => viewport.y + viewport.height / 6,
+        };
+
+        // The frame and the line take three rows, and the other parts also need a separator.
+        let mut room = bottom.saturating_sub(top).saturating_sub(3);
+        let mut take = |wanted: u16| {
+            let height = wanted.min(room.saturating_sub(1));
+            if height > 0 {
+                room -= height + 1;
+            }
+            height
+        };
+        let rows = take(rows);
+        let doc_rows = take(doc_rows);
+        let part = |height: u16| if height > 0 { height + 1 } else { 0 };
+        let height = 3 + part(rows) + part(doc_rows);
+
+        let y = if at_bottom {
+            bottom.saturating_sub(height)
+        } else {
+            top
+        };
+        let area = Rect::new(x, y, width, height);
+        let inner = area.inner(Margin::all(1));
+        let at = |y, height| Rect::new(inner.x, y, inner.width, height);
+        if at_bottom {
+            let line_y = area.bottom().saturating_sub(2);
+            let completions_y = line_y.saturating_sub(part(rows));
+            Self {
+                area,
+                line: at(line_y, 1),
+                completions: at(completions_y, rows),
+                doc: at(completions_y.saturating_sub(part(doc_rows)), doc_rows),
+            }
+        } else {
+            let completions_y = inner.y + 2;
+            Self {
+                area,
+                line: at(inner.y, 1),
+                completions: at(completions_y, rows),
+                doc: at(completions_y + part(rows), doc_rows),
+            }
+        }
+    }
+}
+
 impl Prompt {
+    /// Draws the prompt in the last line of `area`, with completions above it.
     pub fn render_prompt(&mut self, area: Rect, surface: &mut Surface, cx: &mut Context) {
         let theme = &cx.editor.theme;
         let prompt_color = theme.get("ui.text");
-        let completion_color = theme.get("ui.menu");
-        let selected_color = theme.get("ui.menu.selected");
-        let suggestion_color = theme.get("ui.text.inactive");
         let background = theme.get("ui.background");
-        // completion
 
-        let max_len = self
-            .completion
-            .iter()
-            .map(|(_, completion)| completion.content.len() as u16)
-            .max()
-            .unwrap_or(BASE_WIDTH)
-            .max(BASE_WIDTH);
-
-        let cols = std::cmp::max(1, area.width / max_len);
-        let col_width = (area.width.saturating_sub(cols)) / cols;
-
-        let height = (self.completion.len() as u16)
-            .div_ceil(cols)
-            .min(10) // at most 10 rows (or less)
-            .min(area.height.saturating_sub(1));
-
+        let (_, height) = completion_grid(&self.completion, area.width);
+        let height = height.min(area.height.saturating_sub(1));
         let completion_area = Rect::new(
             area.x,
             area.height.saturating_sub(height + 1),
             area.width,
             height,
         );
-
-        if completion_area.height > 0 && !self.completion.is_empty() {
-            let area = completion_area;
-            let background = theme.get("ui.menu");
-
-            let items = height as usize * cols as usize;
-
-            let offset = self
-                .selection
-                .map(|selection| selection / items * items)
-                .unwrap_or_default();
-
-            surface.clear_with(area, background);
-
-            let mut row = 0;
-            let mut col = 0;
-
-            for (i, (_range, completion)) in
-                self.completion.iter().enumerate().skip(offset).take(items)
-            {
-                let is_selected = Some(i) == self.selection;
-
-                let completion_item_style = if is_selected {
-                    selected_color
-                } else {
-                    completion_color.patch(completion.style)
-                };
-
-                surface.set_stringn(
-                    area.x + col * (1 + col_width),
-                    area.y + row,
-                    &completion.content,
-                    col_width.saturating_sub(1) as usize,
-                    completion_item_style,
-                );
-
-                row += 1;
-                if row > area.height - 1 {
-                    row = 0;
-                    col += 1;
-                }
-            }
-        }
+        self.render_completions(completion_area, surface, theme);
 
         if let Some(doc) = (self.doc_fn)(&self.line) {
             let mut text = ui::Text::new(doc.to_string());
@@ -578,49 +611,186 @@ impl Prompt {
         // render buffer text
         surface.set_string(area.x, area.y + line, &self.prompt, prompt_color);
 
-        self.line_area = area
+        let line_area = area
             .clip_left(self.prompt.len() as u16)
             .clip_top(line)
             .clip_right(2);
+        self.render_line(line_area, surface, cx.editor);
+    }
+
+    /// Draws the prompt in a window over the text.
+    fn render_floating(&mut self, viewport: Rect, surface: &mut Surface, cx: &mut Context) {
+        const PADDING: u16 = 1;
+        let theme = &cx.editor.theme;
+        let width = viewport.width.saturating_sub(4).min(FLOATING_WIDTH);
+        let inner_width = width.saturating_sub(2 + 2 * PADDING);
+        let (_, rows) = completion_grid(&self.completion, inner_width);
+        let doc = (self.doc_fn)(&self.line).map(|doc| ui::Text::new(doc.into_owned()));
+        let doc_rows = doc.as_ref().map_or(0, |doc| {
+            ui::text::required_size(&doc.contents, inner_width).1
+        });
+        // The text shows what a pattern matches, and scrolling keeps that away from the bottom.
+        let layout = FloatingLayout::new(viewport, rows, doc_rows, self.is_pattern());
+
+        let background = theme.get("ui.popup");
+        frame::draw(layout.area, &self.title(), background, surface, theme);
+        let is_above = |part: Rect| part.y < layout.line.y;
+        for part in [layout.completions, layout.doc] {
+            if part.height > 0 {
+                let y = if is_above(part) {
+                    part.bottom()
+                } else {
+                    part.y - 1
+                };
+                frame::draw_separator(layout.area, y, surface, theme);
+            }
+        }
+
+        if layout.completions.height > 0 {
+            surface.clear_with(layout.completions, theme.get("ui.menu"));
+            let area = layout.completions.inner(Margin::horizontal(PADDING));
+            self.render_completions(area, surface, theme);
+        }
+
+        let icon = self.icon(cx.editor.config().nerd_fonts.is_enabled());
+        let line = layout.line.inner(Margin::horizontal(PADDING));
+        let icon_style = frame::accent(theme).add_modifier(Modifier::BOLD);
+        surface.set_stringn(line.x, line.y, icon, 1, icon_style);
+        // The cursor needs a column after the text.
+        self.render_line(line.clip_left(2).clip_right(1), surface, cx.editor);
+
+        if let Some(mut doc) = doc {
+            let area = layout.doc.inner(Margin::horizontal(PADDING));
+            doc.render(area, surface, cx);
+        }
+    }
+
+    /// Whether the text changes with what is typed, to show what matches.
+    fn is_pattern(&self) -> bool {
+        self.language.is_some()
+    }
+
+    fn title(&self) -> String {
+        let title = self.prompt.trim().trim_end_matches(':');
+        let mut chars = title.chars();
+        match chars.next() {
+            Some(first) => first.to_uppercase().chain(chars).collect(),
+            None => "Command".to_owned(),
+        }
+    }
+
+    fn icon(&self, has_nerd_font: bool) -> &'static str {
+        let (icon, fallback) = match self.history_register {
+            Some(':') => (icons::COMMAND, ":"),
+            Some('|') => (icons::SHELL, "$"),
+            _ if self.is_pattern() => (icons::SEARCH, "/"),
+            _ => (icons::INPUT, ">"),
+        };
+        if has_nerd_font { icon } else { fallback }
+    }
+
+    fn render_completions(&self, area: Rect, surface: &mut Surface, theme: &Theme) {
+        if area.height == 0 || self.completion.is_empty() {
+            return;
+        }
+        let completion_color = theme.get("ui.menu");
+        let selected_color = theme.get("ui.menu.selected");
+        let (cols, _) = completion_grid(&self.completion, area.width);
+        let col_width = (area.width.saturating_sub(cols)) / cols;
+        let items = area.height as usize * cols as usize;
+
+        let offset = self
+            .selection
+            .map(|selection| selection / items * items)
+            .unwrap_or_default();
+
+        surface.clear_with(area, completion_color);
+
+        let mut row = 0;
+        let mut col = 0;
+
+        for (i, (_range, completion)) in self.completion.iter().enumerate().skip(offset).take(items)
+        {
+            let is_selected = Some(i) == self.selection;
+
+            let completion_item_style = if is_selected {
+                selected_color
+            } else {
+                completion_color.patch(completion.style)
+            };
+
+            surface.set_stringn(
+                area.x + col * (1 + col_width),
+                area.y + row,
+                &completion.content,
+                col_width.saturating_sub(1) as usize,
+                completion_item_style,
+            );
+
+            row += 1;
+            if row > area.height - 1 {
+                row = 0;
+                col += 1;
+            }
+        }
+    }
+
+    /// Draws what is typed.
+    fn render_line(&mut self, area: Rect, surface: &mut Surface, editor: &Editor) {
+        let theme = &editor.theme;
+        let text_style = theme.get("ui.text");
+        let line_width = area.width as usize;
+        self.line_area = area;
+
+        self.anchor = scroll_line(&self.line, self.cursor, self.anchor, line_width);
+        self.truncate_start = self.anchor > 0;
+        self.truncate_end = self.line[self.anchor..].width() > line_width;
 
         if self.line.is_empty() {
-            self.anchor = 0;
             // Show the most recently entered value as a suggestion.
-            if let Some(suggestion) = self.first_history_completion(cx.editor) {
-                surface.set_string(
-                    self.line_area.x,
-                    self.line_area.y,
-                    &suggestion,
-                    suggestion_color,
-                );
+            if let Some(suggestion) = self.first_history_completion(editor) {
+                let style = theme.get("ui.text.inactive");
+                surface.set_stringn(area.x, area.y, &suggestion, line_width, style);
             }
-        } else if let Some((language, loader)) = self.language.as_ref() {
-            let mut text: ui::text::Text = crate::ui::markdown::highlighted_code_block(
-                &self.line,
-                language,
-                Some(&cx.editor.theme),
-                &loader.load(),
-                None,
-            )
-            .into();
-            text.render(self.line_area, surface, cx);
-        } else {
-            let line_width = self.line_area.width as usize;
-
-            self.anchor = scroll_line(&self.line, self.cursor, self.anchor, line_width);
-            self.truncate_start = self.anchor > 0;
-            self.truncate_end = self.line[self.anchor..].width() > line_width;
-
-            surface.set_string_anchored(
-                self.line_area.x,
-                self.line_area.y,
-                self.truncate_start,
-                self.truncate_end,
-                &self.line.as_str()[self.anchor..],
-                line_width,
-                |_| prompt_color,
-            );
+            return;
         }
+
+        let styles = self.highlight_line(theme);
+        surface.set_string_anchored(
+            area.x,
+            area.y,
+            self.truncate_start,
+            self.truncate_end,
+            &self.line[self.anchor..],
+            line_width,
+            |offset| {
+                let offset = self.anchor + offset;
+                let index = styles.partition_point(|(end, _)| *end <= offset);
+                let style = styles.get(index).map(|(_, style)| *style);
+                style.map_or(text_style, |style| text_style.patch(style))
+            },
+        );
+    }
+
+    /// The styles of the line if it is in some language, each with the byte where it ends.
+    fn highlight_line(&self, theme: &Theme) -> Vec<(usize, Style)> {
+        let Some((language, loader)) = &self.language else {
+            return Vec::new();
+        };
+        // Highlighting would change the length of these.
+        let line = self.line.replace(['\t', '\n'], " ");
+        let loader = loader.load();
+        let text =
+            ui::markdown::highlighted_code_block(&line, language, Some(theme), &loader, None);
+        let mut end = 0;
+        text.lines
+            .iter()
+            .flat_map(|line| &line.0)
+            .map(|span| {
+                end += span.content.len();
+                (end, span.style)
+            })
+            .collect()
     }
 }
 
@@ -788,15 +958,18 @@ impl Component for Prompt {
     }
 
     fn render(&mut self, area: Rect, surface: &mut Surface, cx: &mut Context) {
-        self.render_prompt(area, surface, cx)
+        let is_floating = cx.editor.config().command_line == CommandLineStyle::Floating;
+        let (min_width, min_height) = MIN_FLOATING_SIZE;
+        if is_floating && area.width >= min_width && area.height >= min_height {
+            self.render_floating(area, surface, cx);
+        } else {
+            self.render_prompt(area, surface, cx);
+        }
     }
 
-    fn cursor(&self, area: Rect, editor: &Editor) -> (Option<Position>, CursorKind) {
-        let area = area
-            .clip_left(self.prompt.len() as u16)
-            .clip_right(if self.prompt.is_empty() { 2 } else { 0 });
-
-        let mut col = area.left() as usize + self.line[self.anchor..self.cursor].width();
+    fn cursor(&self, _area: Rect, editor: &Editor) -> (Option<Position>, CursorKind) {
+        // Where the line was drawn, which comes first.
+        let mut col = self.line_area.x as usize + self.line[self.anchor..self.cursor].width();
 
         // ensure the cursor does not go beyond elipses
         if self.truncate_end
@@ -812,10 +985,8 @@ impl Component for Prompt {
                 .map_or(0, |g| g.width());
         }
 
-        let line = (area.height as usize).saturating_sub(1);
-
         (
-            Some(Position::new(area.y as usize + line, col)),
+            Some(Position::new(self.line_area.y as usize, col)),
             editor.config().cursor_shape.from_mode(Mode::Insert),
         )
     }
@@ -853,6 +1024,28 @@ mod tests {
             complete("open a|", 5, &format!("'a b{sep}'")),
             format!("open 'a b{sep}|'")
         );
+    }
+
+    #[test]
+    fn floating_parts_fit_between_the_edges() {
+        for height in 10..40 {
+            for (rows, doc_rows) in [(0, 0), (10, 0), (0, 5), (10, 30)] {
+                for at_bottom in [false, true] {
+                    let viewport = Rect::new(0, 0, 60, height);
+                    let layout = FloatingLayout::new(viewport, rows, doc_rows, at_bottom);
+                    let inner = layout.area.inner(Margin::all(1));
+                    assert!(layout.area.bottom() <= height - 2);
+                    let parts = [layout.line, layout.completions, layout.doc];
+                    for part in parts.iter().filter(|part| part.height > 0) {
+                        assert_eq!(part.intersection(inner), *part, "{layout:?}");
+                    }
+                    // All rows are used, and there is one between two parts.
+                    let used: u16 = parts.iter().map(|part| part.height).sum();
+                    let count = parts.iter().filter(|part| part.height > 0).count() as u16;
+                    assert_eq!(inner.height, used + count - 1, "{layout:?}");
+                }
+            }
+        }
     }
 
     #[test]

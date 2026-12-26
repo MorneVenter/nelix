@@ -37,6 +37,8 @@ Features:
 
 - Code folding: `zf` closes and opens the fold at the cursor, `zF` closes all folds and `zO` opens them. Marks in the gutter show what can fold and can be clicked. 15 popular languages fold by syntax, and others by indentation
 - A file tree beside the editor: `Space e` opens it, goes to it or closes it. Browse, filter, create, rename, copy, move and delete files from the keyboard, or use the mouse. It shows what changed in git and follows other programs. Deleted files go to the trash, and nothing is replaced or permanently deleted without asking. `Space .` still opens the file explorer picker
+- The file tree can be on the right or in a floating window, with `file-tree-position`. It has icons for files and folders in terminals that bring these along, and in others with `nerd-fonts = "always"`
+- Commands, searches and names are typed in a floating window, with completions and help in it. `command-line = "bottom"` returns to the last line of the screen
 - Open files follow changes that other programs make. Unsaved changes are never overwritten: the file is marked `[conflict]`, and `:w` lets you compare the versions and choose one. Files that are gone are marked `[deleted]` and stay open
 - The change marks in the gutter and the branch name follow git commands that you run elsewhere
 - Language servers hear about files that other programs change

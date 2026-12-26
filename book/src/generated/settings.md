@@ -27,6 +27,9 @@
 | `undercurl` | Use curly underlines even if the terminal doesn't seem to support them | `true`, `false` | `false` |
 | `rulers` | Columns that get a vertical line. A language can have its own in `languages.toml` | A list of numbers, each 0 to 65535 | `[]` |
 | `bufferline` | Show the open files in a line at the top | `never`<br>`always`<br>`multiple`: only if more than one buffer is in use | `"never"` |
+| `command-line` | Where you type commands, searches and names | `floating`: in a window over the text<br>`bottom`: in the last line of the screen | `"floating"` |
+| `file-tree-position` | Where the file tree is | `left`<br>`right`<br>`floating`: in a window over the text, which closes when you open a file | `"left"` |
+| `nerd-fonts` | Show icons in the file tree and the command line | `auto`: in Kitty, Ghostty and WezTerm, which bring the icons along<br>`always`: for a terminal that uses a [Nerd Font](https://www.nerdfonts.com)<br>`never` | `"auto"` |
 | `color-modes` | Give the mode in the status line a color for each mode | `true`, `false` | `false` |
 | `text-width` | Longest line that `:reflow` makes. Also where long lines wrap if `soft-wrap.wrap-at-text-width` is on | 0 or more | `80` |
 | `workspace-lsp-roots` | Folders in the workspace that language servers treat as projects of their own. Set this only in `.nelix/config.toml` | A list of text values | `[]` |

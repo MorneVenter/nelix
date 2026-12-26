@@ -183,14 +183,18 @@ pub(super) fn rotate_view_reverse(cx: &mut Context) {
 }
 
 pub(super) fn jump_view_right(cx: &mut Context) {
-    cx.editor.focus_direction(tree::Direction::Right)
+    let view = cx.editor.tree.focus;
+    cx.editor.focus_direction(tree::Direction::Right);
+    if cx.editor.tree.focus == view {
+        file_tree::focus_file_tree_on(cx, tree::Side::Right);
+    }
 }
 
 pub(super) fn jump_view_left(cx: &mut Context) {
     let view = cx.editor.tree.focus;
     cx.editor.focus_direction(tree::Direction::Left);
     if cx.editor.tree.focus == view {
-        file_tree::focus_file_tree(cx);
+        file_tree::focus_file_tree_on(cx, tree::Side::Left);
     }
 }
 

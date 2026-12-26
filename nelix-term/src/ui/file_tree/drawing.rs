@@ -6,20 +6,38 @@ use nelix_core::{Position, unicode::width::UnicodeWidthStr};
 use nelix_view::{
     Editor, Theme,
     document::Mode,
+    editor::FileTreePosition,
     file_tree::{FileTree, Row, git::Change},
-    graphics::{CursorKind, Modifier, Rect, Style},
+    graphics::{CursorKind, Margin, Modifier, Rect, Style},
     info::Info,
 };
 use tui::buffer::Buffer as Surface;
 
-use super::FileTreePanel;
-use crate::compositor::{Component, Compositor, Context, Event, EventResult};
+use super::{FileTreePanel, position};
+use crate::{
+    compositor::{Component, Compositor, Context, Event, EventResult},
+    ui::{frame, icons},
+};
 
 impl FileTreePanel {
-    /// The rows are left of the border and above the status line.
-    pub(super) fn rows_area(&self, editor: &Editor) -> Rect {
+    /// What is inside the border.
+    pub(super) fn content_area(&self, editor: &Editor) -> Rect {
         let area = self.area(editor).unwrap_or_default();
-        area.clip_right(1).clip_bottom(1)
+        match position(editor) {
+            FileTreePosition::Left => area.clip_right(1),
+            FileTreePosition::Right => area.clip_left(1),
+            FileTreePosition::Floating => area.inner(Margin::all(1)),
+        }
+    }
+
+    /// The rows are above the status line.
+    pub(super) fn rows_area(&self, editor: &Editor) -> Rect {
+        self.content_area(editor).clip_bottom(1)
+    }
+
+    fn status_area(&self, editor: &Editor) -> Rect {
+        let area = self.content_area(editor);
+        area.clip_top(area.height.saturating_sub(1))
     }
 
     pub fn render(&mut self, surface: &mut Surface, editor: &Editor) {
@@ -27,12 +45,22 @@ impl FileTreePanel {
             return;
         };
         let theme = &editor.theme;
-        surface.clear_with(area, theme.get("ui.background"));
-        let border = theme.get("ui.window");
-        for y in area.top()..area.bottom() {
-            surface.set_stringn(area.right().saturating_sub(1), y, "│", 1, border);
+        let background = theme.get("ui.background");
+        let position = position(editor);
+        if position == FileTreePosition::Floating {
+            frame::draw(area, "Files", background, surface, theme);
+        } else {
+            surface.clear_with(area, background);
+            let border = theme.get("ui.window");
+            let column = match position {
+                FileTreePosition::Right => area.x,
+                _ => area.right().saturating_sub(1),
+            };
+            for y in area.top()..area.bottom() {
+                surface.set_stringn(column, y, "│", 1, border);
+            }
         }
-        self.render_status(area, surface, theme);
+        self.render_status(self.status_area(editor), surface, theme);
 
         let rows_area = self.rows_area(editor);
         let height = usize::from(rows_area.height);
@@ -55,7 +83,7 @@ impl FileTreePanel {
                 surface.set_style(line, self.selection_style(theme));
             }
             let open_file = open_files.get(row.path.as_path()).copied();
-            self.render_row(tree, row, line, surface, theme, open_file);
+            self.render_row(tree, row, line, surface, editor, open_file);
         }
     }
 
@@ -76,9 +104,10 @@ impl FileTreePanel {
         row: &Row,
         area: Rect,
         surface: &mut Surface,
-        theme: &Theme,
+        editor: &Editor,
         open_file: Option<&str>,
     ) {
+        let theme = &editor.theme;
         let change = self.changes.get(&row.path).map(|change| match change {
             Change::Untracked => ("+", theme.get("diff.plus")),
             Change::Modified => ("~", theme.get("diff.delta")),
@@ -134,7 +163,22 @@ impl FileTreePanel {
         let indent = 2 * row.depth.saturating_sub(1);
         // Names can contain line breaks and other control characters.
         let name = name.replace(char::is_control, "\u{fffd}");
-        let text = format!("{}{fold}{name}", " ".repeat(indent));
+        let mut text = format!("{}{fold}", " ".repeat(indent));
+        let icon_start = text.len();
+        let mut icon_style = style;
+        if editor.config().nerd_fonts.is_enabled() {
+            let icon = match row.is_folder {
+                true => icons::folder(row.is_open),
+                false => icons::file(&name),
+            };
+            if !row.is_dimmed {
+                icon_style.fg = theme.get(icon.scope).fg.or(style.fg);
+            }
+            text.push_str(icon.glyph);
+            text.push(' ');
+        }
+        let name_start = text.len();
+        text.push_str(&name);
         let mark = open_file.unwrap_or_default();
         let mark_width = match mark.width() {
             0 => 0,
@@ -147,7 +191,10 @@ impl FileTreePanel {
             area.y,
             &text,
             room.saturating_sub(mark_width),
-            |_| style,
+            |offset| match (icon_start..name_start).contains(&offset) {
+                true => icon_style,
+                false => style,
+            },
             true,
             false,
         );
@@ -157,14 +204,13 @@ impl FileTreePanel {
     }
 
     /// Like the status line of a view, and like that it shows which side has the focus.
-    fn render_status(&self, area: Rect, surface: &mut Surface, theme: &Theme) {
+    fn render_status(&self, line: Rect, surface: &mut Surface, theme: &Theme) {
         let style = if self.is_focused() {
             theme.get("ui.statusline")
         } else {
             theme.get("ui.statusline.inactive")
         };
-        let line = area.clip_top(area.height.saturating_sub(1));
-        if line.height == 0 {
+        if line.area() == 0 {
             return;
         }
         surface.clear_with(line, style);
@@ -201,12 +247,12 @@ impl FileTreePanel {
 
     /// The cursor is only visible in the filter.
     pub fn cursor(&self, editor: &Editor) -> (Option<Position>, CursorKind) {
-        let area = self.area(editor).filter(|area| area.area() > 0);
-        let (true, Some(area)) = (self.is_typing, area) else {
+        let area = self.status_area(editor);
+        if !self.is_typing || area.area() == 0 {
             return (None, CursorKind::Hidden);
-        };
+        }
         let column = self.status().width().min(usize::from(area.width) - 1);
-        let position = Position::new(usize::from(area.bottom()) - 1, usize::from(area.x) + column);
+        let position = Position::new(area.y.into(), usize::from(area.x) + column);
         let kind = editor.config().cursor_shape.from_mode(Mode::Insert);
         (Some(position), kind)
     }

@@ -132,7 +132,7 @@
 =                      1.4 SAVING AND QUITTING                       =
 ======================================================================
 
- Commands that start with : are typed at the bottom of the screen.
+ Commands that start with : are typed in a window over the text.
  Press Enter to run one, or Escape to stop.
 
    :w              Save ("write")

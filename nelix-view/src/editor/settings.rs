@@ -417,6 +417,32 @@ pub const SETTINGS: &[Setting] = &[
         "Show the open files in a line at the top",
     ),
     Setting::new(
+        "command-line", Category::Appearance,
+        Kind::Choice(&[
+            choice("floating", "in a window over the text"),
+            choice("bottom", "in the last line of the screen"),
+        ]),
+        "Where you type commands, searches and names",
+    ),
+    Setting::new(
+        "file-tree-position", Category::Appearance,
+        Kind::Choice(&[
+            choice("left", ""),
+            choice("right", ""),
+            choice("floating", "in a window over the text, which closes when you open a file"),
+        ]),
+        "Where the file tree is",
+    ),
+    Setting::new(
+        "nerd-fonts", Category::Appearance,
+        Kind::Choice(&[
+            choice("auto", "in Kitty, Ghostty and WezTerm, which bring the icons along"),
+            choice("always", "for a terminal that uses a [Nerd Font](https://www.nerdfonts.com)"),
+            choice("never", ""),
+        ]),
+        "Show icons in the file tree and the command line",
+    ),
+    Setting::new(
         "color-modes", Category::Appearance,
         Kind::Bool,
         "Give the mode in the status line a color for each mode",

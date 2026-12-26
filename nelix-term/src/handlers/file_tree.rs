@@ -15,7 +15,7 @@ use nelix_event::register_hook;
 use nelix_vcs::DiffProviderRegistry;
 use nelix_view::{
     Editor,
-    events::DocumentFocusLost,
+    events::{ConfigDidChange, DocumentFocusLost},
     file_tree::{
         git::{Changes, find_changes},
         listing::{Contents, read_all, read_folder},
@@ -58,6 +58,13 @@ pub(super) fn register_hooks(_handlers: &Handlers) {
     register_hook!(move |event: &mut DocumentFocusLost<'_>| {
         if event.editor.tree.sidebar_area().is_some() {
             tokio::spawn(update(|tree, editor| tree.follow_document(editor)));
+        }
+        Ok(())
+    });
+
+    register_hook!(move |event: &mut ConfigDidChange<'_>| {
+        if event.old.file_tree_position != event.new.file_tree_position {
+            tokio::spawn(update(|tree, editor| tree.make_room(editor)));
         }
         Ok(())
     });

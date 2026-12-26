@@ -89,7 +89,7 @@ affects.
 | --- | --- | --- | --- |
 | D13 | `Space e` already opens a picker-style file explorer. What happens to it? | `Space e` opens the tree instead. The picker stays on `Space .`, which opens it at the current file's folder. | Yes |
 | D14 | Does deleting a file move it to the trash or remove it permanently? | Trash by default, with a separate key and confirmation for permanent deletion. Where there is no trash, such as over SSH, ask before deleting permanently. | Yes |
-| D15 | What does the tree show? | One root, the workspace, on the left. Hidden and git-ignored files are dimmed, with a key to hide them. | Yes |
+| D15 | What does the tree show? | One root, the workspace, on the left unless a setting puts it on the right or in a floating window. Hidden and git-ignored files are dimmed, with a key to hide them. | Yes |
 
 ### M5 decisions
 
@@ -440,6 +440,16 @@ language servers. Upstream request:
 - [x] **4.1.4** Update from the M3 file watcher.
   - Completed: 2026-12-25 in #29
   - Notes: It also reads the open folders every 5 seconds, for file systems without notifications.
+
+- [x] **4.1.5** Let people choose where the tree is: on the left, on the right or floating (D15).
+  - Completed: 2026-12-26 in #36
+  - Notes: `file-tree-position`. The floating tree closes when a file is opened.
+- [x] **4.1.6** Show icons for files and folders where the terminal has the symbols for them.
+  - Completed: 2026-12-26 in #36
+  - Notes: On by default only in Kitty, Ghostty and WezTerm, because other terminals show boxes without a Nerd Font. `nerd-fonts` changes that.
+- [x] **4.1.7** Type commands, searches and names in a floating window, with a setting for the last line.
+  - Completed: 2026-12-26 in #36
+  - Notes: `command-line`. Searches are near the bottom to leave the match visible.
 
 ### 4.2 Focus and navigation
 

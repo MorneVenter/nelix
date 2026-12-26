@@ -12,7 +12,7 @@ use nelix_loader::workspace_trust::WorkspaceTrust;
 use nelix_term::{application::Application, args::Args, config::Config, keymap::merge_keys};
 use nelix_view::{
     Editor, current_ref, doc,
-    editor::{LspConfig, WordCompletion, WorkspaceTrustConfig},
+    editor::{LspConfig, NerdFonts, WordCompletion, WorkspaceTrustConfig},
     input::parse_macro,
 };
 use tempfile::NamedTempFile;
@@ -344,6 +344,8 @@ pub fn test_editor_config() -> nelix_view::editor::Config {
             offer_setup: false,
             ..Default::default()
         },
+        // The terminal that runs the tests makes no difference.
+        nerd_fonts: NerdFonts::Never,
         // The word-index hook accumulates per-document pending changes across
         // every `DocumentDidChange` and composes them on the next event for the
         // same doc id. Each test builds a fresh `Application` that reuses
