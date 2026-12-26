@@ -17,11 +17,14 @@ use nelix_view::{
     graphics::{CursorKind, Modifier, Rect},
     input::KeyEvent,
     keyboard::{KeyCode, KeyModifiers},
+    tree::Border,
 };
 use std::{mem::take, num::NonZeroUsize};
 
 use tui::buffer::Buffer as Surface;
 
+mod buffer_line;
+mod comparing;
 mod drawing;
 mod highlights;
 mod mouse;
@@ -40,6 +43,9 @@ pub struct EditorView {
     pub(crate) after_completion: Vec<job::Callback>,
     spinners: ProgressSpinners,
     pub(crate) file_tree: FileTreePanel,
+    /// The line between two splits that the mouse has hold of.
+    dragged_border: Option<Border>,
+    buffer_line: buffer_line::BufferLine,
     /// Tracks if the terminal window is focused by reaction to terminal focus events
     terminal_focused: bool,
 }
@@ -55,6 +61,8 @@ impl EditorView {
             after_completion: Vec::new(),
             spinners: ProgressSpinners::default(),
             file_tree: FileTreePanel::default(),
+            dragged_border: None,
+            buffer_line: Default::default(),
             terminal_focused: true,
         }
     }
@@ -642,9 +650,13 @@ impl Component for EditorView {
 
         // if the terminal size suddenly changed, we need to trigger a resize
         cx.editor.resize(editor_area);
+        cx.editor.update_comparison();
 
         if use_bufferline {
-            Self::render_bufferline(cx.editor, area.with_height(1), surface);
+            self.buffer_line
+                .render(cx.editor, area.with_height(1), surface);
+        } else {
+            self.buffer_line.hide();
         }
 
         for (view, is_focused) in cx.editor.tree.views() {

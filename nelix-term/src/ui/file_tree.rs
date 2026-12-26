@@ -11,6 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use nelix_core::movement::Direction;
 use nelix_loader::workspace_trust::TrustQuery;
 use nelix_view::{
     Editor,
@@ -52,6 +53,8 @@ enum Focus {
 enum Prefix {
     Goto,
     Window,
+    Next,
+    Previous,
 }
 
 /// What the mouse button was pressed on.
@@ -360,6 +363,8 @@ impl FileTreePanel {
                 "Goto",
                 &[("g", "First item"), ("e", "Last item")],
             )),
+            Prefix::Next => Some(Info::new("Next", &[("g", "Next changed file")])),
+            Prefix::Previous => Some(Info::new("Previous", &[("g", "Previous changed file")])),
             Prefix::Window => Some(Info::new(
                 "Window",
                 &[
@@ -400,6 +405,18 @@ impl FileTreePanel {
                 }
             }
             (Prefix::Window, key!('q') | ctrl!('q')) => self.close(cx.editor),
+            (Prefix::Next, key!('g')) => {
+                let was_found = tree.select_change(&self.changes, Direction::Forward);
+                if !was_found {
+                    cx.editor.set_status("No more changed files below");
+                }
+            }
+            (Prefix::Previous, key!('g')) => {
+                let was_found = tree.select_change(&self.changes, Direction::Backward);
+                if !was_found {
+                    cx.editor.set_status("No more changed files above");
+                }
+            }
             _ => (),
         }
     }
@@ -420,11 +437,18 @@ impl FileTreePanel {
             key!(Home) => tree.select(0),
             key!('g') => self.prefix = Some(Prefix::Goto),
             ctrl!('w') => self.prefix = Some(Prefix::Window),
+            key!(']') => self.prefix = Some(Prefix::Next),
+            key!('[') => self.prefix = Some(Prefix::Previous),
 
             key!('h') | key!(Left) => tree.close_selected(),
             key!('l') | key!(Right) if tree.selected_row().is_folder => tree.open_selected(),
-            key!(Enter) if tree.selected_row().is_folder => tree.toggle_selected(),
-            key!('l') | key!(Right) | key!(Enter) => self.open_file(cx.editor, Action::Replace),
+            key!('o') | key!(Enter) if tree.selected_row().is_folder => tree.toggle_selected(),
+            key!('P') => tree.select_parent(),
+            key!('W') => tree.close_all(),
+            key!('E') => tree.open_all_in_selected(),
+            key!('l') | key!(Right) | key!('o') | key!(Enter) => {
+                self.open_file(cx.editor, Action::Replace)
+            }
             key!('s') => self.open_file(cx.editor, Action::HorizontalSplit),
             key!('S') => self.open_file(cx.editor, Action::VerticalSplit),
 
@@ -449,15 +473,16 @@ impl FileTreePanel {
 
             key!('a') => self.create(cx),
             key!('r') => self.rename(cx),
-            key!('y') => self.copy(cx.editor),
+            key!('y') | key!('c') => self.copy(cx.editor),
             key!('x') => self.cut(cx.editor),
             key!('p') => self.paste(cx),
             key!('d') => self.trash(cx),
             key!('D') => self.delete(cx),
             key!('Y') => self.copy_path(cx.editor),
-            key!('?') => cx.push_layer(Box::new(drawing::KeyHelp::new())),
+            key!('?') => cx.push_layer(Box::new(drawing::KeyHelp::new(cx.editor))),
 
             key!(Esc) if tree.filter().is_some() => tree.clear_filter(),
+            key!('q') => self.close(cx.editor),
             key!(Esc) => self.unfocus(),
             _ => (),
         }

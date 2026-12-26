@@ -330,3 +330,102 @@ async fn clicks_and_the_cursor_allow_for_a_sidebar() -> anyhow::Result<()> {
 
     test_key_sequence(&mut app, None, None, false).await
 }
+
+fn widths(app: &nelix_term::application::Application) -> Vec<u16> {
+    let tree = &app.editor.tree;
+    tree.traverse().map(|(_, view)| view.area.width).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn splits_are_resized_by_keys() -> anyhow::Result<()> {
+    // The screen is 120 columns wide, and one is between the splits.
+    let mut app = AppBuilder::new().build()?;
+    let has = |expected: [u16; 2]| move |app: &_| assert_eq!(widths(app), expected);
+    let height =
+        |app: &nelix_term::application::Application| nelix_view::view!(app.editor).area.height;
+    test_key_sequences(
+        &mut app,
+        vec![
+            (
+                Some("<C-w>v"),
+                Some(&|app| assert!(widths(app)[0].abs_diff(widths(app)[1]) <= 1)),
+            ),
+            (
+                Some("10<C-w><gt>"),
+                Some(&|app| assert!((widths(app)[1] - widths(app)[0]).abs_diff(20) <= 1)),
+            ),
+            (Some("99<C-w><gt>"), Some(&has([10, 109]))),
+            (Some("99<C-w><lt>"), Some(&has([109, 10]))),
+            (
+                Some("<C-w>="),
+                Some(&|app| assert!(widths(app)[0].abs_diff(widths(app)[1]) <= 1)),
+            ),
+            (
+                Some("<C-w>s99<C-w>-"),
+                Some(&|app| assert_eq!(height(app), 3)),
+            ),
+        ],
+        false,
+    )
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn splits_are_resized_by_dragging_the_border() -> anyhow::Result<()> {
+    let mut app = AppBuilder::new().build()?;
+    for key in nelix_view::input::parse_macro("<C-w>v")? {
+        app.handle_terminal_events(Ok(helpers::key(key))).await;
+    }
+    let left = widths(&app)[0];
+    for (kind, column) in [
+        (MouseEventKind::Down(MouseButton::Left), left),
+        (MouseEventKind::Drag(MouseButton::Left), left - 15),
+        (MouseEventKind::Up(MouseButton::Left), left - 15),
+        // It has let go.
+        (MouseEventKind::Drag(MouseButton::Left), left - 30),
+    ] {
+        let event = helpers::mouse(kind, column, 5);
+        app.handle_terminal_events(Ok(event)).await;
+    }
+    assert_eq!(widths(&app)[0], left - 15);
+    test_key_sequences(&mut app, vec![(None, None)], false).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_click_in_the_buffer_line_switches_to_the_file() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut config = helpers::test_config();
+    config.editor.bufferline = nelix_view::editor::BufferLine::Always;
+    let name = |index: usize| format!("a-rather-long-name-{index:02}.txt");
+    let mut app = AppBuilder::new()
+        .with_config(config)
+        .with_file(dir.path().join(name(0)), None)
+        .build()?;
+    let keys: String = (1..20)
+        .map(|index| format!(":o {}<ret>", dir.path().join(name(index)).display()))
+        .collect();
+    for key in nelix_view::input::parse_macro(&keys)? {
+        app.handle_terminal_events(Ok(helpers::key(key))).await;
+    }
+    run_event_loop_until_idle(&mut app).await;
+
+    let line = |app: &nelix_term::application::Application| {
+        let cells = (0..120).map(|column| app.screen().get(column, 0).unwrap().symbol.as_str());
+        cells.collect::<String>()
+    };
+    let current = |app: &nelix_term::application::Application| {
+        let path = nelix_view::doc!(app.editor).path().unwrap();
+        path.file_name().unwrap().to_str().unwrap().to_owned()
+    };
+    // There isn't room for all of them, but the current one is there.
+    assert!(line(&app).contains(&name(19)), "{}", line(&app));
+    assert!(!line(&app).contains(&name(0)));
+    assert_eq!(current(&app), name(19));
+
+    let shown = line(&app);
+    let column = shown[..shown.find(&name(18)).unwrap()].chars().count();
+    let event = helpers::click(column as u16 + 2, 0);
+    app.handle_terminal_events(Ok(event)).await;
+    assert_eq!(current(&app), name(18));
+    test_key_sequences(&mut app, vec![(None, None)], false).await
+}

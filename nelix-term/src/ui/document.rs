@@ -83,7 +83,8 @@ fn render_text(
 ) {
     let row_off = visual_offset_from_block(text, anchor, anchor, text_fmt, text_annotations)
         .0
-        .row;
+        .row
+        - text_annotations.rows_above_anchor(anchor);
 
     let mut formatter =
         DocumentFormatter::new_at_prev_checkpoint(text, text_fmt, text_annotations, anchor);

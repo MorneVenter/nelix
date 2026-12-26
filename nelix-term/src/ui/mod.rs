@@ -1,3 +1,4 @@
+mod blame;
 mod completion;
 pub mod config_mistakes;
 mod document;
@@ -23,6 +24,7 @@ mod text_decorations;
 use crate::compositor::Compositor;
 use crate::filter_picker_entry;
 use crate::job::{self, Callback};
+pub use blame::Blame;
 pub use completion::Completion;
 pub use editor::EditorView;
 pub use file_tree::FileTreePanel;
@@ -124,6 +126,10 @@ pub fn raw_regex_prompt(
             let snapshot = saved_selection.selection(doc);
             let mut offset_snapshot = saved_offset;
             offset_snapshot.anchor = offset_snapshot.anchor.min(doc.text().len_chars());
+            // A search sets it again.
+            if event != PromptEvent::Validate {
+                cx.editor.search = None;
+            }
 
             match event {
                 PromptEvent::Abort => {

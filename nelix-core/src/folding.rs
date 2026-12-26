@@ -468,6 +468,26 @@ impl ClosedFolds {
             .is_ok()
     }
 
+    /// The lines of each fold, to close them again after an edit.
+    pub fn ranges(&self, text: RopeSlice) -> Vec<FoldRange> {
+        let ranges = self.folds.iter().map(|fold| {
+            let last = text.char_to_line(fold.end);
+            FoldRange {
+                header: text.char_to_line(fold.start),
+                last_hidden: last,
+                last,
+            }
+        });
+        ranges.collect()
+    }
+
+    /// The hidden lines, in order.
+    pub fn hidden_lines(&self, text: RopeSlice) -> Vec<Range<usize>> {
+        let hidden =
+            |fold: &ClosedFold| text.char_to_line(fold.start) + 1..text.char_to_line(fold.end) + 1;
+        self.outermost.iter().map(hidden).collect()
+    }
+
     /// How many lines are hidden below `line`.
     pub fn hidden_lines_below(&self, text: RopeSlice, line: usize) -> usize {
         let start = line_end_char_index(&text, line);

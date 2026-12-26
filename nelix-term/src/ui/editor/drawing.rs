@@ -1,6 +1,6 @@
 //! Drawing a view: its text, gutters, diagnostics and the lines that mark positions.
 
-use std::{path::PathBuf, rc::Rc};
+use std::rc::Rc;
 
 use nelix_core::{
     Position, diagnostic::NumberOrString, folding::ClosedFolds, movement::Direction,
@@ -9,7 +9,6 @@ use nelix_core::{
 use nelix_view::{
     Document, Editor, Theme, View,
     annotations::diagnostics::DiagnosticFilter,
-    document::SCRATCH_BUFFER_NAME,
     graphics::{Color, Rect, Style},
 };
 use tui::{buffer::Buffer as Surface, text::Span};
@@ -18,7 +17,10 @@ use super::EditorView;
 use crate::ui::{
     document::{LinePos, TextRenderer, render_document},
     statusline,
-    text_decorations::{self, Decoration, DecorationManager, FoldSummaries, InlineDiagnostics},
+    text_decorations::{
+        self, Decoration, DecorationManager, FillerPattern, FoldSummaries, InlineDiagnostics,
+        LineColors,
+    },
 };
 
 impl EditorView {
@@ -95,6 +97,28 @@ impl EditorView {
 
         Self::doc_diagnostics_highlights_into(doc, theme, &mut overlays);
 
+        if let Some(comparison) = &editor.comparison
+            && let Some(other) = comparison.other_document(view.id)
+            && let Some(other) = editor.document(other)
+            && let Some(colors) = Self::change_colors(comparison, doc, other, view, theme)
+        {
+            decorations.add_decoration(LineColors::new(colors.lines, theme, inner));
+            overlays.extend(colors.overlays);
+        }
+
+        if !doc.conflicts().is_empty() {
+            let (lines, overlay) = Self::conflict_highlights(doc, theme);
+            decorations.add_decoration(LineColors::new(lines, theme, inner));
+            overlays.push(overlay);
+        }
+
+        if let Some(search) = editor.search.as_ref().filter(|search| search.is_in(doc))
+            && let Some(overlay) =
+                Self::search_highlights(search, doc, view, inner, theme, &text_annotations)
+        {
+            overlays.push(overlay);
+        }
+
         if is_focused {
             if config.lsp.auto_document_highlight
                 && let Some(overlay) = Self::doc_document_highlights(doc, view, theme)
@@ -159,6 +183,11 @@ impl EditorView {
             inline_diagnostic_config,
             config.end_of_line_diagnostics,
         ));
+        // This has to come last, like the rows themselves.
+        let filler = doc.filler(view.id);
+        if !filler.is_empty() {
+            decorations.add_decoration(FillerPattern::new(doc.text().slice(..), filler, theme));
+        }
         render_document(
             surface,
             inner,
@@ -248,59 +277,6 @@ impl EditorView {
         let end = text.line_to_byte(last_visible_line + 1);
 
         start..end
-    }
-
-    /// Render bufferline at the top
-    pub fn render_bufferline(editor: &Editor, viewport: Rect, surface: &mut Surface) {
-        let scratch = PathBuf::from(SCRATCH_BUFFER_NAME); // default filename to use for scratch buffer
-        surface.clear_with(
-            viewport,
-            editor
-                .theme
-                .try_get("ui.bufferline.background")
-                .unwrap_or_else(|| editor.theme.get("ui.statusline")),
-        );
-
-        let bufferline_active = editor
-            .theme
-            .try_get("ui.bufferline.active")
-            .unwrap_or_else(|| editor.theme.get("ui.statusline.active"));
-
-        let bufferline_inactive = editor
-            .theme
-            .try_get("ui.bufferline")
-            .unwrap_or_else(|| editor.theme.get("ui.statusline.inactive"));
-
-        let mut x = viewport.x;
-        let current_doc = view!(editor).doc;
-
-        for doc in editor.documents() {
-            let fname = doc
-                .path()
-                .unwrap_or(&scratch)
-                .file_name()
-                .unwrap_or_default()
-                .to_str()
-                .unwrap_or_default();
-
-            let style = if current_doc == doc.id() {
-                bufferline_active
-            } else {
-                bufferline_inactive
-            };
-
-            let text = format!(" {}{} ", fname, doc.disk_mark());
-            let used_width = viewport.x.saturating_sub(x);
-            let rem_width = surface.area.width.saturating_sub(used_width);
-
-            x = surface
-                .set_stringn(x, viewport.y, &text, rem_width as usize, style)
-                .0;
-
-            if x >= surface.area.right() {
-                break;
-            }
-        }
     }
 
     pub fn render_gutter<'d>(

@@ -10,7 +10,8 @@ preview, and press Enter to go there.
 | `Space /` | Text in all files |
 | `Space s`, `Space S` | Functions and types in this file, in the project |
 | `Space d`, `Space D` | Problems in this file, in the project |
-| `Space g` | Files you changed since the last commit |
+| `Space o` | Files you had open before, also in earlier sessions |
+| `Space g g` | Files you [changed](./git.md) since the last commit |
 | `Space j` | Places you [came from](./moving-around.md#the-jumplist) |
 | `Space .` | The folder of this file |
 | `Space ?` | All commands, with their keys |

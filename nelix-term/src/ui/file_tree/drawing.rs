@@ -7,7 +7,7 @@ use nelix_view::{
     Editor, Theme,
     document::Mode,
     editor::FileTreePosition,
-    file_tree::{FileTree, Row, git::Change},
+    file_tree::{FileTree, Row, git::Kind},
     graphics::{CursorKind, Margin, Modifier, Rect, Style},
     info::Info,
 };
@@ -108,12 +108,16 @@ impl FileTreePanel {
         open_file: Option<&str>,
     ) {
         let theme = &editor.theme;
-        let change = self.changes.get(&row.path).map(|change| match change {
-            Change::Untracked => ("+", theme.get("diff.plus")),
-            Change::Modified => ("~", theme.get("diff.delta")),
-            Change::Renamed => (">", theme.get("diff.delta.moved")),
-            Change::Deleted => ("-", theme.get("diff.minus")),
-            Change::Conflict => ("x", theme.get("diff.delta.conflict")),
+        let change = self.changes.get(&row.path).map(|change| {
+            let (mark, scope) = match change.kind {
+                Kind::New => ("+", "diff.plus"),
+                Kind::Modified => ("~", "diff.delta"),
+                Kind::Renamed => (">", "diff.delta.moved"),
+                Kind::Deleted => ("-", "diff.minus"),
+                Kind::Conflict => ("x", "diff.delta.conflict"),
+            };
+            let mark = if change.is_staged { "✓" } else { mark };
+            (mark, theme.get(scope))
         });
         let mut style = match (row.is_link, row.is_folder) {
             (true, _) => theme.get("ui.text.symlink"),
@@ -155,15 +159,10 @@ impl FileTreePanel {
 
         let name = row.path.file_name().unwrap_or(row.path.as_os_str());
         let name = name.to_string_lossy();
-        let fold = match (row.is_folder, row.is_open) {
-            (true, true) => "▾ ",
-            (true, false) => "▸ ",
-            (false, _) => "  ",
-        };
         let indent = 2 * row.depth.saturating_sub(1);
         // Names can contain line breaks and other control characters.
         let name = name.replace(char::is_control, "\u{fffd}");
-        let mut text = format!("{}{fold}", " ".repeat(indent));
+        let mut text = " ".repeat(indent);
         let icon_start = text.len();
         let mut icon_style = style;
         if editor.config().nerd_fonts.is_enabled() {
@@ -176,6 +175,12 @@ impl FileTreePanel {
             }
             text.push_str(icon.glyph);
             text.push(' ');
+        } else {
+            text.push_str(match (row.is_folder, row.is_open) {
+                (true, true) => "▾ ",
+                (true, false) => "▸ ",
+                (false, _) => "  ",
+            });
         }
         let name_start = text.len();
         text.push_str(&name);
@@ -269,28 +274,32 @@ fn scroll_to(scroll: usize, selected: usize, height: usize, rows: usize) -> usiz
 pub(super) struct KeyHelp(Info);
 
 impl KeyHelp {
-    pub(super) fn new() -> Self {
-        Self(Info::new(
-            "File tree",
-            &[
-                ("j k", "Down, up"),
-                ("h l", "Close or go out, open"),
-                ("Enter", "Open"),
-                ("s S", "Open in horizontal, vertical split"),
-                ("g g, G", "First, last item"),
-                ("/", "Filter"),
-                (".", "Show or hide hidden and ignored files"),
-                ("a", "Create a file, or a folder with / at the end"),
-                ("r", "Rename or move"),
-                ("v", "Mark or unmark"),
-                ("y x p", "Copy, cut, paste here"),
-                ("d D", "Move to trash, delete permanently"),
-                ("Y", "Copy path to clipboard"),
-                ("< >", "Narrower, wider"),
-                ("Esc", "Return to the editor"),
-                ("Space e", "Close the file tree"),
-            ],
-        ))
+    pub(super) fn new(editor: &Editor) -> Self {
+        let mut keys = vec![
+            ("j k", "Down, up"),
+            ("h l", "Close or go out, open"),
+            ("o, Enter", "Open, or open and close a folder"),
+            ("s S", "Open in horizontal, vertical split"),
+            ("P", "Go to the folder around it"),
+            ("W E", "Close all folders, open all in this one"),
+            ("g g, G", "First, last item"),
+            ("] g, [ g", "Next, previous file changed in git"),
+            ("/", "Filter"),
+            (".", "Show or hide hidden and ignored files"),
+            ("a", "Create a file, or a folder with / at the end"),
+            ("r", "Rename or move"),
+            ("v", "Mark or unmark"),
+            ("c x p", "Copy, cut, paste here (y copies too)"),
+            ("d D", "Move to trash, delete permanently"),
+            ("Y", "Copy path to clipboard"),
+            ("< >", "Narrower, wider"),
+            ("q", "Close the file tree"),
+            ("Esc", "Return to the editor"),
+        ];
+        if !editor.config().nerd_fonts.is_enabled() {
+            keys.push(("", "For icons: :set nerd-fonts always"));
+        }
+        Self(Info::new("File tree", &keys))
     }
 }
 

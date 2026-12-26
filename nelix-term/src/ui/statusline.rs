@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use nelix_core::indent::IndentStyle;
 use nelix_core::{Position, coords_at_pos, encoding, unicode::width::UnicodeWidthStr};
 use nelix_lsp::lsp::DiagnosticSeverity;
@@ -78,6 +80,14 @@ pub fn render(context: &mut RenderContext, viewport: Rect, surface: &mut Surface
     );
 
     // Right side of the status line.
+
+    if context.focused
+        && let Some(search) = &context.editor.search
+        && let Some(summary) = search.summary(context.doc, context.view.id)
+    {
+        let span = Span::raw(format!(" {summary} "));
+        append(&mut context.parts.right, span, base_style);
+    }
 
     for element_id in &config.statusline.right {
         let render = get_render_function(*element_id);
@@ -449,9 +459,11 @@ where
 {
     let title = {
         let rel_path = context.doc.relative_path();
+        let title = context.doc.title().map(Cow::from);
         let path = rel_path
             .as_ref()
             .map(|p| p.to_string_lossy())
+            .or(title)
             .unwrap_or_else(|| SCRATCH_BUFFER_NAME.into());
         format!(" {} ", path)
     };
@@ -506,6 +518,7 @@ where
         let path = rel_path
             .as_ref()
             .and_then(|p| p.file_name().map(|s| s.to_string_lossy()))
+            .or(context.doc.title().map(Cow::from))
             .unwrap_or_else(|| SCRATCH_BUFFER_NAME.into());
         format!(" {} ", path)
     };

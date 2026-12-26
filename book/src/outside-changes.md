@@ -19,7 +19,9 @@ with open files.
 Nothing is overwritten while a file is marked `[conflict]`. Save it with `:w` to
 choose what to keep:
 
-- **Compare** opens the differences in a split. Lines with `+` are yours.
+- **Compare** shows the file on the left and your text on the right, like a
+  [comparison with a commit](./git.md#compare-side-by-side). Change your text there if you
+  like, and save it with `:w` again.
 - **Keep mine and overwrite the file** saves your text.
 - **Reload from disk and discard mine** takes the text from the file. You can undo it.
 

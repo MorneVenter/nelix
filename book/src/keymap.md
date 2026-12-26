@@ -21,6 +21,7 @@ of](./supported-languages.md).
 - [`z`: view](#view-mode)
 - [`Ctrl-w`: splits](#window-mode)
 - [`Space`](#space-mode)
+- [`Space g`: git](#git)
 - [`Space G`: debugging](#debugging)
 - [Select mode](#select--extend-mode)
 - [Insert mode](#insert-mode)
@@ -104,6 +105,12 @@ after `ms`, `mr` and `md` a [pair](./editing.md#pairs).
 ## `Space` {#space-mode}
 
 {{#include ./generated/keys.md:space}}
+
+## `Space g`: git {#git}
+
+{{#include ./generated/keys.md:git}}
+
+[How to use these](./git.md)
 
 ## `Space G`: debugging {#debugging}
 

@@ -5,6 +5,7 @@ use nelix_core::auto_pairs::AutoPairs;
 use nelix_core::doc_formatter::TextFormat;
 use nelix_core::encoding::Encoding;
 use nelix_core::folding::ClosedFolds;
+use nelix_core::side_by_side::Filler;
 use nelix_core::snippets::{ActiveSnippet, SnippetRenderCtx};
 use nelix_core::text_annotations::Overlay;
 use nelix_event::TaskController;
@@ -36,8 +37,10 @@ use crate::{
 };
 
 mod annotations;
+mod conflicts;
 mod diagnostics;
 mod disk;
+mod fixed;
 mod folds;
 mod formatting;
 mod history;
@@ -45,13 +48,17 @@ mod language;
 mod mode;
 mod parsing;
 mod saving;
+mod staging;
 mod transcoding;
+mod version_control;
 
 pub use annotations::{
     DocumentColorSwatches, DocumentHighlights, DocumentInlayHints, DocumentInlayHintsId,
     DocumentLink,
 };
+use conflicts::Conflicts;
 pub use disk::{ChangedOnDisk, DiskChange, DiskContents, DiskFile, DiskStatus, Followed};
+use fixed::FixedText;
 pub use folds::FoldsSnapshot;
 pub use formatting::FormatterError;
 pub use history::SavePoint;
@@ -61,7 +68,9 @@ pub use parsing::RecentSyntax;
 pub use saving::{
     DocumentSavedEvent, DocumentSavedEventFuture, DocumentSavedEventResult, SaveMode,
 };
+pub use staging::{Staging, StagingAction};
 pub use transcoding::{from_reader, read_to_string, to_writer};
+pub use version_control::VersionControl;
 
 const DEFAULT_INDENT: IndentStyle = IndentStyle::Tabs;
 const DEFAULT_TAB_WIDTH: usize = 4;
@@ -147,6 +156,13 @@ pub struct Document {
     pub(crate) language_servers: HashMap<LanguageServerName, Arc<Client>>,
 
     diff_handle: Option<DiffHandle>,
+    /// Only if what is staged isn't the same as the last commit.
+    unstaged_diff: Option<DiffHandle>,
+    conflicts: Conflicts,
+    /// The differences to the other side of a comparison, or from it if this is the old text.
+    compared: Option<DiffHandle>,
+    /// The text of a document that can't be edited, and what it is.
+    fixed: Option<FixedText>,
     version_control_head: Option<Arc<ArcSwap<Box<str>>>>,
 
     // when document was used for most-recent-used buffer picker
@@ -260,6 +276,10 @@ impl Document {
             modified_since_accessed: false,
             language_servers: HashMap::new(),
             diff_handle: None,
+            unstaged_diff: None,
+            conflicts: Conflicts::default(),
+            compared: None,
+            fixed: None,
             config,
             version_control_head: None,
             focused_at: std::time::Instant::now(),
@@ -405,10 +425,7 @@ impl Document {
         let changes = nelix_core::diff::compare_ropes(self.text(), &contents.text);
         self.replace_with(view, contents, &changes);
 
-        self.set_version_control(
-            provider_registry.get_diff_base(&path, trust_full),
-            provider_registry.get_current_head_name(&path, trust_full),
-        );
+        self.set_version_control(VersionControl::read(provider_registry, &path, trust_full));
 
         Ok(())
     }
@@ -420,20 +437,8 @@ impl Document {
         self.append_changes_to_history(view);
         self.reset_modified();
         self.in_step_with(contents);
+        self.look_for_conflicts();
         self.detect_indent_and_line_ending();
-    }
-
-    /// Sets what the version control system says about the file.
-    pub fn set_version_control(
-        &mut self,
-        diff_base: Option<Vec<u8>>,
-        head: Option<Arc<ArcSwap<Box<str>>>>,
-    ) {
-        match diff_base {
-            Some(diff_base) => self.set_diff_base(diff_base),
-            None => self.diff_handle = None,
-        }
-        self.version_control_head = head;
     }
 
     /// Sets the [`Document`]'s encoding with the encoding correspondent to `label`.
@@ -551,34 +556,6 @@ impl Document {
             .unwrap_or_else(|| self.config.load().path_completion)
     }
 
-    pub fn diff_handle(&self) -> Option<&DiffHandle> {
-        self.diff_handle.as_ref()
-    }
-
-    /// Intialize/updates the differ for this document with a new base.
-    pub fn set_diff_base(&mut self, diff_base: Vec<u8>) {
-        if let Ok((diff_base, ..)) = from_reader(&mut diff_base.as_slice(), Some(self.encoding)) {
-            if let Some(differ) = &self.diff_handle {
-                differ.update_diff_base(diff_base);
-                return;
-            }
-            self.diff_handle = Some(DiffHandle::new(diff_base, self.text.clone()))
-        } else {
-            self.diff_handle = None;
-        }
-    }
-
-    pub fn version_control_head(&self) -> Option<Arc<Box<str>>> {
-        self.version_control_head.as_ref().map(|a| a.load_full())
-    }
-
-    pub fn set_version_control_head(
-        &mut self,
-        version_control_head: Option<Arc<ArcSwap<Box<str>>>>,
-    ) {
-        self.version_control_head = version_control_head;
-    }
-
     /// The syntax tree of the current text. Waits up to a second until it is parsed, so code that
     /// runs for every key press or frame should use [`Self::recent_syntax`].
     pub fn syntax(&self) -> Option<&Syntax> {
@@ -682,6 +659,15 @@ impl Document {
         self.view_data_mut(view_id).view_position = new_offset;
     }
 
+    /// The blank rows that line up a view with the other side of a comparison.
+    pub fn filler(&self, view_id: ViewId) -> &Filler {
+        &self.view_data(view_id).filler
+    }
+
+    pub(crate) fn set_filler(&mut self, view_id: ViewId, filler: Filler) {
+        self.view_data_mut(view_id).filler = filler;
+    }
+
     pub fn relative_path(&self) -> Option<&Path> {
         self.relative_path
             .get_or_init(|| {
@@ -707,6 +693,9 @@ impl Document {
     }
 
     pub fn display_name(&self) -> Cow<'_, str> {
+        if let Some(title) = self.title() {
+            return title.into();
+        }
         self.relative_path()
             .map_or_else(|| SCRATCH_BUFFER_NAME.into(), |path| path.to_string_lossy())
     }
@@ -850,6 +839,8 @@ impl Document {
 #[derive(Debug, Default)]
 pub struct ViewData {
     view_position: ViewPosition,
+    /// The blank rows that line it up with another view.
+    filler: Filler,
 }
 
 #[cfg(test)]

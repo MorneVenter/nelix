@@ -607,7 +607,8 @@
    N    Go to the one before
 
  1. Press /, type  parrot  and press Enter.
- 2. Press n and N to go through the matches.
+ 2. Press n and N to go through the matches. The line at the
+    bottom counts them.
 
  --> A parrot met another parrot. "Hello," said the parrot.
      "Hello," said the other parrot.
@@ -615,7 +616,6 @@
  Lowercase letters match capitals too. A search is a pattern, in
  which some signs have a meaning: a . is any character, and \. is
  a full stop.
-
 
 
 
@@ -1232,6 +1232,7 @@ four Start the day
    Ctrl-w h j k l    Go to the split in that direction
    Ctrl-w q          Close this split
    Ctrl-w o          Close all others
+   Ctrl-w > <        Make this split wider or narrower
 
  1. Press Ctrl-w v. This tutorial is there twice now.
  2. Press Ctrl-w h and Ctrl-w l to go from one to the other.
@@ -1245,7 +1246,6 @@ four Start the day
 
 
 
-
 ======================================================================
 =                        CHAPTER 10 IN SHORT                         =
 ======================================================================
@@ -1253,12 +1253,12 @@ four Start the day
    Space f         Find a file
    Space /         Find text in all files
    Space b         Go to an open file
+   Space o         Go to a file you had open before
    Space e         Go to the file tree
    ga              Go to the file you were in before
    Ctrl-w v  s     Split
    Ctrl-w h j k l  Go to another split
    Ctrl-w q        Close a split
-
 
 
 

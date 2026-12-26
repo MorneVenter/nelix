@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use imara_diff::{IndentHeuristic, IndentLevel, InternedInput};
+use imara_diff::InternedInput;
 use nelix_core::{Rope, RopeSlice};
 use parking_lot::RwLock;
 use tokio::sync::Notify;
@@ -8,7 +8,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time::{Duration, timeout, timeout_at};
 
 use crate::diff::{
-    ALGORITHM, DIFF_DEBOUNCE_TIME_ASYNC, DIFF_DEBOUNCE_TIME_SYNC, DiffInner, Event, RenderLock,
+    DIFF_DEBOUNCE_TIME_ASYNC, DIFF_DEBOUNCE_TIME_SYNC, DiffInner, Event, RenderLock, compute,
 };
 
 use super::line_cache::InternedRopeLines;
@@ -73,6 +73,7 @@ impl DiffWorker {
         let mut diff = self.diff.write();
         diff.diff_base = diff_base;
         diff.doc = doc;
+        diff.is_ready = true;
         diff.hunks.clear();
         diff.hunks.extend(self.diff_alloc.hunks());
         drop(diff);
@@ -80,19 +81,7 @@ impl DiffWorker {
     }
 
     fn perform_diff(&mut self, input: &InternedInput<RopeSlice>) {
-        self.diff_alloc.compute_with(
-            ALGORITHM,
-            &input.before,
-            &input.after,
-            input.interner.num_tokens(),
-        );
-        self.diff_alloc.postprocess_with(
-            &input.before,
-            &input.after,
-            IndentHeuristic::new(|token| {
-                IndentLevel::for_ascii_line(input.interner[token].bytes(), 4)
-            }),
-        );
+        compute(&mut self.diff_alloc, input);
     }
 }
 

@@ -14,13 +14,13 @@ use std::{
     time::Duration,
 };
 
-use nelix_core::{Rope, diff::unified_diff};
 use nelix_lsp::lsp::FileChangeType;
 use nelix_stdx::{FileStamp, path::normalize};
 use nelix_vcs::DiffProviderRegistry;
 use nelix_view::{
     DocumentId, Editor,
-    document::{ChangedOnDisk, DiskChange, DiskStatus, Followed},
+    comparison::{NewText, Versions},
+    document::{ChangedOnDisk, DiskChange, DiskStatus, Followed, VersionControl},
     editor::{Action, Severity},
     file_watcher::{FileChanges, FileWatcher, Subscription, Watch},
     handlers::open_files::{OpenFile, OpenFilesEvent},
@@ -33,7 +33,11 @@ use tokio::{
 };
 
 use super::completion::{edit_outside_completion, once_menu_closed};
-use crate::{compositor::Compositor, job, ui};
+use crate::{
+    commands::comparing::{show_comparison, title},
+    compositor::Compositor,
+    job, ui,
+};
 
 /// How often to look for changes that the watcher missed.
 const INTERVAL: Duration = Duration::from_secs(5);
@@ -351,13 +355,12 @@ fn with_link_targets(path: &Path) -> Vec<PathBuf> {
 
 fn refresh_version_control(file: OpenFile) {
     let providers = DiffProviderRegistry::default();
-    let diff_base = providers.get_diff_base(&file.path, file.trust_full);
-    let head = providers.get_current_head_name(&file.path, file.trust_full);
+    let version_control = VersionControl::read(&providers, &file.path, file.trust_full);
     job::dispatch_blocking(move |editor, _| {
         if let Some(doc) = editor.document_mut(file.doc)
             && doc.path() == Some(&file.path)
         {
-            doc.set_version_control(diff_base, head);
+            doc.set_version_control(version_control);
         }
     });
 }
@@ -500,7 +503,7 @@ fn conflict_select(doc_id: DocumentId, name: &str) -> ui::Select<ConflictChoice>
     })
 }
 
-/// Shows what differs between a file and its document in a split.
+/// Shows what differs between a file and its document.
 fn compare(editor: &mut Editor, doc_id: DocumentId) {
     let Some(doc) = editor.document(doc_id) else {
         return;
@@ -508,13 +511,22 @@ fn compare(editor: &mut Editor, doc_id: DocumentId) {
     let Some(contents) = doc.conflict() else {
         return;
     };
-    let name = doc.display_name();
-    let diff = format!(
-        "--- {name} (on disk)\n+++ {name} (unsaved)\n{}",
-        unified_diff(&contents.text, doc.text())
-    );
-    editor.show_text(Rope::from(diff), "diff", Action::VerticalSplit);
-    editor.set_status("Lines with + are yours. :w in the file lets you choose what to keep");
+    let versions = Versions {
+        old: contents.text.clone(),
+        old_title: title(doc.path().unwrap_or(Path::new("")), "on disk"),
+        new: NewText::Document,
+    };
+    if view!(editor).doc != doc_id {
+        editor.switch(doc_id, Action::Replace);
+    }
+    show_comparison(editor, versions);
+    let yours = match editor.comparison {
+        Some(_) => "Your text is on the right",
+        None => "Lines with + are yours",
+    };
+    editor.set_status(format!(
+        "{yours}. :w in the file lets you choose what to keep"
+    ));
 }
 
 #[cfg(test)]

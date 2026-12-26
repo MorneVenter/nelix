@@ -1,8 +1,9 @@
 use crate::{
     Document, DocumentId, View, ViewId,
+    comparison::Comparison,
     document::{
         DocumentOpenError, DocumentSavedEvent, DocumentSavedEventFuture, DocumentSavedEventResult,
-        FoldsSnapshot, Mode, SaveMode, SavePoint,
+        FoldsSnapshot, Mode, SaveMode, SavePoint, VersionControl,
     },
     events::{DocumentDidClose, DocumentDidOpen, DocumentFocusLost},
     graphics::{CursorKind, Rect},
@@ -14,12 +15,16 @@ use crate::{
     info::Info,
     input::KeyEvent,
     register::Registers,
+    search::Search,
     theme::{self, Theme},
     tree::{self, Tree},
     view::Jump,
 };
 use nelix_event::dispatch;
-use nelix_loader::workspace_trust::{TrustQuery, WorkspaceTrust};
+use nelix_loader::{
+    recent_files::RecentFiles,
+    workspace_trust::{TrustQuery, WorkspaceTrust},
+};
 use nelix_vcs::DiffProviderRegistry;
 
 use futures_util::StreamExt;
@@ -85,6 +90,8 @@ use futures_util::stream::{Flatten, Once};
 type Diagnostics = BTreeMap<Uri, Vec<(lsp::Diagnostic, DiagnosticProvider)>>;
 
 pub struct Editor {
+    /// What is shown side by side.
+    pub comparison: Option<Comparison>,
     /// Current editing mode.
     pub mode: Mode,
     pub tree: Tree,
@@ -99,6 +106,10 @@ pub struct Editor {
 
     pub count: Option<std::num::NonZeroUsize>,
     pub selected_register: Option<char>,
+    /// The search whose matches are highlighted.
+    pub search: Option<Search>,
+    /// Where opened files are remembered, or `None` to forget them.
+    pub recent_files: Option<RecentFiles>,
     pub registers: Registers,
     pub macro_recording: Option<(char, Vec<KeyEvent>)>,
     pub macro_replaying: Vec<char>,
@@ -256,6 +267,9 @@ impl Editor {
             write_count: 0,
             count: None,
             selected_register: None,
+            search: None,
+            comparison: None,
+            recent_files: None,
             macro_recording: None,
             macro_replaying: Vec::new(),
             theme: theme_loader.default(),
@@ -481,6 +495,16 @@ impl Editor {
                 .is_trusted(),
         };
         let _ = self.handlers.open_files.send(OpenFilesEvent::Opened(file));
+    }
+
+    /// Puts the file of a document at the top of the recent files, once they are saved.
+    pub fn remember_file(&self, doc_id: DocumentId) {
+        let path = self.document(doc_id).and_then(|doc| doc.path());
+        if let Some((recent_files, path)) = self.recent_files.as_ref().zip(path)
+            && *path != nelix_loader::runtime_file("tutor")
+        {
+            recent_files.add(&nelix_loader::find_workspace().0, path);
+        }
     }
 
     pub fn set_doc_path(&mut self, doc_id: DocumentId, path: &Path) {
@@ -803,7 +827,7 @@ impl Editor {
         id
     }
 
-    fn new_file_from_document(&mut self, action: Action, doc: Document) -> DocumentId {
+    pub(crate) fn new_file_from_document(&mut self, action: Action, doc: Document) -> DocumentId {
         let id = self.new_document(doc);
         self.switch(id, action);
         id
@@ -816,9 +840,16 @@ impl Editor {
         )
     }
 
-    /// Shows text that doesn't have a file. It counts as saved, so it can be closed right away.
-    pub fn show_text(&mut self, text: Rope, language: &str, action: Action) -> DocumentId {
-        let mut doc = Document::from(text, None, self.config.clone(), self.syn_loader.clone());
+    /// Shows text that doesn't have a file and can't be edited. `title` says what it is.
+    pub fn show_text(
+        &mut self,
+        text: Rope,
+        title: String,
+        language: &str,
+        action: Action,
+    ) -> DocumentId {
+        let doc = Document::from(text, None, self.config.clone(), self.syn_loader.clone());
+        let mut doc = doc.other_version(doc.text().clone(), title);
         if let Err(err) = doc.set_language_by_language_id(language, &self.syn_loader.load()) {
             log::warn!("no highlighting: {err}");
         }
@@ -873,12 +904,8 @@ impl Editor {
                 .workspace_trust
                 .query(doc.workspace_root(), TrustQuery::Git)
                 .is_trusted();
-            if let Some(diff_base) = self.diff_providers.get_diff_base(&path, trust_full) {
-                doc.set_diff_base(diff_base);
-            }
-            doc.set_version_control_head(
-                self.diff_providers.get_current_head_name(&path, trust_full),
-            );
+            let version_control = VersionControl::read(&self.diff_providers, &path, trust_full);
+            doc.set_version_control(version_control);
 
             let id = self.new_document(doc);
             self.follow_file(id);
@@ -898,6 +925,9 @@ impl Editor {
     }
 
     pub fn close(&mut self, id: ViewId) {
+        if let Some(view) = self.tree.try_get(id) {
+            self.remember_file(view.doc);
+        }
         // Remove selections for the closed view on all documents.
         for doc in self.documents_mut() {
             doc.remove_view(id);
@@ -1098,6 +1128,25 @@ impl Editor {
 
     pub fn transpose_view(&mut self) {
         self.tree.transpose();
+    }
+
+    /// Makes the current split larger by `cells`, or smaller if that is negative. See
+    /// [`Tree::resize_focused`].
+    pub fn resize_split(&mut self, layout: tree::Layout, cells: i32) {
+        if self.tree.resize_focused(layout, cells) {
+            self._refresh();
+        }
+    }
+
+    pub fn drag_split_border(&mut self, border: tree::Border, column: u16, row: u16) {
+        if self.tree.drag_border(border, column, row) {
+            self._refresh();
+        }
+    }
+
+    pub fn equalize_splits(&mut self) {
+        self.tree.equalize();
+        self._refresh();
     }
 
     pub fn should_close(&self) -> bool {

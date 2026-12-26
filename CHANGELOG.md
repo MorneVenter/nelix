@@ -22,6 +22,28 @@ Packaging:
 
 # Unreleased
 
+Breaking changes:
+
+- The list of changed files moved from `Space g` to `Space g g`, because `Space g` opens the new git menu
+
+Features:
+
+- [Review changes with git](https://morneventer.github.io/nelix/git.html) with `Space g`: undo, stage and unstage one change or a whole file, also before you save. Marks in the gutter, the list of changed files and the file tree show what is staged
+- See who changed a line and why with `Space g b`, and what else that commit changed
+- Compare a file with the last commit side by side with `Space g d`, or with an older commit with `Space g h`. You can edit your side, and the comparison follows
+- Merge conflicts have colors. `]n` and `[n` go between them, and `Space g o`, `Space g t` and `Space g a` keep ours, theirs or both
+- All matches of a search are marked, and the status line shows which one is selected and how many there are
+- `Space o` lists the files you had open before, also after a restart
+- `Alt-j` and `Alt-k` move the selected lines down and up
+- Splits can be resized with `Ctrl-w` and `<`, `>`, `+` or `-`, or by dragging the line between them. `Ctrl-w =` makes them equal
+
+Usability improvements:
+
+- "Compare" shows both versions side by side when another program changed a file you were editing
+- Click a name in the line with open files to go to it. The line scrolls, so that the current file is always visible
+- The file tree shows folders with an open or closed icon where icons are on, without an arrow
+- In the file tree, `o` opens, `c` copies, `q` closes the tree, `P` goes to the folder around an item, `W` closes all folders, `E` opens everything in a folder, and `]g` and `[g` go between changed files
+
 Fixes:
 
 - Unusual text no longer crashes the editor in Agda, Beancount, Crystal, Gren, Ink, Koka, Koto, Luau, Mojo, Nickel, Python, Snakemake, Swift, TLA+, Typst, Vento, WESL and YAML files

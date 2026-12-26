@@ -242,7 +242,7 @@ async fn files_open_in_the_editor_and_in_splits() -> anyhow::Result<()> {
 #[tokio::test(flavor = "multi_thread")]
 async fn keys_do_not_reach_the_text() -> anyhow::Result<()> {
     let mut project = Project::open(&["a.txt", "b.txt"]).await?;
-    project.press("iocwm~<del>").await?;
+    project.press("iwm~<del>").await?;
     assert_eq!(project.app.editor.mode(), Mode::Normal);
     assert_eq!(doc!(project.app.editor).text().to_string(), "a.txt\n");
 
@@ -616,9 +616,20 @@ async fn shows_what_changed_since_the_last_commit() -> anyhow::Result<()> {
     // A folder shows that there is something inside.
     project.wait_for(|it| mark(it, "b") != " ").await;
     assert_eq!(mark(&project, "d.txt"), " ");
+    // It goes to changes in closed folders too.
+    project.press("gg]g").await?;
+    project.wait_for(|it| it.selected() == "new.txt").await;
+    project.press("]g").await?;
+    assert_eq!(project.selected(), "a.txt");
+    project.press("]g").await?;
+    project.wait_for_message("No more changed files").await;
+    project.press("[g").await?;
+    assert_eq!(project.selected(), "new.txt");
 
     let root = project.root.clone();
     helpers::git(&root, &["add", "."]);
+    project.wait_for(|it| mark(it, "a.txt") == "✓").await;
+    project.wait_for(|it| mark(it, "b") == "✓").await;
     helpers::git(&root, &["commit", "--quiet", "-m", "second"]);
     project.wait_for(|it| mark(it, "a.txt") == " ").await;
     project.wait_for(|it| mark(it, "b") == " ").await;
@@ -759,6 +770,30 @@ async fn it_can_float_until_a_file_is_opened() -> anyhow::Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn letters_open_files_and_folders() -> anyhow::Result<()> {
+    let mut project = Project::open(&["a.txt", "b/c/d.txt", "b/e.txt"]).await?;
+    project.press("ggjo").await?;
+    project
+        .wait_for_rows(&["▾ b", "  ▸ c", "    e.txt", "  a.txt"])
+        .await;
+    project.press("o").await?;
+    project.wait_for_rows(&["▸ b", "  a.txt"]).await;
+    project.press("E").await?;
+    let all = ["▾ b", "  ▾ c", "      d.txt", "    e.txt", "  a.txt"];
+    project.wait_for_rows(&all).await;
+    project.press("jjP").await?;
+    assert_eq!(project.selected(), "c");
+    project.press("W").await?;
+    project.wait_for_rows(&["▸ b", "  a.txt"]).await;
+    assert_eq!(project.selected(), "b");
+    project.press("jcq").await?;
+    assert_eq!(project.app.editor.tree.sidebar_area(), None);
+    project.press("<space>epo").await?;
+    project.wait_for(|it| it.rows().len() == 3).await;
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn it_moves_when_the_setting_changes() -> anyhow::Result<()> {
     let mut project = Project::open(&["a.txt", "b.txt"]).await?;
     assert_eq!(project.app.editor.tree.sidebar_area().unwrap().x, 0);
@@ -786,11 +821,11 @@ async fn files_and_folders_have_icons() -> anyhow::Result<()> {
     })?;
     project.press("<space>e.").await?;
     project
-        .wait_for_rows(&["▸ \u{f07b} b", "  \u{e7a8} a.rs"])
+        .wait_for_rows(&["\u{f114} b", "\u{e7a8} a.rs"])
         .await;
     project.press("kl").await?;
     project
-        .wait_for_rows(&["▾ \u{f07c} b", "    \u{e7a8} c.rs", "  \u{e7a8} a.rs"])
+        .wait_for_rows(&["\u{f115} b", "  \u{e7a8} c.rs", "\u{e7a8} a.rs"])
         .await;
     Ok(())
 }

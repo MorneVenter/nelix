@@ -66,6 +66,15 @@ so positions on the screen allow for them without further work. Code that counts
 lines itself, instead of laying out text, has to use `ClosedFolds::step_lines`
 or `visible_distance`.
 
+`side_by_side.rs` lines up two texts by their changes. It gives each a `Filler`: how many
+blank rows go above and below which line. `TextAnnotations` carries that too. Blank rows
+above the first line are the only rows that belong to no character before them, so code that
+counts rows from the start of a text has to allow for
+`TextAnnotations::rows_above_anchor`.
+
+`conflicts.rs` finds merge conflicts by their markers, and `tidy.rs` has the cleanup before
+saving, such as removing spaces at the end of lines.
+
 ## Config files and tools
 
 `config.toml` and `languages.toml` are read leniently: `config_file/mistakes.rs`
@@ -193,6 +202,25 @@ editor, etc.
 The `Editor` holds the global state: all the open documents, a tree
 representation of all the view splits, the configuration, and a registry of
 language servers. Use it to open and close files.
+
+`Editor::comparison` (`comparison.rs`) holds the side-by-side diff: two views, and the
+changes between their texts. `Editor::update_comparison` runs before each frame. It finds
+out which side was scrolled, folded or edited, and makes the other one follow. So commands
+don't need to know about it. If one of the views is gone or shows something else, the
+comparison ends. Old versions are normal documents without a path, but edits of them are
+taken back (`document/fixed.rs`).
+
+## Git
+
+`nelix-vcs` reads a repository with `gix`: the last commit, what changed, blame and
+history. It works without the `git` program. `DiffHandle` keeps the changes between the last
+commit and the text of a document, and compares on a thread of its own.
+
+Only staging changes a repository. It runs `git` (`git/program.rs`), so that filters and
+hooks behave as they do elsewhere, and needs a trusted workspace, because a repository can
+make `git` start other programs. `diff/partial.rs` decides what the staged text becomes:
+it compares the last commit, the staged text and the buffer, and applies only the chosen
+changes.
 
 ## LSP
 

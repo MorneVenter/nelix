@@ -81,6 +81,8 @@
 | `make_search_word_bounded` | Modify current search to make it word bounded |  |
 | `global_search` | Global search in workspace folder | normal: `Space /`<br>select: `Space /` |
 | `extend_line` | Select current line, if already selected, extend to another line based on the anchor |  |
+| `move_lines_down` | Move the selected lines down | normal: `Alt-j`<br>select: `Alt-j` |
+| `move_lines_up` | Move the selected lines up | normal: `Alt-k`<br>select: `Alt-k` |
 | `extend_line_below` | Select the line, or extend to the next one | normal: `x`<br>select: `x` |
 | `extend_line_above` | Select current line, if already selected, extend to previous line |  |
 | `select_line_above` | Select current line, if already selected, extend or shrink line above based on the anchor |  |
@@ -106,11 +108,25 @@
 | `file_explorer_in_current_directory` | Open file explorer at current working directory |  |
 | `code_action` | Show code actions | normal: `Space a`<br>select: `Space a` |
 | `buffer_picker` | Open buffer picker | normal: `Space b`<br>select: `Space b` |
+| `recent_file_picker` | Open recent file picker | normal: `Space o`<br>select: `Space o` |
 | `jumplist_picker` | Open jumplist picker | normal: `Space j`<br>select: `Space j` |
 | `symbol_picker` | Open symbol picker |  |
 | `syntax_symbol_picker` | Open symbol picker from syntax information |  |
 | `lsp_or_syntax_symbol_picker` | Open symbol picker from LSP or syntax information | normal: `Space s`<br>select: `Space s` |
-| `changed_file_picker` | Open changed file picker | normal: `Space g`<br>select: `Space g` |
+| `changed_file_picker` | Open changed file picker | normal: `Space g g`<br>select: `Space g g` |
+| `stage_changes` | Stage the changes on the selected lines | normal: `Space g s`<br>select: `Space g s` |
+| `stage_file` | Stage the file | normal: `Space g S`<br>select: `Space g S` |
+| `unstage_changes` | Unstage the changes on the selected lines | normal: `Space g r`<br>select: `Space g r` |
+| `unstage_file` | Unstage the file | normal: `Space g R`<br>select: `Space g R` |
+| `blame_line` | Show the commit of the line | normal: `Space g b`<br>select: `Space g b` |
+| `compare_with_last_commit` | Compare with the last commit | normal: `Space g d`<br>select: `Space g d` |
+| `file_history` | Compare with a commit from the history of the file | normal: `Space g h`<br>select: `Space g h` |
+| `undo_change` | Undo the changes on the selected lines | normal: `Space g u`<br>select: `Space g u` |
+| `keep_ours` | Keep our side of the conflict | normal: `Space g o`<br>select: `Space g o` |
+| `keep_theirs` | Keep their side of the conflict | normal: `Space g t`<br>select: `Space g t` |
+| `keep_both` | Keep both sides of the conflict | normal: `Space g a`<br>select: `Space g a` |
+| `goto_next_conflict` | Goto next conflict | normal: `]n`<br>select: `]n` |
+| `goto_prev_conflict` | Goto previous conflict | normal: `[n`<br>select: `[n` |
 | `select_references_to_symbol_under_cursor` | Select all references to the symbol in this file | normal: `Space h`<br>select: `Space h` |
 | `workspace_symbol_picker` | Open workspace symbol picker |  |
 | `syntax_workspace_symbol_picker` | Open workspace symbol picker from syntax information |  |
@@ -241,6 +257,11 @@
 | `swap_view_up` | Swap with split above | normal: `Ctrl-w K`, `Space w K`<br>select: `Ctrl-w K`, `Space w K` |
 | `swap_view_down` | Swap with split below | normal: `Ctrl-w J`, `Space w J`<br>select: `Ctrl-w J`, `Space w J` |
 | `transpose_view` | Switch between side by side and stacked | normal: `Ctrl-w t`, `Space w t`, `Ctrl-w Ctrl-t`, `Space w Ctrl-t`<br>select: `Ctrl-w t`, `Space w t`, `Ctrl-w Ctrl-t`, `Space w Ctrl-t` |
+| `widen_view` | Make the split wider | normal: `Ctrl-w >`, `Space w >`<br>select: `Ctrl-w >`, `Space w >` |
+| `narrow_view` | Make the split narrower | normal: `Ctrl-w <`, `Space w <`<br>select: `Ctrl-w <`, `Space w <` |
+| `heighten_view` | Make the split higher | normal: `Ctrl-w +`, `Space w +`<br>select: `Ctrl-w +`, `Space w +` |
+| `lower_view` | Make the split lower | normal: `Ctrl-w -`, `Space w -`<br>select: `Ctrl-w -`, `Space w -` |
+| `equalize_views` | Make all splits the same size | normal: `Ctrl-w =`, `Space w =`<br>select: `Ctrl-w =`, `Space w =` |
 | `rotate_view` | Go to next split | normal: `Ctrl-w w`, `Space w w`, `Ctrl-w Ctrl-w`, `Space w Ctrl-w`<br>select: `Ctrl-w w`, `Space w w`, `Ctrl-w Ctrl-w`, `Space w Ctrl-w` |
 | `rotate_view_reverse` | Go to previous split |  |
 | `hsplit` | Split, with the new one below | normal: `Ctrl-w s`, `Space w s`, `Ctrl-w Ctrl-s`, `Space w Ctrl-s`<br>select: `Ctrl-w s`, `Space w s`, `Ctrl-w Ctrl-s`, `Space w Ctrl-s` |

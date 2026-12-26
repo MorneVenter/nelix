@@ -12,13 +12,14 @@ homepage.workspace = true
 [dependencies]
 nelix-core = { path = "../nelix-core" }
 nelix-event = { path = "../nelix-event" }
+nelix-loader = { path = "../nelix-loader" }
 nelix-stdx = { path = "../nelix-stdx" }
 
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "sync", "parking_lot", "macros"] }
 parking_lot = { workspace = true, features = ["send_guard"] }
 arc-swap.workspace = true
 
-gix = { version = "0.91.0", features = ["attributes", "status", "max-performance", "sha1"], default-features = false, optional = true }
+gix = { version = "0.91.0", features = ["attributes", "status", "max-performance", "sha1", "blame"], default-features = false, optional = true }
 imara-diff =  "0.2.0"
 anyhow = "1"
 

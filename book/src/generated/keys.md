@@ -56,6 +56,8 @@
 | `=` | Format selection (**LSP**) | `format_selections` |
 | `J` | Join lines inside selection | `join_selections` |
 | `Alt-J` | Join lines inside selection and select spaces | `join_selections_space` |
+| `Alt-j` | Move the selected lines down | `move_lines_down` |
+| `Alt-k` | Move the selected lines up | `move_lines_up` |
 | `Ctrl-c` | Comment/uncomment selections | `toggle_comments` |
 | `~` | Switch between uppercase and lowercase | `switch_case` |
 | `` ` `` | Switch to lowercase | `switch_to_lowercase` |
@@ -192,6 +194,7 @@
 | `[T` | Go to previous test (**TS**) | `goto_prev_test` |
 | `[p` | Go to previous paragraph | `goto_prev_paragraph` |
 | `[x` | Go to previous (X)HTML element (**TS**) | `goto_prev_xml_element` |
+| `[n` | Goto previous conflict | `goto_prev_conflict` |
 | `[ Space` | Add newline above | `add_newline_above` |
 <!-- ANCHOR_END: previous -->
 
@@ -210,6 +213,7 @@
 | `]T` | Go to next test (**TS**) | `goto_next_test` |
 | `]p` | Go to next paragraph | `goto_next_paragraph` |
 | `]x` | Go to next (X)HTML element (**TS**) | `goto_next_xml_element` |
+| `]n` | Goto next conflict | `goto_next_conflict` |
 | `] Space` | Add newline below | `add_newline_below` |
 <!-- ANCHOR_END: next -->
 
@@ -220,6 +224,11 @@
 | `Ctrl-w Ctrl-s`, `Ctrl-w s` | Split, with the new one below | `hsplit` |
 | `Ctrl-w Ctrl-v`, `Ctrl-w v` | Split, with the new one on the right | `vsplit` |
 | `Ctrl-w Ctrl-t`, `Ctrl-w t` | Switch between side by side and stacked | `transpose_view` |
+| `Ctrl-w >` | Make the split wider | `widen_view` |
+| `Ctrl-w <` | Make the split narrower | `narrow_view` |
+| `Ctrl-w +` | Make the split higher | `heighten_view` |
+| `Ctrl-w -` | Make the split lower | `lower_view` |
+| `Ctrl-w =` | Make all splits the same size | `equalize_views` |
 | `Ctrl-w f` | Go to files in selections (hsplit) | `goto_file_hsplit` |
 | `Ctrl-w F` | Go to files in selections (vsplit) | `goto_file_vsplit` |
 | `Ctrl-w Ctrl-q`, `Ctrl-w q` | Close split | `wclose` |
@@ -244,12 +253,12 @@
 | `Space e` | Open, focus or close the file tree | `file_tree` |
 | `Space .` | Open file explorer at current buffer's directory | `file_explorer_in_current_buffer_directory` |
 | `Space b` | Open buffer picker | `buffer_picker` |
+| `Space o` | Open recent file picker | `recent_file_picker` |
 | `Space j` | Open jumplist picker | `jumplist_picker` |
 | `Space s` | Open symbol picker from LSP or syntax information (**LSP** or **TS**) | `lsp_or_syntax_symbol_picker` |
 | `Space S` | Open workspace symbol picker from LSP or syntax information (**LSP** or **TS**) | `lsp_or_syntax_workspace_symbol_picker` |
 | `Space d` | Open diagnostic picker (**LSP**) | `diagnostics_picker` |
 | `Space D` | Open workspace diagnostic picker (**LSP**) | `workspace_diagnostics_picker` |
-| `Space g` | Open changed file picker | `changed_file_picker` |
 | `Space a` | Show code actions (**LSP**) | `code_action` |
 | `Space '` | Open last picker | `last_picker` |
 | `Space y` | Yank selections to clipboard | `yank_to_clipboard` |
@@ -267,6 +276,23 @@
 | `Space ?` | Open command palette | `command_palette` |
 | `Space ,` | Open settings | `settings_menu` |
 <!-- ANCHOR_END: space -->
+
+<!-- ANCHOR: git -->
+| Keys | What it does | Command |
+| --- | --- | --- |
+| `Space g g` | Open changed file picker | `changed_file_picker` |
+| `Space g s` | Stage the changes on the selected lines | `stage_changes` |
+| `Space g S` | Stage the file | `stage_file` |
+| `Space g r` | Unstage the changes on the selected lines | `unstage_changes` |
+| `Space g R` | Unstage the file | `unstage_file` |
+| `Space g u` | Undo the changes on the selected lines | `undo_change` |
+| `Space g b` | Show the commit of the line | `blame_line` |
+| `Space g d` | Compare with the last commit | `compare_with_last_commit` |
+| `Space g h` | Compare with a commit from the history of the file | `file_history` |
+| `Space g o` | Keep our side of the conflict | `keep_ours` |
+| `Space g t` | Keep their side of the conflict | `keep_theirs` |
+| `Space g a` | Keep both sides of the conflict | `keep_both` |
+<!-- ANCHOR_END: git -->
 
 <!-- ANCHOR: debug -->
 | Keys | What it does | Command |

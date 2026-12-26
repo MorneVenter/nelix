@@ -7,10 +7,14 @@ use nelix_view::editor::CursorCache;
 use crate::ui::document::{LinePos, TextRenderer};
 
 pub use diagnostics::InlineDiagnostics;
+pub use filler::FillerPattern;
 pub use folds::FoldSummaries;
+pub use line_colors::LineColors;
 
 mod diagnostics;
+mod filler;
 mod folds;
+mod line_colors;
 
 /// Decorations are the primary mechanism for extending the text rendering.
 ///

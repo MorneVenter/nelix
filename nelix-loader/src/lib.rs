@@ -1,6 +1,7 @@
 pub mod config;
 pub mod config_file;
 pub mod grammar;
+pub mod recent_files;
 pub mod tools;
 pub mod workspace_trust;
 
@@ -142,6 +143,15 @@ pub fn cache_dir() -> PathBuf {
 pub fn data_dir() -> PathBuf {
     let strategy = choose_base_strategy().expect("Unable to find the data directory!");
     let mut path = strategy.data_dir();
+    path.push("nelix");
+    path
+}
+
+/// Where to keep what the editor remembers on this computer.
+pub fn state_dir() -> PathBuf {
+    let strategy = choose_base_strategy().expect("Unable to find the state directory!");
+    // Windows has no folder just for this. The one for caches is `%LocalAppData%` there.
+    let mut path = strategy.state_dir().unwrap_or_else(|| strategy.cache_dir());
     path.push("nelix");
     path
 }

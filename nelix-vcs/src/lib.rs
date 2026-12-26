@@ -6,7 +6,7 @@ use anyhow::{Result, bail};
 use arc_swap::ArcSwap;
 use std::{
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, atomic::AtomicBool},
 };
 
 #[cfg(feature = "git")]
@@ -14,11 +14,17 @@ mod git;
 
 mod diff;
 
-pub use diff::{DiffHandle, Hunk};
+pub use diff::{DiffHandle, Hunk, partial, words::changed_words};
 
+mod commits;
+mod staging;
 mod status;
 
-pub use status::FileChange;
+pub use commits::{Commit, CommitDiff, FileVersion};
+pub use staging::{IndexChange, Versions};
+pub use status::{ChangeKind, FileChange};
+
+const NOT_COMPILED_IN: &str = "This build of the editor has no support for git";
 
 /// Contains all active diff providers. Diff providers are compiled in via features. Currently
 /// only `git` is supported.
@@ -27,6 +33,8 @@ pub struct DiffProviderRegistry {
     providers: Vec<DiffProvider>,
 }
 
+// Without git, there is nothing to give the arguments to.
+#[cfg_attr(not(feature = "git"), allow(unused_variables))]
 impl DiffProviderRegistry {
     /// Get the given file from the VCS. This provides the unedited document as a "base"
     /// for a diff to be created.
@@ -41,6 +49,97 @@ impl DiffProviderRegistry {
                     None
                 }
             })
+    }
+
+    /// The text of a file that is staged, or the committed one if nothing is staged. `None` if git
+    /// doesn't know the file, or if it has conflicts.
+    pub fn get_staged_text(&self, file: &Path, trust_full: bool) -> Option<Vec<u8>> {
+        let text = self
+            .providers
+            .iter()
+            .find_map(|provider| provider.get_staged_text(file, trust_full).ok());
+        text.flatten()
+    }
+
+    fn first(&self) -> DiffProvider {
+        self.providers
+            .first()
+            .copied()
+            .unwrap_or(DiffProvider::None)
+    }
+
+    /// Finds the commit that a line comes from. The line counts from 0 in the text that
+    /// [`Self::get_diff_base`] returns. This can take long, and ends early when it is canceled.
+    pub fn blame(
+        &self,
+        file: &Path,
+        trust_full: bool,
+        line: u32,
+        is_canceled: &AtomicBool,
+    ) -> Result<FileVersion> {
+        match self.first() {
+            #[cfg(feature = "git")]
+            DiffProvider::Git => git::blame(file, trust_full, line, is_canceled),
+            DiffProvider::None => bail!(NOT_COMPILED_IN),
+        }
+    }
+
+    /// Finds the commits that changed a file, with the latest one first, and follows renames.
+    /// Passes each to `found` until that returns `false`. This can take long.
+    pub fn history(
+        &self,
+        file: &Path,
+        trust_full: bool,
+        found: impl FnMut(FileVersion) -> bool,
+    ) -> Result<()> {
+        match self.first() {
+            #[cfg(feature = "git")]
+            DiffProvider::Git => git::history(file, trust_full, found),
+            DiffProvider::None => bail!(NOT_COMPILED_IN),
+        }
+    }
+
+    /// Reads the text that `file` had in a commit.
+    pub fn text_in_commit(
+        &self,
+        file: &Path,
+        trust_full: bool,
+        version: &FileVersion,
+    ) -> Result<Vec<u8>> {
+        match self.first() {
+            #[cfg(feature = "git")]
+            DiffProvider::Git => git::text_in_commit(file, trust_full, version),
+            DiffProvider::None => bail!(NOT_COMPILED_IN),
+        }
+    }
+
+    /// Finds out what a commit did to `file`.
+    pub fn commit_diff(
+        &self,
+        file: &Path,
+        trust_full: bool,
+        version: &FileVersion,
+    ) -> Result<CommitDiff> {
+        match self.first() {
+            #[cfg(feature = "git")]
+            DiffProvider::Git => git::commit_diff(file, trust_full, version),
+            DiffProvider::None => bail!(NOT_COMPILED_IN),
+        }
+    }
+
+    /// Changes what is staged for a file in a trusted workspace. `change` gets the versions of
+    /// the file and decides what to do. This takes a while, so don't call it where keys are
+    /// handled.
+    pub fn change_index(
+        &self,
+        file: &Path,
+        change: impl FnOnce(Versions) -> Result<Option<IndexChange>>,
+    ) -> Result<()> {
+        match self.first() {
+            #[cfg(feature = "git")]
+            DiffProvider::Git => git::change_index(file, change),
+            DiffProvider::None => bail!(NOT_COMPILED_IN),
+        }
     }
 
     /// Get the current name of the current [HEAD](https://stackoverflow.com/questions/2304087/what-is-head-in-git).
@@ -118,12 +217,22 @@ enum DiffProvider {
     None,
 }
 
+// Without git, there is nothing to give the arguments to.
+#[cfg_attr(not(feature = "git"), allow(unused_variables))]
 impl DiffProvider {
     fn get_diff_base(&self, file: &Path, trust_full: bool) -> Result<Vec<u8>> {
         match self {
             #[cfg(feature = "git")]
             Self::Git => git::get_diff_base(file, trust_full),
-            Self::None => bail!("No diff support compiled in"),
+            Self::None => bail!(NOT_COMPILED_IN),
+        }
+    }
+
+    fn get_staged_text(&self, file: &Path, trust_full: bool) -> Result<Option<Vec<u8>>> {
+        match self {
+            #[cfg(feature = "git")]
+            Self::Git => git::get_staged_text(file, trust_full),
+            Self::None => bail!(NOT_COMPILED_IN),
         }
     }
 
@@ -135,7 +244,7 @@ impl DiffProvider {
         match self {
             #[cfg(feature = "git")]
             Self::Git => git::get_current_head_name(file, trust_full),
-            Self::None => bail!("No diff support compiled in"),
+            Self::None => bail!(NOT_COMPILED_IN),
         }
     }
 
@@ -143,7 +252,7 @@ impl DiffProvider {
         match self {
             #[cfg(feature = "git")]
             Self::Git => git::get_head_files(file, trust_full),
-            Self::None => bail!("No diff support compiled in"),
+            Self::None => bail!(NOT_COMPILED_IN),
         }
     }
 
@@ -156,7 +265,7 @@ impl DiffProvider {
         match self {
             #[cfg(feature = "git")]
             Self::Git => git::for_each_changed_file(cwd, trust_full, f),
-            Self::None => bail!("No diff support compiled in"),
+            Self::None => bail!(NOT_COMPILED_IN),
         }
     }
 }

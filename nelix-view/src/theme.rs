@@ -4,6 +4,8 @@ use std::{
     str,
 };
 
+mod changes;
+
 use anyhow::{Result, anyhow};
 use log::warn;
 use nelix_core::{hashmap, syntax::Highlight};
@@ -380,6 +382,12 @@ fn build_theme_values(
         // these are used both as UI and as highlights
         styles.insert(name.clone(), style);
         scopes.push(name);
+        highlights.push(style);
+    }
+
+    for (name, style) in changes::missing_styles(|scope| styles.get(scope).copied()) {
+        styles.insert(name.to_owned(), style);
+        scopes.push(name.to_owned());
         highlights.push(style);
     }
 

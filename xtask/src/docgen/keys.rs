@@ -73,6 +73,8 @@ const NORMAL_SECTIONS: &[(&str, &[&str])] = &[
             "format_selections",
             "join_selections",
             "join_selections_space",
+            "move_lines_down",
+            "move_lines_up",
             "toggle_comments",
             "switch_case",
             "switch_to_lowercase",
@@ -160,6 +162,9 @@ const MENUS: &[(&str, &str)] = &[
     ("C-w", "window"),
     ("space", "space"),
 ];
+
+/// The menus in the `Space` menu that have a table of their own.
+const SPACE_MENUS: &[(&str, &str)] = &[("g", "git"), ("G", "debug")];
 
 /// Commands that only a language server can answer.
 const NEEDS_SERVER: &[&str] = &[
@@ -254,12 +259,14 @@ pub fn keys() -> Result<String, DynError> {
             md.push_str(&md_anchor(anchor, &key_table(&all_commands(menu, &[*key]))));
         }
         if name == "space" {
-            let debug: KeyEvent = "G".parse()?;
-            let Some(KeyTrie::Node(menu)) = menu.get(&debug) else {
-                return Err("the debug menu isn't on `Space G`".into());
-            };
-            let table = key_table(&all_commands(menu, &[*key, debug]));
-            md.push_str(&md_anchor("debug", &table));
+            for (submenu, anchor) in SPACE_MENUS {
+                let submenu: KeyEvent = submenu.parse()?;
+                let Some(KeyTrie::Node(menu)) = menu.get(&submenu) else {
+                    return Err(format!("there is no {anchor} menu on `Space {submenu}`").into());
+                };
+                let table = key_table(&all_commands(menu, &[*key, submenu]));
+                md.push_str(&md_anchor(anchor, &table));
+            }
         }
     }
 
@@ -307,12 +314,15 @@ fn commands(menu: &KeyTrieNode, prefix: &[KeyEvent]) -> Vec<Row> {
 }
 
 /// Like [`commands`], with the ones in the menus inside it. `Space w` repeats `Ctrl-w`, and the
-/// debug menu has a table of its own.
+/// git and debug menus have a table of their own.
 fn all_commands(menu: &KeyTrieNode, prefix: &[KeyEvent]) -> Vec<Row> {
     let mut rows = commands(menu, prefix);
     for (key, trie) in menu.iter() {
         let keys = [prefix, &[*key]].concat();
-        let is_elsewhere = matches!(key_sequence(&keys).as_str(), "Space w" | "Space G");
+        let is_elsewhere = matches!(
+            key_sequence(&keys).as_str(),
+            "Space w" | "Space g" | "Space G"
+        );
         if let KeyTrie::Node(menu) = trie
             && !is_elsewhere
         {

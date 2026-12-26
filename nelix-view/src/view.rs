@@ -12,6 +12,7 @@ use nelix_core::{
     VisualOffsetError::{PosAfterMaxRow, PosBeforeAnchorRow},
     char_idx_at_visual_offset,
     doc_formatter::TextFormat,
+    folding::ClosedFolds,
     movement::Direction,
     text_annotations::TextAnnotations,
     visual_offset_from_anchor, visual_offset_from_block,
@@ -469,13 +470,24 @@ impl View {
         doc: &'a Document,
         theme: Option<&Theme>,
     ) -> TextAnnotations<'a> {
-        self.text_annotations_impl(doc, theme, true)
+        let mut annotations = self.text_annotations_impl(doc, theme, true);
+        annotations.add_filler(doc.filler(self.id));
+        annotations
     }
 
     /// The text annotations if the cursor were on none of the lines, for finding out where it can
     /// go. The line of the cursor can show more diagnostics, which move away with it.
     pub fn text_annotations_without_cursor<'a>(&self, doc: &'a Document) -> TextAnnotations<'a> {
-        self.text_annotations_impl(doc, None, false)
+        let mut annotations = self.text_annotations_impl(doc, None, false);
+        annotations.add_filler(doc.filler(self.id));
+        annotations
+    }
+
+    /// Everything that can make a line higher, without folds and filler.
+    pub(crate) fn unfolded_annotations<'a>(&self, doc: &'a Document) -> TextAnnotations<'a> {
+        let mut annotations = self.text_annotations_impl(doc, None, true);
+        annotations.set_folds(ClosedFolds::NONE);
+        annotations
     }
 
     fn text_annotations_impl<'a>(
@@ -600,20 +612,21 @@ impl View {
         let text = doc.text().slice(..);
         let view_offset = doc.view_offset(self.id);
 
-        let text_row = row as usize + view_offset.vertical_offset;
+        let rows_above = annotations.rows_above_anchor(view_offset.anchor);
+        let text_row = (row as usize + view_offset.vertical_offset) as isize - rows_above as isize;
         let text_col = column as usize + view_offset.horizontal_offset;
 
         let (char_idx, virt_lines) = char_idx_at_visual_offset(
             text,
             view_offset.anchor,
-            text_row as isize,
+            text_row,
             text_col,
             &text_fmt,
             annotations,
         );
 
         // if the cursor is on a line with only virtual text return None
-        if virt_lines != 0 && ignore_virtual_text {
+        if (virt_lines != 0 || text_row < 0) && ignore_virtual_text {
             return None;
         }
         Some(char_idx)

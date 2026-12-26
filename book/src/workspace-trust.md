@@ -15,6 +15,7 @@ A *workspace* is the folder of a project: the closest one around the file that h
 | Language servers and debug adapters from your own setup | Yes | Yes |
 | `.nelix/config.toml` and `.nelix/languages.toml` | No | Yes |
 | Programs named in the project's `.git/config`, such as filters | No | Yes |
+| [Staging changes](./git.md#stage-changes) | No | Yes |
 
 Some language servers run code from the project by themselves. For example,
 rust-analyzer runs build scripts. If you open code that you don't trust at all,
