@@ -262,12 +262,12 @@ fn is_glob_relative(source: &str) -> bool {
     // > glob is relative to the directory level of the particular `.editorconfig` file itself.
     let mut idx = 0;
     while let Some(open) = source[idx..].find('[').map(|open| idx + open) {
-        if source[..open].contains('/') {
+        if source[idx..open].contains('/') {
             return true;
         }
         idx = source[open..]
             .find(']')
-            .map_or(source.len(), |close| idx + close);
+            .map_or(source.len(), |close| open + close);
     }
     source[idx..].contains('/')
 }
@@ -281,6 +281,11 @@ mod test {
         assert!(is_glob_relative("subdir/*.c"));
         assert!(!is_glob_relative("*.txt"));
         assert!(!is_glob_relative("[a/b].c"));
+        assert!(!is_glob_relative("[a/b][c/d].c"));
+        assert!(is_glob_relative("[a/b]/[c].c"));
+        assert!(!is_glob_relative("資料[0-9].txt"));
+        assert!(is_glob_relative("資料[0-9]/[a].txt"));
+        assert!(!is_glob_relative("資料[/"));
     }
 
     fn editor_config(path: impl AsRef<Path>, source: &str) -> EditorConfig {

@@ -736,6 +736,10 @@ impl Syntax {
 
         let mut scope_stack = Vec::<RainbowScope>::new();
         let mut highlights = Vec::new();
+        // A theme can have an empty list of colors.
+        if rainbow_length == 0 {
+            return OverlayHighlights::Heterogenous { highlights };
+        }
         let mut query_iter = self.query_iter::<_, (), _>(
             source,
             |lang| loader.rainbow_query(lang).map(|q| &q.query),
