@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 to M7 are done and M8 is next. All [decisions](#decisions) are made.
+**Status:** M1 to M8 are done and M9 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-26
 
 | Milestone | Outcome | Depends on | Status |
@@ -15,7 +15,7 @@ order, and how we will know each part is finished.
 | [M5: Settings and language tools](#m5-settings-and-language-tools) | Settings changed in a menu, and common languages set up with one action | M1 | Done |
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Done |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Done |
-| [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Not started |
+| [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Done |
 | [M9: Package managers](#m9-package-managers) | Nelix can be installed with Homebrew and winget | M6, the beta | Not started |
 
 `26.12` is a [beta](#beta), released on 2026-12-26, before M8. The [first proper
@@ -755,12 +755,13 @@ proper release.
 
 ### 8.1 Grammars
 
-- [ ] **8.1.1** Update the tree-sitter grammars that 1.3.7 left out.
-  - Notes: Not checked, because Codeberg refused the connection: go-format-string, gnuplot, lua-format-string, mail, prolog, proverif, ptx, shellcheckrc and spade.
-  - Notes: Kept on their old revision. The new one is unsafe: mojo, snakemake (buffer overflow), vento (endless recursion). It has no `parser.c`: latex, rpmspec, ripple. It is older than ours: esdl, gas, odin. It parses or highlights worse, or breaks our queries: csv, gomod, kdl, powershell, scheme, verilog. It couldn't be reviewed or looks wrong: embedded-template, lean.
-  - Notes: The Python, Swift, Gren, Typst and VHDL scanners can read or write outside their buffers on unusual input, in the old revisions too. Report these upstream.
-  - Notes: The TSX grammar hangs on some broken code, such as ``"interface<!--\ne`a\nm/*`({h:${}).p((_,*/"``, where `\n` is a line break. Nelix gives up after 3 seconds, and the file has no colors until the code changes.
-  - Notes: The Nix flake was only evaluated (its development shell). Build the package with `nix build` once.
+- [x] **8.1.1** Update the tree-sitter grammars that 1.3.7 left out.
+  - Completed: 2026-12-26 in #39
+  - Notes: 20 grammars were updated. The comments in `languages.toml` say why LaTeX, embedded-template and Scheme stay on an old revision, and that EsDL, Gas and Odin use a branch that is ahead of the main one.
+  - Notes: Every scanner was run on damaged and deeply nested text with an address sanitizer. 18 could crash the editor. `nlx --grammar fetch` now applies the patches in `nelix-loader/grammar-patches` to them. VHDL is not one of them: the mistake that was noted for it could not be found.
+  - Notes: The mistakes are not reported upstream yet.
+  - Notes: Some TSX files with syntax errors still have no colors until the error is fixed. Nelix gives up after 3 seconds, and the editor keeps working meanwhile.
+  - Notes: The Nix workflow builds the package.
   - Notes: Moved here from 7.5.1, because it has nothing to do with the documentation site.
 
 **Done when**

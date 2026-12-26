@@ -20,6 +20,19 @@ Updated languages and queries:
 Packaging:
 -->
 
+# Unreleased
+
+Fixes:
+
+- Unusual text no longer crashes the editor in Agda, Beancount, Crystal, Gren, Ink, Koka, Koto, Luau, Mojo, Nickel, Python, Snakemake, Swift, TLA+, Typst, Vento, WESL and YAML files
+
+Updated languages and queries:
+
+- 20 grammars, among them KDL (version 2), Lean, Mojo, PowerShell, RPM spec, Snakemake and Vento. Current syntax of these languages now has the right colors
+- Mojo: the grammar reads the current language, which has `def` and no `fn`, `alias`, `owned` or `inout`
+- Ripple: `.tsrx` files, with indentation and text objects
+- RPM spec: scripts in a spec file have colors
+
 # 26.12 (2026-12-26)
 
 The first version of Nelix, and a beta. It is ready to try for daily work, but expect some rough edges, and keep files you care about in version control. Please [report](https://github.com/MorneVenter/nelix/issues) what goes wrong or gets in your way.
