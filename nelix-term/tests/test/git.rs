@@ -26,7 +26,14 @@ pub(super) fn repository(text: &str) -> anyhow::Result<(PathBuf, TempDir)> {
     let dir = tempfile::tempdir()?;
     let root = nelix_stdx::path::canonicalize(dir.path());
     helpers::git(&root, &["init", "--quiet"]);
-    helpers::git(&root, &["config", "core.autocrlf", "false"]);
+    // Also for the commands that don't go through the helper, such as those of the editor.
+    for (name, value) in [
+        ("user.name", "test"),
+        ("user.email", "test@example.com"),
+        ("core.autocrlf", "false"),
+    ] {
+        helpers::git(&root, &["config", name, value]);
+    }
     fs::write(root.join("file.txt"), text)?;
     helpers::git(&root, &["add", "."]);
     helpers::git(&root, &["commit", "--quiet", "-m", "First commit"]);
