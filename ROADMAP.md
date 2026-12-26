@@ -16,10 +16,11 @@ order, and how we will know each part is finished.
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Done |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Done |
 | [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Done |
-| [M9: Package managers](#m9-package-managers) | Nelix can be installed with Homebrew and winget | M6, the beta | Not started |
+| [M9: Git review and polish](#m9-git-review-and-polish) | Review and stage changes, compare versions side by side, and close small everyday gaps | M2, M3, M4 | Not started |
+| [M10: Package managers](#m10-package-managers) | Nelix can be installed with Homebrew and winget | M6, the beta | Not started |
 
 `26.12` is a [beta](#beta), released on 2026-12-26, before M8. The [first proper
-release](#first-release) follows in 2027, when M1 to M8 are done. M9 can come before
+release](#first-release) follows in 2027, when M1 to M9 are done. M10 can come before
 or after it.
 
 ## How to use this document
@@ -58,7 +59,7 @@ affects.
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
 | D1 | Code folding was listed as both M2 and M6. What should M6 be? | Keep folding as M2 and make M6 **session persistence**: reopen files, splits, cursor positions and folds where you left off. The other candidates are side-by-side diffs and an integrated terminal. | No. M6 is new release pipelines and M7 is a new documentation site. |
-| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | No. Originally only after every milestone. Changed on 2026-12-26: `26.12` is released as a beta after M7, and the first proper release waits until M1 to M8 are done. |
+| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | No. Originally only after every milestone. Changed on 2026-12-26: `26.12` is released as a beta after M7, and the first proper release waits until M1 to M8 are done. Changed again the same day: it also waits for M9 (D35). |
 
 ### M1 decisions
 
@@ -112,8 +113,26 @@ affects.
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
 | D25 | Do we pay to sign the macOS and Windows builds? Without it, people who download Nelix in a browser see a security warning. It needs a paid Apple developer account and a Windows signing certificate. | Not for the first release. Publish checksums and signed build records, which are free, and add paid signing if the warnings put people off. | No paid signing. Publish the free checksums and build records, and explain the warning in the install guide. |
-| D26 | Where do we publish? | GitHub Releases with an install script, Homebrew, winget and a Debian package. Leave other package managers to volunteers. | Yes. Changed on 2026-12-26: only GitHub Releases, with the install script and all downloads, to begin with. Homebrew and winget became M9. |
+| D26 | Where do we publish? | GitHub Releases with an install script, Homebrew, winget and a Debian package. Leave other package managers to volunteers. | Yes. Changed on 2026-12-26: only GitHub Releases, with the install script and all downloads, to begin with. Homebrew and winget became a milestone of their own, now M10. |
 | D27 | Do we keep mdBook for the documentation site? | Yes, with our own design. The generated pages already work with it, and it needs no extra toolchain. A different site generator gives more design freedom, but adds one to maintain. | Yes |
+
+### M9 decisions
+
+| ID | Question | Recommendation | Answer |
+| --- | --- | --- | --- |
+| D28 | How far does Nelix go in changing a git repository? | Undo, stage and unstage one change or a whole file. Commits, branches and pushing stay in people's git tool. | Yes |
+| D29 | What does the git work: the `gix` library or the `git` program? | `gix` for everything that reads, such as blame, history and diffs, so that works without git installed. The `git` program for staging, so filters, line endings and locks behave as people expect. Without it, staging says what is missing. | Yes |
+| D30 | Which keys? `Space g` lists the changed files, and `Space G` is the debugger. | Turn `Space g` into a git menu. The changed files move to `Space g g`. | Yes |
+| D31 | How does blame appear? | On a key, in a popup for the current line. Nothing is drawn beside the text, and there is no setting. | Yes |
+| D32 | What can the side-by-side diff compare a file with? | The last commit, or an older one picked from the history of the file. Also the file on disk after a conflict with another program (D10). Not branches, what is staged, or two unrelated files. | Yes |
+| D33 | How are the two sides laid out? | Lined up with blank filler rows, and scrolling together. The left is read-only, the right is the real file and can be edited. Unchanged parts are folded. A terminal that is too narrow gets a diff in one column. | Yes |
+| D34 | How are merge conflicts resolved? | In the file itself: conflicts are colored, and keys go to the next one and keep ours, theirs or both. No three-way view. | Yes |
+| D35 | Does the first proper release wait for M9? | No. M9 can come after it. | It waits for M9, but not for M10. |
+| D36 | What may the list of recent files store? | Only paths, on this computer, listed for each workspace. No setting, and no cursor positions or sessions. | Yes |
+| D37 | When are all matches of a search highlighted, with a count such as `3/17`? | While typing the search and while stepping with `n` and `N`. `Escape` in normal mode or an edit clears them. No setting. | Yes |
+| D38 | What does staging do with unsaved edits? | Stage the text in the buffer, because the marks in the gutter include unsaved edits too. Staging never saves the file. | Yes |
+| D39 | How does the file tree show folders? | With a minimal icon of an open or closed folder, in place of the arrows `▾` and `▸`. | Yes |
+| D40 | Which keys does the file tree have? | Letters for everything, close to those of file trees in Neovim, such as `o` to open. The arrow keys and `Enter` work too, but nobody needs them. | Yes |
 
 ## Risks
 
@@ -126,6 +145,10 @@ affects.
 | Prebuilt tools often don't run on NixOS or Alpine Linux, and some have no Windows on Arm build. | M5 | Record supported platforms per tool. Where there is no build, explain that and use the system's copy. |
 | Some tools have licenses that restrict use or redistribution. | M5 | Download from the original publisher, never rehost, and review the license before listing a tool. |
 | CI depends on GitHub's macOS runners. The latest `master` build failed because none was available. | All | Re-run failed jobs, and treat repeated shortages as a CI issue under 1.2.3. |
+| Staging runs the `git` program, and a repository's own config can make it start other programs, such as filters. | M9 | Only stage in a trusted workspace (9.1.1). Reading keeps the limits `gix` already has in untrusted ones. |
+| A mistake in staging could damage what someone has staged. | M9 | Leave the index to `git`, and test partly staged files, CRLF, filters and files without a final newline. |
+| Blame may be slow in files with a long history. | M9 | Measure it first (9.1.3). It runs in the background and can be stopped. If it stays too slow, reopen D29. |
+| Lining up a diff changes how text maps to the screen, like folding did. | M9 | Go through `TextAnnotations`, so scrolling, clicks and gutters follow. Build it (9.2.1) before anything on top. |
 
 ## M1: Stabilize and modernize
 
@@ -659,7 +682,7 @@ made with it.
   - Completed: 2026-12-25 in #32
   - Notes: Homebrew uses our own tap. Its main list doesn't accept new projects that few people use yet.
   - Notes: Never tried for real yet: the push to the tap and the winget pull request. A dry run installs from both, but can't publish.
-  - Notes: Taken out of the release on 2026-12-26 and moved to M9. Dry runs still install from both.
+  - Notes: Taken out of the release on 2026-12-26 and moved to what is now M10. Dry runs still install from both.
 - [x] **6.2.5** Require one approval before anything becomes public.
   - Completed: 2026-12-25 in #32
   - Notes: The reviewer is a repository setting. A release stops if it is missing.
@@ -769,7 +792,135 @@ proper release.
 - Every grammar is current, or its entry says why it isn't.
 - A file in any bundled language opens without a crash or a hang.
 
-## M9: Package managers
+## M9: Git review and polish
+
+**Goal:** people can see, understand, undo and stage their changes without leaving
+Nelix, and the small things they miss most from other editors are there.
+
+**Where we are now:** Nelix only reads git. The gutter marks lines that changed since
+the last commit, `]g` and `[g` go between them, `:reset-diff-change` undoes one,
+`Space g` lists changed files and the status line has the branch. There is no blame,
+staging, file history or side-by-side view.
+
+**Where this came from:** a comparison on 2026-12-26 with Helix forks, popular Neovim
+plugins and the most wanted Helix features. Upstream requests:
+[git support](https://github.com/helix-editor/helix/issues/227),
+[blame](https://github.com/helix-editor/helix/issues/3035),
+[side-by-side diffs](https://github.com/helix-editor/helix/issues/405) and
+[conflicts](https://github.com/helix-editor/helix/issues/5132).
+The fork [gj1118/helix](https://github.com/gj1118/helix) has versions of most of this
+that are worth reading first, but with many more settings than Nelix wants.
+
+**Not in this milestone:** commits, branches, stashes and pushing (D28), a three-way
+merge view (D34), and restoring sessions (D36). The comparison also suggested replacing
+in all files of a project and AI completion, which aren't planned yet.
+
+### Starting points
+
+- `nelix-vcs` reads git with `gix`. `DiffHandle` holds the changes between the last
+  commit and the buffer, including unsaved edits. The `gix` feature `blame` is not
+  switched on yet.
+- `status` in `nelix-vcs/src/git.rs` compares the index with the files. A file that is
+  completely staged is therefore missing from the changed files and has no mark in the
+  file tree.
+- `LineAnnotation` in `nelix-core/src/text_annotations.rs` can reserve blank rows, but
+  only below a line, so rows above the first line need something new.
+- `compare` in `nelix-term/src/handlers/open_files.rs` shows a conflict with the disk as
+  a plain text diff.
+- `Tree::recalculate` in `nelix-view/src/tree.rs` gives all splits in a row the same size.
+- `render_bufferline` in `nelix-term/src/ui/editor/drawing.rs` doesn't remember where it
+  drew each name, and cuts off the names that don't fit.
+- `nelix-loader` has folders for config, cache and data, but none for state.
+- The file tree draws its rows in `nelix-term/src/ui/file_tree/drawing.rs`, always with an
+  arrow before a folder. `icons::folder` adds a filled icon after it if `nerd-fonts` allows
+  that, by default only in Kitty, Ghostty and WezTerm.
+- The keys of the tree are fixed, in `nelix-term/src/ui/file_tree.rs`. It already has `h`
+  `j` `k` `l`, `a`, `r`, `d`, `D`, `y`, `x`, `p`, `s`, `S` and `v`, but no `o`.
+
+### Keys
+
+These are free today, except `Space g`. They can still change while building.
+
+| Key | Action | Key | Action |
+| --- | --- | --- | --- |
+| `Space g g` | Changed files | `Space g o` | Keep ours in a conflict |
+| `Space g d` | Side-by-side diff | `Space g t` | Keep theirs |
+| `Space g h` | History of the file | `Space g a` | Keep both |
+| `Space g b` | Blame for the line | `]n` / `[n` | Next / previous conflict |
+| `Space g s` / `Space g S` | Stage the change / the file | `Alt-j` / `Alt-k` | Move lines down / up |
+| `Space g r` / `Space g R` | Unstage the change / the file | `Space o` | Recent files |
+| `Space g u` | Undo the change | `Ctrl-w` with `<` `>` `+` `-` `=` | Resize splits / make them equal |
+
+### 9.1 Git review
+
+- [ ] **9.1.1** Add a module to `nelix-vcs` that runs the `git` program in the background (D29).
+  - It needs a trusted workspace, because a repository can make `git` start other programs. Otherwise it says how to trust the workspace.
+  - Find `git` with `nelix_loader::tools::which`. If it is missing or fails, show why in plain words.
+- [ ] **9.1.2** Turn `Space g` into the git menu (D30) and add a key for undoing a change.
+  - Update `finding-things.md` and mention the moved key in the changelog.
+- [ ] **9.1.3** Show the author, date, commit and message for the current line in a popup (D31).
+  - Blame knows the committed text only. Map the line through `DiffHandle` first, and say so if the line isn't committed yet.
+  - From the popup, a key opens the diff of the file in that commit. This part needs 9.2.3.
+- [ ] **9.1.4** Stage and unstage one change or a whole file (D28).
+  - The marks in the gutter compare with the last commit, but staging has to compare with the index. A change can be staged in part.
+  - Stage the text of the buffer, not the file on disk, and don't save the file (D38). Give `git` the bytes that saving would write, with the same encoding and line endings. `git hash-object -w --stdin --path` followed by `git update-index` does this and applies filters.
+  - New and deleted files, and a repository without a commit, have to work too.
+- [ ] **9.1.5** Show what is staged in the gutter, the changed files and the file tree.
+  - Staged changes stay visible, but look different. `status` has to compare the last commit with the index too.
+- [ ] **9.1.6** Color merge conflicts in the file, go between them, and keep ours, theirs or both (D34).
+  - Find the markers in `nelix-core` as a pure function, including the `diff3` style with the original text. Ignore incomplete ones.
+  - Each choice is one step in the undo history. Staging the file marks it as resolved.
+- [ ] **9.1.7** Document it in a new page of the book, `git.md`.
+
+### 9.2 Side-by-side diff
+
+- [ ] **9.2.1** Let two splits line up: filler rows where one side has fewer lines, and scrolling together (D33).
+  - Soft wrap, inline diagnostics and folds change the height of a line, so filler has to be counted in rows on the screen.
+- [ ] **9.2.2** Open the diff of the current file with the last commit, with changed lines and words colored.
+  - The left side is read-only and has syntax colors. The right side is the normal buffer, and the diff follows as it is edited.
+  - `]g` and `[g`, undo and staging work in it. Closing one side ends the diff.
+  - Add theme colors with fallbacks for themes that don't set them.
+- [ ] **9.2.3** Pick an older commit from the history of the file to compare with (D32).
+  - The history follows renames, and loads in the background.
+- [ ] **9.2.4** Fold what didn't change, on both sides at the same time.
+- [ ] **9.2.5** Show the diff in one column where the terminal is too narrow for two.
+- [ ] **9.2.6** Use it for "Compare" when another program changed a file (D10), instead of the plain text diff.
+- [ ] **9.2.7** Document it in the book, and update `outside-changes.md`.
+
+### 9.3 Polish
+
+- [ ] **9.3.1** Resize splits with keys and by dragging the line between them, and make them equal again.
+  - Store a share for each split, not a number of columns, so sizes survive a resized terminal and the file tree. Keep a smallest size.
+- [ ] **9.3.2** Highlight all matches of a search and show which one is selected and how many there are (D37).
+  - Search the visible lines for the highlights. Count in the background, and stop at a limit in huge files.
+- [ ] **9.3.3** Click a name in the buffer line to go to it, and scroll the line so the current file is always visible.
+- [ ] **9.3.4** Move the selected lines up or down.
+  - Works with a count, several selections and folds, and on a last line without a line ending. Undo takes back a repeated move step by step.
+  - On macOS, some terminals type a character for Option keys. Check it and write it in the book.
+- [ ] **9.3.5** Add a picker for recent files that remembers them after a restart (D36).
+  - Add a state folder to `nelix-loader`. Several running editors share the list, so save it without losing what another one wrote.
+  - Leave out deleted files, the current file and files that `git` opens, such as commit messages. Limit the length.
+- [ ] **9.3.6** Show folders in the file tree with an open or closed folder icon instead of an arrow (D39).
+  - Use outlined icons in one color, such as `\u{f114}` and `\u{f115}` of Nerd Fonts, and line up the names of files and folders without the column of the arrow.
+  - Terminals without these symbols would show boxes, so they keep the arrows. Make it easy to find out that `nerd-fonts` turns the icons on.
+- [ ] **9.3.7** Complete the letter keys of the file tree (D40).
+  - `o` opens a file, or opens and closes a folder, like `Enter`.
+  - `c` copies, like `y`. `q` closes the tree. `P` goes to the folder around the selected item.
+  - `W` closes all folders. `E` opens everything in the selected folder, without ignored files and up to a limit, because folders are only read when they open.
+  - `]g` and `[g` go to the next and previous file that changed in git.
+  - The keys that exist keep their meaning. Show letters first in the help (`?`) and in the book.
+- [ ] **9.3.8** Document these in the book, and in the tutor where they help beginners.
+
+**Done when**
+
+- Reviewing, undoing and staging every change in a file works from the keyboard on Linux, macOS and Windows.
+- Staging never loses unsaved text or something that was staged before.
+- Blame, history and diffs work without the `git` program, and nothing freezes the editor.
+- Scrolling a side-by-side diff and stepping through a search meet the D6 targets.
+- Everything in the file tree can be reached without the arrow keys, and opened without `Enter`.
+- No setting was added.
+
+## M10: Package managers
 
 **Goal:** people can install and update Nelix with the package manager they already
 use.
@@ -780,9 +931,9 @@ them. `publish-homebrew.sh` and `publish-winget.sh` in `.github/scripts` are wri
 but not used. #32 has the steps of `release.yml` that ran them, and the instructions
 for the setup and for withdrawing a release that were in `docs/releases.md`.
 
-- [ ] **9.1** Publish to our own Homebrew tap from the release workflow. This needs a `homebrew-nelix` repository and a deploy key.
-- [ ] **9.2** Open the winget pull request from the release workflow. This needs a fork of `microsoft/winget-pkgs` and a token.
-- [ ] **9.3** Add both to the readme, the home page, the install page and `docs/releases.md`.
+- [ ] **10.1** Publish to our own Homebrew tap from the release workflow. This needs a `homebrew-nelix` repository and a deploy key.
+- [ ] **10.2** Open the winget pull request from the release workflow. This needs a fork of `microsoft/winget-pkgs` and a token.
+- [ ] **10.3** Add both to the readme, the home page, the install page and `docs/releases.md`.
 
 **Done when**
 
@@ -804,7 +955,7 @@ script for Linux and macOS and downloads for every platform.
 
 ## First release
 
-The first proper release, in 2027. Starts when the beta is out and M1 to M8 are done.
+The first proper release, in 2027. Starts when the beta is out and M1 to M9 are done.
 
 - [ ] **R.1** Set the version to the release month, and remove the notes about the beta from the readme, the home page and the install page.
 - [ ] **R.2** Run a release candidate through the M6 pipeline and use it daily for two weeks.

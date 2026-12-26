@@ -7,12 +7,12 @@ that it publishes everything on
 [GitHub Releases](https://github.com/MorneVenter/nelix/releases): archives, Debian
 packages and AppImages, the source with all grammars, the install script, and checksums.
 
-Homebrew and winget follow in [milestone 9](../ROADMAP.md#m9-package-managers). Dry runs
+Homebrew and winget follow in [milestone 10](../ROADMAP.md#m10-package-managers). Dry runs
 already try the files for them, but nothing is published there.
 
 > [!IMPORTANT]
-> `26.12` is a beta. The first proper release, in 2027, has to wait until every milestone
-> in the [roadmap](../ROADMAP.md) is done.
+> `26.12` is a beta. The first proper release, in 2027, has to wait until milestones 1 to
+> 9 in the [roadmap](../ROADMAP.md) are done.
 
 - [Set up once](#set-up-once)
 - [Try a release first](#try-a-release-first)
