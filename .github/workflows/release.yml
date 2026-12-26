@@ -368,7 +368,7 @@ jobs:
           python3 .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" ~/.local/bin/nlx
 
       # The formula as it will be published, except that it finds the archive here. Homebrew isn't
-      # published yet (roadmap M9), so it is only tried in dry runs and can't hold up a release.
+      # published yet (roadmap M10), so it is only tried in dry runs and can't hold up a release.
       - name: Homebrew
         if: ${{ !cancelled() && github.event_name != 'push' }}
         run: |
@@ -417,7 +417,7 @@ jobs:
           python .github/scripts/try-package.py "$VERSION" "$GITHUB_SHA" "$NAME/nlx.exe"
 
       # The manifests as they will be published, except that they find the archive here. As with
-      # Homebrew, only in dry runs until M9.
+      # Homebrew, only in dry runs until M10.
       - name: winget
         if: ${{ !cancelled() && github.event_name != 'push' }}
         shell: pwsh
