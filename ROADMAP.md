@@ -18,7 +18,7 @@ order, and how we will know each part is finished.
 | [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Not started |
 | [M9: Package managers](#m9-package-managers) | Nelix can be installed with Homebrew and winget | M6, the beta | Not started |
 
-`26.12` is a [beta](#beta), released before M8. The [first proper
+`26.12` is a [beta](#beta), released on 2026-12-26, before M8. The [first proper
 release](#first-release) follows in 2027, when M1 to M8 are done. M9 can come before
 or after it.
 
@@ -625,8 +625,8 @@ noted it in the debug log.
 supported platform, with no manual steps.
 
 **Where we are now:** done. `release.yml` builds, tests and publishes from one tag,
-and [docs/releases.md](docs/releases.md) explains it. Its one-time setup, which only
-the owner of the repository can do, is still needed before the beta.
+and [docs/releases.md](docs/releases.md) explains it. The beta was the first release
+made with it.
 
 ### 6.1 Building
 
@@ -794,8 +794,11 @@ for the setup and for withdrawing a release that were in `docs/releases.md`.
 first proper release, and has a normal version number. It is published on GitHub only, with an install
 script for Linux and macOS and downloads for every platform.
 
-- [ ] **B.1** Do the one-time setup in [docs/releases.md](docs/releases.md#set-up-once).
-- [ ] **B.2** Publish `26.12` through the M6 pipeline.
+- [x] **B.1** Do the one-time setup in [docs/releases.md](docs/releases.md#set-up-once).
+  - Completed: 2026-12-26
+- [x] **B.2** Publish `26.12` through the M6 pipeline.
+  - Completed: 2026-12-26, prepared in #37
+  - Notes: The macOS builds had to be started three times, because GitHub had no free runner.
 - [ ] **B.3** Sort what people report into what has to be fixed before the first proper release and what can wait. Urgent fixes go out as `26.12.1` and so on.
 
 ## First release
