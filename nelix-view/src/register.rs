@@ -347,7 +347,8 @@ fn contents_are_saved(saved_values: &[String], mut contents: &str) -> bool {
         }
     }
 
-    true
+    // Anything left was added by another program.
+    contents.is_empty()
 }
 
 // This is a wrapper of an iterator that is both double ended and exact size,
@@ -403,3 +404,26 @@ impl ExactSizeIterator for RegisterValues<'_> {
 trait DoubleEndedExactSizeIterator: DoubleEndedIterator + ExactSizeIterator {}
 
 impl<I: DoubleEndedIterator + ExactSizeIterator> DoubleEndedExactSizeIterator for I {}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn only_the_same_contents_are_saved() {
+        let line_ending = NATIVE_LINE_ENDING.as_str();
+        // Saved in reverse.
+        let saved = ["b".to_owned(), "foo".to_owned()];
+        let contents = format!("foo{line_ending}b");
+        assert!(contents_are_saved(&saved, &contents));
+        assert!(!contents_are_saved(&saved, &format!("{contents}ar")));
+        assert!(!contents_are_saved(&saved, "foo"));
+        assert!(!contents_are_saved(&saved[1..], "foobar"));
+        assert!(!contents_are_saved(
+            &saved[1..],
+            &format!("foo{line_ending}")
+        ));
+        assert!(contents_are_saved(&[], ""));
+        assert!(!contents_are_saved(&[], "foo"));
+    }
+}

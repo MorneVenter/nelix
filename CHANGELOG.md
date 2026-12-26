@@ -107,6 +107,9 @@ Fixes:
 - Global search lists its results in the same order each time, sorted by path
 - The preview of a location from a language server shows the right lines in files with a carriage return on its own
 - Lines pasted after a last line without a line ending start on a new line
+- Sections in `.editorconfig` with characters such as `資料` before a `[0-9]`, numbers such as `0___1` and themes with `rainbow = []` no longer crash the editor
+- Incrementing a number such as `0_001` keeps its leading zeros
+- Pasting from the clipboard gives what another program copied, also if that starts with what you yanked before
 - Restarting a debug session works after the program ended, and breakpoints no longer jump to the first line
 
 Updated languages and queries:

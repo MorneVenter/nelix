@@ -99,7 +99,8 @@ These names are the 16 colors of the terminal, unless your palette changes them:
 ### Rainbow brackets
 
 `rainbow` is a list of styles, one for each level of brackets. It is used if
-`rainbow-brackets` is on in the [settings](./editor.md#editor-section).
+`rainbow-brackets` is on in the [settings](./editor.md#editor-section). With an
+empty list, brackets keep their normal colors.
 
 ```toml,theme
 rainbow = ["#fb4934", "#fabd2f", "#8ec07c", { fg = "#83a598", modifiers = ["bold"] }]

@@ -139,6 +139,25 @@ async fn a_paste_waits_for_the_yank_before_it() -> anyhow::Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn pastes_what_another_program_copied_after_a_yank() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let clipboard = dir.path().join("clipboard");
+    let yank = format!("cat {}", clipboard.display());
+    let paste = format!("cat > {}", clipboard.display());
+    let mut session = with_clipboard("#[foo|]#", &yank, &paste)?;
+    session.type_keys("<space>y")?;
+    session.run().await;
+    session.app.editor.registers.finish_clipboard_writes().await;
+    assert_eq!(std::fs::read_to_string(&clipboard)?, "foo");
+
+    std::fs::write(&clipboard, "foobar")?;
+    session.type_keys("<space>R")?;
+    session.run().await;
+    assert_eq!(session.text().trim_end(), "foobar");
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_hanging_clipboard_can_be_stopped() -> anyhow::Result<()> {
     let mut session = with_clipboard("#[a|]#b", "sleep 60", "sleep 60")?;
     for keys in [

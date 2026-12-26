@@ -233,3 +233,45 @@ async fn write_finishes_before_the_next_command_of_a_mapping() -> anyhow::Result
     .await?;
     assert_file_has_content(&mut file, &LineFeedHandling::Native.apply("hello"))
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn editorconfig_section_with_wide_characters() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    std::fs::write(
+        dir.path().join(".editorconfig"),
+        "root = true\n[資料[0-9].txt]\nindent_style = space\nindent_size = 7\n",
+    )?;
+    let file = dir.path().join("資料1.txt");
+    std::fs::write(&file, "text\n")?;
+    test_key_sequence(
+        &mut AppBuilder::new().with_file(file, None).build()?,
+        None,
+        Some(&|app| {
+            let indent_style = doc!(app.editor).indent_style;
+            assert_eq!(indent_style, nelix_core::indent::IndentStyle::Spaces(7));
+        }),
+        false,
+    )
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn incrementing_a_number_with_repeated_separators() -> anyhow::Result<()> {
+    test(("#[0___1|]#\n", "<C-a>", "#[0___2|]#\n")).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rainbow_brackets_without_colors() -> anyhow::Result<()> {
+    let mut config = test_config();
+    config.editor.rainbow_brackets = true;
+    let mut file = tempfile::Builder::new().suffix(".rs").tempfile()?;
+    std::io::Write::write_all(&mut file, b"fn main() { (1, [2]); }\n")?;
+    let mut app = AppBuilder::new()
+        .with_config(config)
+        .with_file(file.path(), None)
+        .build()?;
+    let theme = "rainbow = []\n\"ui.selection\" = { bg = \"blue\" }";
+    app.editor.set_theme(toml::from_str(theme)?)?;
+    // It is drawn after each step.
+    test_key_sequences(&mut app, vec![(Some("l"), None), (Some("h"), None)], false).await
+}

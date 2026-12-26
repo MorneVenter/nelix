@@ -48,7 +48,7 @@ pub fn increment(selected_text: &str, amount: i64) -> Option<String> {
             (true, false) => number.len() - 1,
             (false, true) => number.len() + 1,
             _ => number.len(),
-        } - separator_rtl_indexes.len();
+        };
 
         if number.starts_with('0') || number.starts_with("-0") {
             format!("{:01$}", new_value, format_length)
@@ -220,6 +220,11 @@ mod test {
             ("0x0000_0000_0000", -1, "0x0000_0000_0000"),
             ("0b01111111_11111111", 1, "0b10000000_00000000"),
             ("0b11111111_11111111", 1, "0b1_00000000_00000000"),
+            ("0_001", 1, "0_002"),
+            ("-0_001", -1, "-0_002"),
+            ("0___1", 1, "0___2"),
+            ("0___1", -2, "-0___1"),
+            ("9___9", 1, "10___0"),
         ];
 
         for (original, amount, expected) in tests {
