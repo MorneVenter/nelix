@@ -102,6 +102,14 @@ also the names to use in [highlight queries](./guides/highlights.md).
 | `diff.plus.gutter` | The mark for added lines in the gutter |
 | `diff.minus` | What was deleted |
 | `diff.minus.gutter` | The mark for deleted lines in the gutter |
+| `diff.plus.line` | New lines in a side-by-side diff. Without it, a light shade of `diff.plus` |
+| `diff.plus.text` | New words in changed lines. Without it, a stronger shade of `diff.plus` |
+| `diff.minus.line` | Old lines in a side-by-side diff. Without it, a light shade of `diff.minus` |
+| `diff.minus.text` | Old words in changed lines. Without it, a stronger shade of `diff.minus` |
+| `diff.conflict.ours` | Our side of a merge conflict in the text. Without it, a light shade of `diff.plus` |
+| `diff.conflict.base` | The original text in a conflict, if git writes it. Without it, a light shade of `diff.minus` |
+| `diff.conflict.theirs` | Their side of a conflict. Without it, a light shade of `diff.delta` |
+| `diff.conflict.marker` | The lines around the sides of a conflict. Without it, `diff.delta.conflict` in bold |
 | `diff.delta` | What was changed |
 | `diff.delta.moved` | Files that were renamed or moved |
 | `diff.delta.conflict` | Merge conflicts |
@@ -159,6 +167,7 @@ also the names to use in [highlight queries](./guides/highlights.md).
 | `ui.virtual.inlay-hint` | Inlay hints |
 | `ui.virtual.inlay-hint.parameter` | Inlay hints for parameters |
 | `ui.virtual.inlay-hint.type` | Inlay hints for types |
+| `ui.virtual.filler` | The blank rows in a side-by-side diff. Without it, `ui.virtual.whitespace` |
 | `ui.virtual.wrap` | The sign before a [wrapped](./editor.md#editorsoft-wrap-section) line |
 | `ui.virtual.jump-label` | The labels of `gw` |
 | `ui.virtual.fold` | The number of hidden lines beside a closed fold |

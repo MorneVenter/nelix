@@ -42,6 +42,7 @@ whole thing or change the selection you have:
 | `r` | Replace every character with one that you type |
 | `>`, `<` | Indent, unindent |
 | `J` | Join the lines |
+| `Alt-j`, `Alt-k` | [Move the lines](#move-lines) down or up |
 | `~`, `` ` ``, `` Alt-` `` | Switch upper and lowercase, make lowercase, make uppercase |
 | `Ctrl-c` | Turn into a comment, or back into code |
 | `Ctrl-a`, `Ctrl-x` | Add one to the number under the cursor, or subtract one |
@@ -52,6 +53,19 @@ A number before a key repeats it: `3x` selects three lines, and `5Ctrl-a` adds f
 `.` repeats what you typed last in insert mode, at the place where you are now.
 
 [All keys](./keymap.md) has the rest.
+
+## Move lines {#move-lines}
+
+`Alt-j` moves the selected lines down, and `Alt-k` moves them up. `3 Alt-j` moves them by
+three lines. With several cursors, each group of lines moves. Closed folds stay closed.
+
+On a Mac, many terminals type a character such as `∆` when you press Option and a letter.
+Tell the terminal to use Option as Alt, or as Meta:
+
+- **Terminal**: *Settings → Profiles → Keyboard → Use Option as Meta key*
+- **iTerm2**: *Settings → Profiles → Keys → Left Option key: Esc+*
+- **Ghostty**: `macos-option-as-alt = true` in its config file
+- **Kitty**: `macos_option_as_alt yes` in its config file
 
 ## Undo
 

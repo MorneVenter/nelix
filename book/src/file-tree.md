@@ -39,26 +39,32 @@ These work while you are in the tree. Press `?` to see them.
 
 | Keys | What it does |
 | --- | --- |
-| `j`, `Down`, `k`, `Up` | Move down or up |
+| `j`, `k`, `Down`, `Up` | Move down or up |
+| `l`, `Right` | Open the folder or file, or go into an open folder |
+| `h`, `Left` | Close the folder, or go to the folder around it |
+| `o`, `Enter` | Open the file, or open or close the folder |
+| `s`, `S` | Open the file in a split below, or on the right |
+| `P` | Go to the folder around the item |
+| `W` | Close all folders |
+| `E` | Open everything in the selected folder, except what git ignores |
+| `gg`, `G` | Go to the first or last item |
+| `]g`, `[g` | Go to the next or previous file that changed in git |
 | `Ctrl-d`, `Ctrl-u` | Move half a page down or up |
 | `PageDown`, `PageUp` | Move a page down or up |
-| `gg`, `G` | Go to the first or last item |
-| `h`, `Left` | Close the folder, or go to the folder around it |
-| `l`, `Right` | Open the folder or file, or go into an open folder |
-| `Enter` | Open the file, or open or close the folder |
-| `s`, `S` | Open the file in a split below, or on the right |
 | `/` | [Filter](#filtering) |
 | `.` | Hide or show hidden and ignored files |
 | `a` | Create a file, or a folder if the name ends in `/` |
 | `r` | Rename |
 | `v` | Mark or unmark, to work on several items |
-| `y`, `x` | Copy or cut |
+| `c`, `y` | Copy |
+| `x` | Cut |
 | `p` | Paste into the selected folder, or beside the selected file |
 | `d` | Move to the trash |
 | `D` | Delete permanently |
 | `Y` | Copy the path to the clipboard |
 | `<`, `>` | Make the tree narrower or wider |
 | `?` | Show the keys |
+| `q` | Close the tree |
 | `Esc` | Clear the filter, or return to the editor |
 
 With the mouse, click a file or folder to open it, scroll, and drag the border to
@@ -70,8 +76,8 @@ Folders come first. Files that are open in the editor are bold and have the same
 marks as in the status line, such as `[+]` for unsaved changes. Hidden files and
 those that git ignores are dimmed.
 
-Files and folders have icons in Kitty, Ghostty and WezTerm. For another terminal, choose
-a [Nerd Font](https://www.nerdfonts.com) in its settings and turn the icons on. Do this
+Files and folders have icons in Kitty, Ghostty and WezTerm. Elsewhere, folders have an
+arrow. To get icons in another terminal, choose a [Nerd Font](https://www.nerdfonts.com) in its settings and turn the icons on. Do this
 inside tmux too:
 
 ```toml
@@ -79,8 +85,8 @@ inside tmux too:
 nerd-fonts = "always"
 ```
 
-The right column shows what you changed and haven't staged or committed in git. A
-folder has a mark if something in it does.
+The right column shows what you changed since the last commit in git. A folder has a mark
+if something in it does.
 
 | Mark | Meaning |
 | --- | --- |
@@ -89,6 +95,7 @@ folder has a mark if something in it does.
 | `>` | Renamed |
 | `-` | Something in here was deleted |
 | `x` | Merge conflict |
+| `✓` | All changes in it are [staged](./git.md#stage-changes) |
 
 ## Filtering
 

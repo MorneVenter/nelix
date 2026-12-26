@@ -17,6 +17,7 @@
 - [Find things](./finding-things.md)
 - [Files and splits](./files-and-splits.md)
 - [File tree](./file-tree.md)
+- [Review changes with git](./git.md)
 - [Changes from other programs](./outside-changes.md)
 - [Folding](./folding.md)
 - [Registers and macros](./registers.md)

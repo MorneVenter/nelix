@@ -3,7 +3,7 @@
 This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
-**Status:** M1 to M8 are done and M9 is next. All [decisions](#decisions) are made.
+**Status:** M1 to M9 are done and M10 is next. All [decisions](#decisions) are made.
 **Last updated:** 2026-12-26
 
 | Milestone | Outcome | Depends on | Status |
@@ -16,7 +16,7 @@ order, and how we will know each part is finished.
 | [M6: Release pipelines](#m6-release-pipelines) | One tag builds, tests and publishes Nelix everywhere | M1 | Done |
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Done |
 | [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Done |
-| [M9: Git review and polish](#m9-git-review-and-polish) | Review and stage changes, compare versions side by side, and close small everyday gaps | M2, M3, M4 | Not started |
+| [M9: Git review and polish](#m9-git-review-and-polish) | Review and stage changes, compare versions side by side, and close small everyday gaps | M2, M3, M4 | Done |
 | [M10: Package managers](#m10-package-managers) | Nelix can be installed with Homebrew and winget | M6, the beta | Not started |
 
 `26.12` is a [beta](#beta), released on 2026-12-26, before M8. The [first proper
@@ -853,63 +853,91 @@ These are free today, except `Space g`. They can still change while building.
 
 ### 9.1 Git review
 
-- [ ] **9.1.1** Add a module to `nelix-vcs` that runs the `git` program in the background (D29).
+- [x] **9.1.1** Add a module to `nelix-vcs` that runs the `git` program in the background (D29).
   - It needs a trusted workspace, because a repository can make `git` start other programs. Otherwise it says how to trust the workspace.
   - Find `git` with `nelix_loader::tools::which`. If it is missing or fails, show why in plain words.
-- [ ] **9.1.2** Turn `Space g` into the git menu (D30) and add a key for undoing a change.
+  - Completed: 2026-12-26 in #42
+  - Notes: `nelix-vcs/src/git/program.rs`.
+- [x] **9.1.2** Turn `Space g` into the git menu (D30) and add a key for undoing a change.
   - Update `finding-things.md` and mention the moved key in the changelog.
-- [ ] **9.1.3** Show the author, date, commit and message for the current line in a popup (D31).
+  - Completed: 2026-12-26 in #42
+- [x] **9.1.3** Show the author, date, commit and message for the current line in a popup (D31).
   - Blame knows the committed text only. Map the line through `DiffHandle` first, and say so if the line isn't committed yet.
   - From the popup, a key opens the diff of the file in that commit. This part needs 9.2.3.
-- [ ] **9.1.4** Stage and unstage one change or a whole file (D28).
+  - Completed: 2026-12-26 in #42
+  - Notes: `gix` does the blame. In a repository with 8,000 commits, most lines take a few milliseconds and the slowest 2.3 seconds. Closing the popup stops it.
+- [x] **9.1.4** Stage and unstage one change or a whole file (D28).
   - The marks in the gutter compare with the last commit, but staging has to compare with the index. A change can be staged in part.
   - Stage the text of the buffer, not the file on disk, and don't save the file (D38). Give `git` the bytes that saving would write, with the same encoding and line endings. `git hash-object -w --stdin --path` followed by `git update-index` does this and applies filters.
   - New and deleted files, and a repository without a commit, have to work too.
-- [ ] **9.1.5** Show what is staged in the gutter, the changed files and the file tree.
+  - Completed: 2026-12-26 in #42
+  - Notes: Taking a line out of the staged text compares three texts: the last commit, the staged one and the buffer (`diff/partial.rs`).
+- [x] **9.1.5** Show what is staged in the gutter, the changed files and the file tree.
   - Staged changes stay visible, but look different. `status` has to compare the last commit with the index too.
-- [ ] **9.1.6** Color merge conflicts in the file, go between them, and keep ours, theirs or both (D34).
+  - Completed: 2026-12-26 in #42
+- [x] **9.1.6** Color merge conflicts in the file, go between them, and keep ours, theirs or both (D34).
   - Find the markers in `nelix-core` as a pure function, including the `diff3` style with the original text. Ignore incomplete ones.
   - Each choice is one step in the undo history. Staging the file marks it as resolved.
-- [ ] **9.1.7** Document it in a new page of the book, `git.md`.
+  - Completed: 2026-12-26 in #42
+- [x] **9.1.7** Document it in a new page of the book, `git.md`.
+  - Completed: 2026-12-26 in #42
 
 ### 9.2 Side-by-side diff
 
-- [ ] **9.2.1** Let two splits line up: filler rows where one side has fewer lines, and scrolling together (D33).
+- [x] **9.2.1** Let two splits line up: filler rows where one side has fewer lines, and scrolling together (D33).
   - Soft wrap, inline diagnostics and folds change the height of a line, so filler has to be counted in rows on the screen.
-- [ ] **9.2.2** Open the diff of the current file with the last commit, with changed lines and words colored.
+  - Completed: 2026-12-26 in #42
+  - Notes: `side_by_side.rs` in `nelix-core` decides where blank rows go, `comparison.rs` in `nelix-view` keeps both sides in step.
+- [x] **9.2.2** Open the diff of the current file with the last commit, with changed lines and words colored.
   - The left side is read-only and has syntax colors. The right side is the normal buffer, and the diff follows as it is edited.
   - `]g` and `[g`, undo and staging work in it. Closing one side ends the diff.
   - Add theme colors with fallbacks for themes that don't set them.
-- [ ] **9.2.3** Pick an older commit from the history of the file to compare with (D32).
+  - Completed: 2026-12-26 in #42
+  - Notes: In a file of 50,000 lines with 2,000 changes, scrolling and stepping through a search take 5 to 8 ms for each key, and typing no longer than without the comparison. Opening it takes 0.15 seconds, or almost a second if soft wrap wraps every line.
+- [x] **9.2.3** Pick an older commit from the history of the file to compare with (D32).
   - The history follows renames, and loads in the background.
-- [ ] **9.2.4** Fold what didn't change, on both sides at the same time.
-- [ ] **9.2.5** Show the diff in one column where the terminal is too narrow for two.
-- [ ] **9.2.6** Use it for "Compare" when another program changed a file (D10), instead of the plain text diff.
-- [ ] **9.2.7** Document it in the book, and update `outside-changes.md`.
+  - Completed: 2026-12-26 in #42
+- [x] **9.2.4** Fold what didn't change, on both sides at the same time.
+  - Completed: 2026-12-26 in #42
+- [x] **9.2.5** Show the diff in one column where the terminal is too narrow for two.
+  - Completed: 2026-12-26 in #42
+- [x] **9.2.6** Use it for "Compare" when another program changed a file (D10), instead of the plain text diff.
+  - Completed: 2026-12-26 in #42
+- [x] **9.2.7** Document it in the book, and update `outside-changes.md`.
+  - Completed: 2026-12-26 in #42
 
 ### 9.3 Polish
 
-- [ ] **9.3.1** Resize splits with keys and by dragging the line between them, and make them equal again.
+- [x] **9.3.1** Resize splits with keys and by dragging the line between them, and make them equal again.
   - Store a share for each split, not a number of columns, so sizes survive a resized terminal and the file tree. Keep a smallest size.
-- [ ] **9.3.2** Highlight all matches of a search and show which one is selected and how many there are (D37).
+  - Completed: 2026-12-26 in #42
+- [x] **9.3.2** Highlight all matches of a search and show which one is selected and how many there are (D37).
   - Search the visible lines for the highlights. Count in the background, and stop at a limit in huge files.
-- [ ] **9.3.3** Click a name in the buffer line to go to it, and scroll the line so the current file is always visible.
-- [ ] **9.3.4** Move the selected lines up or down.
+  - Completed: 2026-12-26 in #42
+- [x] **9.3.3** Click a name in the buffer line to go to it, and scroll the line so the current file is always visible.
+  - Completed: 2026-12-26 in #42
+- [x] **9.3.4** Move the selected lines up or down.
   - Works with a count, several selections and folds, and on a last line without a line ending. Undo takes back a repeated move step by step.
   - On macOS, some terminals type a character for Option keys. Check it and write it in the book.
-- [ ] **9.3.5** Add a picker for recent files that remembers them after a restart (D36).
+  - Completed: 2026-12-26 in #42
+- [x] **9.3.5** Add a picker for recent files that remembers them after a restart (D36).
   - Add a state folder to `nelix-loader`. Several running editors share the list, so save it without losing what another one wrote.
   - Leave out deleted files, the current file and files that `git` opens, such as commit messages. Limit the length.
-- [ ] **9.3.6** Show folders in the file tree with an open or closed folder icon instead of an arrow (D39).
+  - Completed: 2026-12-26 in #42
+  - Notes: In `~/.local/state/nelix`, or `%LocalAppData%\nelix` on Windows.
+- [x] **9.3.6** Show folders in the file tree with an open or closed folder icon instead of an arrow (D39).
   - Use outlined icons in one color, such as `\u{f114}` and `\u{f115}` of Nerd Fonts, and line up the names of files and folders without the column of the arrow.
   - Terminals without these symbols would show boxes, so they keep the arrows. Make it easy to find out that `nerd-fonts` turns the icons on.
-- [ ] **9.3.7** Complete the letter keys of the file tree (D40).
+  - Completed: 2026-12-26 in #42
+- [x] **9.3.7** Complete the letter keys of the file tree (D40).
   - `o` opens a file, or opens and closes a folder, like `Enter`.
   - `c` copies, like `y`. `q` closes the tree. `P` goes to the folder around the selected item.
   - `W` closes all folders. `E` opens everything in the selected folder, without ignored files and up to a limit, because folders are only read when they open.
   - `]g` and `[g` go to the next and previous file that changed in git.
   - The keys that exist keep their meaning. Show letters first in the help (`?`) and in the book.
-- [ ] **9.3.8** Document these in the book, and in the tutor where they help beginners.
+  - Completed: 2026-12-26 in #42
+- [x] **9.3.8** Document these in the book, and in the tutor where they help beginners.
+  - Completed: 2026-12-26 in #42
 
 **Done when**
 

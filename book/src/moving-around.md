@@ -33,7 +33,9 @@ to go there. In select mode, this extends the selection to that word.
 
 `/` searches forward and `?` backward. The view follows while you type. Press Enter to
 stay, or `Esc` to return to where you were. Then `n` goes to the next match and `N` to
-the one before.
+the one before. All matches on the screen are marked, and the status line shows which one
+you are at and how many there are. `Esc` in normal mode hides the marks until you search
+again.
 
 `*` takes the selection as the search, so `miw*` and then `n` finds the next use of the
 word under the cursor.
@@ -50,7 +52,8 @@ To search in all files, use [`Space /`](./finding-things.md).
 | `f`, `t`, `a`, `c`, `T`, `e`, `x` | A function, type, argument, comment, test, entry or element |
 | `p` | A paragraph |
 | `d` | A problem that a language server found |
-| `g` | A change since the last commit |
+| `g` | A [change since the last commit](./git.md) |
+| `n` | A [merge conflict](./git.md#merge-conflicts) |
 
 So `]f` is the next function and `[d` the previous problem. `]D` and `]G` go to the
 last one in the file, `[D` and `[G` to the first.
