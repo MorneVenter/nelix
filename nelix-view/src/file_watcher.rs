@@ -828,8 +828,8 @@ mod test {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("file");
         let (_watcher, _subscription, receiver) = subscribe(vec![watch(dir.path())]);
-        fs::write(&file, "text").unwrap();
-        wait_until(&receiver, |all| all.contains_key(&file));
+        // On macOS, news of the folder's creation can come late, and then it is watched again.
+        write_until_reported(&receiver, &file, &[&file]);
         fs::remove_file(&file).unwrap();
         wait_until(&receiver, |all| {
             all.get(&file) == Some(&ChangeKind::Deleted)
