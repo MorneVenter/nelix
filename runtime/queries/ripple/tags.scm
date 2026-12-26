@@ -19,3 +19,7 @@
 ; Methods
 (method_definition
   name: (property_name) @name) @definition.function
+
+; Enums
+(enum_declaration
+  name: (identifier) @name) @definition.enum

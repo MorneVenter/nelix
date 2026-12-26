@@ -25,7 +25,12 @@
 
 ; Docstrings
 
-(expression_statement (string) @comment.block.documentation)
+(module . (string) @comment.block.documentation)
+(function_definition body: (block . (string) @comment.block.documentation))
+(class_definition body: (block . (string) @comment.block.documentation))
+(trait_definition body: (block . (string) @comment.block.documentation))
+(extension_definition body: (block . (string) @comment.block.documentation))
+(enum_definition body: (block . (string) @comment.block.documentation))
 
 ; Imports
 
@@ -33,7 +38,7 @@
   (identifier)* @namespace)
 
 (aliased_import
-  alias: (identifier) @namespace)
+  comptime: (identifier) @namespace) ; the name of this field is a mistake in the grammar
 
 ; Builtin functions
 
@@ -41,14 +46,13 @@
   function: (identifier) @function.builtin)
   (#match?
     @function.builtin
-    "^(abs|all|always_inline|any|ascii|bin|bool|breakpoint|bytearray|bytes|callable|chr|classmethod|compile|complex|constrained|delattr|dict|dir|divmod|enumerate|eval|exec|filter|float|format|frozenset|getattr|globals|hasattr|hash|help|hex|id|input|int|isinstance|issubclass|iter|len|list|locals|map|max|memoryview|min|next|object|oct|open|ord|pow|print|property|range|repr|reversed|round|set|setattr|slice|sorted|staticmethod|str|sum|super|tuple|type|unroll|vars|zip|__mlir_attr|__mlir_op|__mlir_type|__import__)$"))
+    "^(abs|all|always_inline|any|ascii|bin|bool|breakpoint|bytearray|bytes|callable|chr|classmethod|compile|complex|constrained|delattr|dict|dir|divmod|enumerate|eval|filter|float|format|frozenset|getattr|globals|hasattr|hash|help|hex|id|input|int|isinstance|issubclass|iter|len|list|locals|map|max|memoryview|min|next|object|oct|open|ord|pow|print|property|range|repr|reversed|round|set|setattr|slice|sorted|staticmethod|str|sum|super|tuple|type|unroll|vars|zip|__mlir_attr|__mlir_op|__mlir_type|__import__)$"))
 
 ; Function calls
 
 [
   "def"
   "lambda"
-  "fn"
 ] @keyword.function
 
 (call
@@ -84,8 +88,7 @@
 
 ; Parameters
 
-((identifier) @variable.builtin
-  (#match? @variable.builtin "^(self|cls)$"))
+"self" @variable.builtin
 
 (parameters (identifier) @variable.parameter)
 (parameters (typed_parameter (identifier) @variable.parameter))
@@ -95,6 +98,9 @@
 (parameters
   (list_splat_pattern ; *args
     (identifier) @variable.parameter))
+
+(parameters (convention_parameter (identifier) @variable.parameter))
+(keyword_argument name: (identifier) @variable.parameter)
 
 (parameters
   (dictionary_splat_pattern ; **kwargs
@@ -121,6 +127,10 @@
         (_ [(identifier) (none)]? @type)))))
 
 (class_definition name: (identifier) @type)
+(trait_definition name: (identifier) @type)
+(extension_definition name: (identifier) @type)
+(enum_definition name: (identifier) @type)
+(enum_case name: (identifier) @type.enum.variant)
 (class_definition superclasses: (argument_list (identifier) @type))
 
 ["," "." ":" ";" (ellipsis)] @punctuation.delimiter
@@ -181,6 +191,7 @@
   "if"
   "elif"
   "else"
+  "guard"
   "match"
   "case"
 ] @keyword.control.conditional
@@ -214,15 +225,16 @@
 (for_in_clause "in" @keyword.control)
 
 [
-  "alias"
   "async"
   "class"
-  "exec"
   "global"
   "nonlocal"
-  "print"
+  "comptime"
+  "enum"
   "struct"
-  ; "trait"
+  "trait"
+  "where"
+  "__extension"
 ] @keyword
 
 [
@@ -239,9 +251,12 @@
 "var" @keyword.storage
 
 [
-  "borrowed"
-  "inout"
-  "owned"
+  "deinit"
+  "imm"
+  "mut"
+  "out"
+  "read"
+  "ref"
 ] @keyword.storage.modifier
 
 ((identifier) @type.builtin

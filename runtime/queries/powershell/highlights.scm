@@ -23,10 +23,29 @@
 
 "function" @keyword.function
 
+; The grammar has no nodes for the words `class` and `enum`, so this gives their style to
+; the statement and takes it away from the parts
 [
-  "class"
-  "enum"
+  (class_statement)
+  (enum_statement)
 ] @keyword.storage.type
+
+[
+  (class_property_definition)
+  (class_method_definition)
+  (enum_member)
+] @none
+
+(class_statement
+  (simple_name) @type)
+(class_statement
+  ":" @punctuation.delimiter)
+(enum_statement
+  (simple_name) @type)
+(enum_member
+  (simple_name) @type.enum.variant)
+(class_method_definition
+  (simple_name) @function.method)
 
 [
   "param"

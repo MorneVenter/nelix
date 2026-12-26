@@ -39,6 +39,10 @@ cargo run -- --grammar build
 A grammar is code that runs inside the editor. Take one that is maintained, and look at
 its `scanner.c` if it has one.
 
+If a scanner has a mistake that can crash the editor, report it to the authors of the grammar.
+Until they fix it, Nelix can carry a patch: add it to `nelix-loader/grammar-patches`, and list
+it with the revision it is for in `nelix-loader/src/grammar/patches.rs`.
+
 ## 3. Write the queries
 
 Make a folder `runtime/queries/mylang`. Only the first file is required.

@@ -1,0 +1,27 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index 14e4bb3..cf8ced2 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -538,7 +538,9 @@ static bool bitqueue_get(BitQueue *queue, size_t index) {
+ }
+ 
+ static void bitqueue_set(BitQueue *queue, size_t index, bool value) {
+-  assert(index < queue->count);
++  if (index >= queue->count) {
++    return;
++  }
+   size_t bit_index = (index + queue->read_offset) % BITQUEUE_CAPACITY;
+   if (value) {
+     queue->bits |= (1ULL << bit_index);
+@@ -559,7 +561,10 @@ static bool bitqueue_pop_front(BitQueue *queue) {
+ 
+ /// Appends a bit to the back of the queue
+ static void bitqueue_push_back(BitQueue *queue, bool value) {
+-  assert(queue->count < BITQUEUE_CAPACITY);
++  // Too many to classify, so treat the rest as operators
++  if (queue->count >= BITQUEUE_CAPACITY) {
++    return;
++  }
+   queue->count++;
+   bitqueue_set(queue, queue->count - 1, value);
+ }

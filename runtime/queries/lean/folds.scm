@@ -2,14 +2,20 @@
   (namespace)
   (section)
 
-  (instance)
   (def)
   (theorem)
+  (abbrev)
+  (instance)
   (example)
+  (structure)
+  (inductive)
 
-  (product)
-  (array)
-  (list)
+  (match)
+  (array_lit)
+  (list_lit)
 
-  (string)
+  (str_lit)
+  (block_comment)
+  (doc_comment)
+  (module_doc_comment)
 ] @fold

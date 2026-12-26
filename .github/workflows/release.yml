@@ -140,7 +140,7 @@ jobs:
           path: |
             runtime/grammars/*
             !runtime/grammars/sources
-          key: release-grammars-1-${{ matrix.os }}-${{ matrix.target }}-${{ hashFiles('languages.toml', 'nelix-loader/src/grammar.rs') }}
+          key: release-grammars-1-${{ matrix.os }}-${{ matrix.target }}-${{ hashFiles('languages.toml', 'nelix-loader/src/grammar.rs', 'nelix-loader/grammar-patches/*') }}
 
       - name: Build
         run: |

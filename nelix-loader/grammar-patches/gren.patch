@@ -1,0 +1,34 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index 3b5bfda..af12d97 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -242,7 +242,9 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+       found_in = true;
+     } else {
+       lexer->result_symbol = VIRTUAL_END_SECTION;
+-      VEC_POP(scanner->indents);
++      if (scanner->indents.len > 0) {
++        VEC_POP(scanner->indents);
++      }
+       return true;
+     }
+   }
+@@ -288,7 +290,8 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+     // multiple tokens to get back up to the right level
+     VEC_CLEAR(scanner->runback);
+ 
+-    while (scanner->indent_length <= VEC_BACK(scanner->indents)) {
++    while (scanner->indents.len > 0 &&
++           scanner->indent_length <= VEC_BACK(scanner->indents)) {
+       if (scanner->indent_length == VEC_BACK(scanner->indents)) {
+         if (found_in) {
+           VEC_PUSH(scanner->runback, 1);
+@@ -411,7 +414,7 @@ unsigned tree_sitter_gren_external_scanner_serialize(void *payload,
+   size += indent_length_length;
+ 
+   uint32_t iter = 1;
+-  for (; iter != scanner->indents.len &&
++  for (; iter < scanner->indents.len &&
+          size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
+        ++iter) {
+     buffer[size++] = (char)scanner->indents.data[iter];

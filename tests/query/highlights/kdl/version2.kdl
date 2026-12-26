@@ -1,0 +1,13 @@
+package name="nelix" {
+// ^ @variable
+//      ^ @attribute
+//            ^ @string
+    beta #true
+//       ^ @constant.builtin.boolean
+    parent #null
+//         ^ @constant.builtin
+    limit #inf
+//        ^ @constant.numeric
+    old true
+//      ^ @constant.builtin.boolean
+}

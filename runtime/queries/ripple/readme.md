@@ -1,1 +1,1 @@
-Taken from https://github.com/Ripple-TS/ripple/tree/6ccf86deaf03d48b2ca325b61bb129601628f8c6/packages/tree-sitter/queries
+Taken from https://github.com/tsrx-org/tsrx/tree/355688cd6175a02c6df46190a6494b36b545959a/grammars/tree-sitter/queries

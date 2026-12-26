@@ -1,0 +1,23 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index 721af51..749f104 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -22,12 +22,16 @@
+     }                                                                                                                  \
+     (vec).data[(vec).len++] = (el);
+ 
+-#define VEC_POP(vec) (vec).len--;
++// The vector can be empty when text with mistakes is parsed
++#define VEC_POP(vec)                                                                                                   \
++    if ((vec).len > 0) {                                                                                               \
++        (vec).len--;                                                                                                   \
++    }
+ 
+ #define VEC_NEW                                                                                                        \
+     { .len = 0, .cap = 0, .data = NULL }
+ 
+-#define VEC_BACK(vec) ((vec).data[(vec).len - 1])
++#define VEC_BACK(vec) ((vec).len > 0 ? (vec).data[(vec).len - 1] : NO_INTERPOLATION)
+ 
+ #define VEC_FREE(vec)                                                                                                  \
+     {                                                                                                                  \

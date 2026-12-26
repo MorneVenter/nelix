@@ -1,0 +1,8 @@
+window-rule {
+    match app-id="^firefox$"
+//                ^ !string
+}
+binds {
+    Mod+T { spawn "fish" "-c" "echo hi"; }
+//                             ^ @function.builtin
+}

@@ -7,6 +7,9 @@
 *.scm      text diff=scheme
 *.md       text diff=markdown
 
+# Part of the program, and compared with sources that have these line endings
+*.patch    text eol=lf
+
 book/theme/highlight.js linguist-vendored
 runtime/queries/**/*.scm linguist-language=Tree-sitter-Query
 tests/indent/** linguist-documentation

@@ -247,7 +247,7 @@
 | regex | ✓ |  |  |  | ✓ |  |  |
 | rego | ✓ |  |  |  |  |  | `regols` |
 | rescript | ✓ | ✓ |  |  |  |  | `rescript-language-server` |
-| ripple | ✓ |  |  | ✓ | ✓ | ✓ | `ripple-language-server` |
+| ripple | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `ripple-language-server` |
 | rmarkdown | ✓ |  | ✓ |  |  |  | `R` |
 | robot | ✓ |  | ✓ |  |  |  | `robotcode`, `robotframework_ls` |
 | robots.txt | ✓ | ✓ |  | ✓ |  |  |  |

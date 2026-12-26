@@ -1,0 +1,84 @@
+diff --git a/src/scanner.c b/src/scanner.c
+index e749811..3569a62 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -29,7 +29,11 @@ void tree_sitter_vento_external_scanner_destroy(void *payload) {}
+ unsigned tree_sitter_vento_external_scanner_serialize( void *payload, char *buffer) { return 0; }
+ void tree_sitter_vento_external_scanner_deserialize( void *payload, const char *buffer, unsigned length) {}
+ 
+-static bool handle_delimiters(TSLexer *lexer, const char excluded_character);
++// Deeper nesting than this counts as unbalanced, because every level takes up
++// space on the stack.
++#define MAX_NESTING 200
++
++static bool handle_delimiters(TSLexer *lexer, const char excluded_character, unsigned level);
+ 
+ static void skip_whitespace(TSLexer *lexer) {
+   while (iswspace(lexer->lookahead)) {
+@@ -148,10 +152,10 @@ static const char *KEYWORDS[] = {
+ // When the lookahead character is a `{`, advances past the balanced `}`.
+ // Returns `false` if balancing fails. Don't call this unless the next
+ // character is an open curly brace.
+-static bool scan_to_end_of_object(TSLexer *lexer) {
++static bool scan_to_end_of_object(TSLexer *lexer, unsigned level) {
+   uint32_t depth = 0;
+   while (!lexer->eof(lexer)) {
+-    if (!handle_delimiters(lexer, '{')) return false;
++    if (!handle_delimiters(lexer, '{', level)) return false;
+     if (lexer->lookahead == '{') {
+       depth++;
+     } else if (lexer->lookahead == '}') {
+@@ -170,10 +174,10 @@ static bool scan_to_end_of_object(TSLexer *lexer) {
+ // When the lookahead character is a `[`, advances past the balanced `]`.
+ // Returns `false` if balancing fails. Don't call this unless the next
+ // character is an open square bracket.
+-static bool scan_to_end_of_array(TSLexer *lexer) {
++static bool scan_to_end_of_array(TSLexer *lexer, unsigned level) {
+   uint32_t depth = 0;
+   while (!lexer->eof(lexer)) {
+-    if (!handle_delimiters(lexer, '[')) return false;
++    if (!handle_delimiters(lexer, '[', level)) return false;
+     if (lexer->lookahead == '[') {
+       depth++;
+     }
+@@ -193,10 +197,10 @@ static bool scan_to_end_of_array(TSLexer *lexer) {
+ // When the lookahead character is a `(`, advances past the balanced `)`.
+ // Returns `false` if balancing fails. Don't call this unless the next
+ // character is an open parenthesis.
+-static bool scan_to_end_of_parenthesized_clause(TSLexer *lexer) {
++static bool scan_to_end_of_parenthesized_clause(TSLexer *lexer, unsigned level) {
+   uint32_t depth = 0;
+   while (!lexer->eof(lexer)) {
+-    if (!handle_delimiters(lexer, '(')) return false;
++    if (!handle_delimiters(lexer, '(', level)) return false;
+     if (lexer->lookahead == '(') {
+       depth++;
+     }
+@@ -224,13 +228,14 @@ static bool scan_to_end_of_parenthesized_clause(TSLexer *lexer) {
+ // to call `handle_delimiters` recursively from the various `scan_to_end_of_`
+ // functions without looping infinitely. When we don't want to ignore any
+ // characters, we can pass a null character.
+-static bool handle_delimiters(TSLexer *lexer, const char excluded_character) {
++static bool handle_delimiters(TSLexer *lexer, const char excluded_character, unsigned level) {
++  if (level > MAX_NESTING) return false;
+   if (lexer->lookahead == '{' && lexer->lookahead != excluded_character) {
+-    return scan_to_end_of_object(lexer);
++    return scan_to_end_of_object(lexer, level + 1);
+   } else if (lexer->lookahead == '[' && lexer->lookahead != excluded_character) {
+-    return scan_to_end_of_array(lexer);
++    return scan_to_end_of_array(lexer, level + 1);
+   } else if (lexer->lookahead == '(' && lexer->lookahead != excluded_character) {
+-    return scan_to_end_of_parenthesized_clause(lexer);
++    return scan_to_end_of_parenthesized_clause(lexer, level + 1);
+   }
+   return true;
+ }
+@@ -255,7 +260,7 @@ static bool scan_for_default_value(TSLexer *lexer, bool code_allowed) {
+     PRINTF("Considering character %c at column %i\n", lexer->lookahead, lexer->get_column(lexer));
+     // If this character is a known opening delimiter, skip all content until
+     // its paired closing delimiter.
+-    if (!handle_delimiters(lexer, '\0')) {
++    if (!handle_delimiters(lexer, '\0', 0)) {
+       return false;
+     }
+ 

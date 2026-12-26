@@ -1,0 +1,10 @@
+{{ if user }}
+{{#  ^ @keyword.control.conditional #}}
+{{#     ^ @variable #}}
+  {{ name |> upper }}
+{{#        ^ @operator #}}
+{{ /if }}
+{{# ^ @keyword.control.conditional #}}
+{{ include "a.vto" }}
+{{# ^ @keyword.control.import #}}
+{{#         ^ @string #}}

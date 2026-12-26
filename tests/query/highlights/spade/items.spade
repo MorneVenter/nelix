@@ -1,0 +1,9 @@
+entity counter(clk: clock) -> int<8> {
+// ^ @keyword
+//     ^ @function
+//             ^ @variable.parameter
+    reg(clk) count reset (false: 0) = 1;
+//  ^ @keyword
+//                 ^ @keyword
+    count
+}

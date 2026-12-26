@@ -1,66 +1,36 @@
-; match/exclude regex with regular string
-(node
-  (identifier) @_section_name
-  (#any-of? @_section_name "window-rule" "layer-rule")
-  children: (node_children
-    (node
-      (identifier) @_node_name
-      (#any-of? @_node_name "match" "exclude")
-      (node_field
-        (prop
-          (identifier) @_prop_name
-          (#any-of? @_prop_name "app-id" "title" "namespace")
-          (value
-            (string
-              (string_fragment) @injection.content
-              (#set! injection.language "regex")
-            )
-          )
-        )
-      )
-    )
-  )
-)
+; The settings of niri. These patterns start below the nodes, because tree-sitter needs minutes to
+; prepare one that has both a node and its arguments.
 
-(node
-  (identifier) @_section
-  (#eq? @_section "binds")
-  children: (node_children
-    (node
-      (identifier)
-      children: (node_children
-        (node
-          (identifier) @_action_name
-          (#eq? @_action_name "spawn")
-          (node_field
-            (value
-              (string
-                (string_fragment) @_executable
-                (#eq? @_executable "fish")
-              )
-            )
-          )
-          (node_field
-            (value
-              (string
-                (string_fragment) @_flag
-                (#eq? @_flag "-c")
-              )
-            )
-          )
-          (node_field
-            (value
-              (string
-                (string_fragment) @injection.content
-                (#set! injection.language "fish")
-              )
-            )
-          )
-        )
-      )
-    )
-  )
-)
+; match/exclude regex with regular string
+((prop
+  key: (identifier) @_name
+  value: (value
+    (string
+      (string_fragment) @injection.content)))
+  (#any-of? @_name "app-id" "title" "namespace")
+  (#set! injection.language "regex"))
+
+; spawn "fish" "-c" "..."
+((identifier) @_action
+  .
+  (node_field
+    (value
+      (string
+        (string_fragment) @_executable)))
+  .
+  (node_field
+    (value
+      (string
+        (string_fragment) @_flag)))
+  .
+  (node_field
+    (value
+      (string
+        (string_fragment) @injection.content)))
+  (#eq? @_action "spawn")
+  (#eq? @_executable "fish")
+  (#eq? @_flag "-c")
+  (#set! injection.language "fish"))
 
 ([
   (single_line_comment)
