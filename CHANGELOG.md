@@ -20,7 +20,7 @@ Updated languages and queries:
 Packaging:
 -->
 
-# 26.12 (2026-12-28)
+# 26.12 (2026-12-26)
 
 The first version of Nelix, and a beta. It is ready to try for daily work, but expect some rough edges, and keep files you care about in version control. Please [report](https://github.com/MorneVenter/nelix/issues) what goes wrong or gets in your way.
 
@@ -30,6 +30,7 @@ Nelix is derived from [Helix](https://github.com/helix-editor/helix), and the ch
 
 Known problems:
 
+- Unusual text in a Python, Swift, Gren, Typst or VHDL file can crash the editor, because of mistakes in the grammars for these languages. Save your work often
 - Some TSX files with syntax errors have no colors until the error is fixed
 - Breakpoints stay on their line number when you add or remove lines above them
 - Snippets leave out variables such as `$TM_FILENAME`
