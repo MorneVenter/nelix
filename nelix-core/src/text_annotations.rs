@@ -6,6 +6,7 @@ use std::ptr::NonNull;
 
 use crate::doc_formatter::FormattedGrapheme;
 use crate::folding::ClosedFolds;
+use crate::side_by_side::{Filler, FillerRows};
 use crate::syntax::{Highlight, OverlayHighlights};
 use crate::{Position, Tendril};
 
@@ -286,6 +287,8 @@ pub struct TextAnnotations<'a> {
     overlays: Vec<Layer<'a, Overlay, Option<Highlight>>>,
     line_annotations: Vec<(Cell<usize>, RawBox<dyn LineAnnotation + 'a>)>,
     folds: Option<&'a ClosedFolds>,
+    /// Blank rows above the first line.
+    rows_above: usize,
 }
 
 impl Debug for TextAnnotations<'_> {
@@ -380,6 +383,26 @@ impl<'a> TextAnnotations<'a> {
     /// so that virtual text lines are automatically skipped.
     pub fn clear_line_annotations(&mut self) {
         self.line_annotations.clear();
+        self.rows_above = 0;
+    }
+
+    /// Adds blank rows. This has to come after all other line annotations.
+    pub fn add_filler(&mut self, filler: &'a Filler) -> &mut Self {
+        self.rows_above = filler.above;
+        if !filler.is_empty() {
+            self.add_line_annotation(Box::new(FillerRows(filler)));
+        }
+        self
+    }
+
+    pub(crate) fn rows_above_first_line(&self) -> usize {
+        self.rows_above
+    }
+
+    /// The rows above the anchor of a view that belong to it. A view that starts with the first
+    /// line starts with the rows above that line, and counts its vertical offset from there.
+    pub fn rows_above_anchor(&self, anchor: usize) -> usize {
+        if anchor == 0 { self.rows_above } else { 0 }
     }
 
     /// Hides the lines of closed folds. Their positions have to match the text that is laid out.

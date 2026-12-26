@@ -182,7 +182,8 @@ pub enum VisualOffsetError {
 /// Returns the visual offset from the start of the visual line
 /// that contains anchor.
 ///
-/// A position hidden by a closed fold counts as the end of the fold's header.
+/// A position hidden by a closed fold counts as the end of the fold's header. Blank rows above the
+/// first line count as part of it.
 pub fn visual_offset_from_anchor(
     text: RopeSlice,
     anchor: usize,
@@ -236,7 +237,7 @@ pub fn visual_offset_from_anchor(
                     Err(VisualOffsetError::PosBeforeAnchorRow)
                 };
             } else {
-                anchor_line = Some(last_pos.row);
+                anchor_line = Some(last_pos.row - annotations.rows_above_anchor(anchor));
             }
         }
 
