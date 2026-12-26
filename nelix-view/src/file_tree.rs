@@ -6,9 +6,12 @@
 //! [`FileTree::set_contents`].
 
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeSet, HashSet, VecDeque},
+    ffi::{OsStr, OsString},
     path::{Path, PathBuf},
 };
+
+use nelix_core::movement::Direction;
 
 pub mod git;
 pub mod listing;
@@ -46,6 +49,11 @@ pub struct FileTree {
     show_hidden: bool,
     marked: BTreeSet<PathBuf>,
     filter: Option<Filter>,
+    /// Folders that were opened along with the one around them. The ones inside follow once it is
+    /// known what is in them.
+    expanding: HashSet<PathBuf>,
+    /// How many more folders may open that way.
+    expandable: usize,
     /// Selected as soon as it shows up.
     awaited: Option<PathBuf>,
     /// The first row is the root, so there is always one.
@@ -62,6 +70,8 @@ impl FileTree {
             show_hidden: true,
             marked: BTreeSet::new(),
             filter: None,
+            expanding: HashSet::new(),
+            expandable: 0,
             awaited: None,
             rows: Vec::new(),
             selected: 0,
@@ -102,10 +112,14 @@ impl FileTree {
     pub fn set_contents(&mut self, folder: PathBuf, entries: Option<Vec<Entry>>) {
         match entries {
             Some(entries) => {
-                self.contents.insert(folder, entries);
+                self.contents.insert(folder.clone(), entries);
+                if self.expanding.remove(&folder) {
+                    self.expand(folder);
+                }
             }
             None => {
                 self.contents.remove(&folder);
+                self.expanding.remove(&folder);
                 if folder != self.root {
                     self.open.remove(&folder);
                 }
@@ -176,13 +190,108 @@ impl FileTree {
             self.update_rows();
             return;
         }
-        let depth = row.depth;
-        if let Some(parent) = self.rows[..self.selected]
+        self.select_parent();
+    }
+
+    /// Goes to the folder that the selected item is in.
+    pub fn select_parent(&mut self) {
+        let depth = self.selected_row().depth;
+        let parent = self.rows[..self.selected]
             .iter()
-            .rposition(|row| row.depth < depth)
-        {
+            .rposition(|row| row.depth < depth);
+        if let Some(parent) = parent {
             self.select(parent);
         }
+    }
+
+    /// Closes all folders. If the selected item disappears, the folder that it was in is selected.
+    pub fn close_all(&mut self) {
+        self.clear_filter();
+        self.expanding.clear();
+        let selected = self.selected_row().path.clone();
+        self.open = HashSet::from([self.root.clone()]);
+        self.awaited = selected
+            .ancestors()
+            .find(|path| path.parent() == Some(&self.root))
+            .map(Path::to_owned);
+        self.update_rows();
+        self.awaited = None;
+    }
+
+    /// Opens the selected folder, or the one around the selected file, and everything in it. Leaves
+    /// out what git ignores, and stops at a limit. Folders that aren't loaded yet follow once they
+    /// are.
+    pub fn open_all_in_selected(&mut self) {
+        const MAX_FOLDERS: usize = 500;
+
+        let folder = self.target_folder().to_owned();
+        let selected = self.selected_row().path.clone();
+        self.clear_filter();
+        self.reveal(&selected);
+        self.open.insert(folder.clone());
+        self.expandable = MAX_FOLDERS;
+        self.expand(folder);
+        self.update_rows();
+    }
+
+    /// Opens the folders in an open one, and those in there.
+    fn expand(&mut self, folder: PathBuf) {
+        let mut folders = VecDeque::from([folder]);
+        while let Some(folder) = folders.pop_front() {
+            let Some(entries) = self.contents.get(&folder) else {
+                self.expanding.insert(folder);
+                continue;
+            };
+            for entry in entries {
+                // A link could lead around in circles.
+                let is_left_out = !entry.is_folder
+                    || entry.is_link
+                    || entry.is_ignored
+                    || entry.name == ".git"
+                    || entry.is_hidden() && !self.show_hidden;
+                if is_left_out {
+                    continue;
+                }
+                if self.expandable == 0 {
+                    return;
+                }
+                self.expandable -= 1;
+                let path = folder.join(&entry.name);
+                self.open.insert(path.clone());
+                folders.push_back(path);
+            }
+        }
+    }
+
+    /// Goes to the next file in `changes`, or the previous one, also in a closed folder. Returns
+    /// whether there is one.
+    pub fn select_change(&mut self, changes: &git::Changes, direction: Direction) -> bool {
+        let is_shown = |path: &Path| {
+            let inside = path.strip_prefix(&self.root).unwrap_or(path);
+            let is_hidden = |name: &OsStr| name.as_encoded_bytes().starts_with(b".");
+            self.show_hidden || !inside.iter().any(is_hidden)
+        };
+        let folders: HashSet<_> = changes.keys().filter_map(|path| path.parent()).collect();
+        let files = changes
+            .iter()
+            .filter(|(path, change)| {
+                change.kind != git::Kind::Deleted
+                    && !folders.contains(path.as_path())
+                    && is_shown(path)
+            })
+            .map(|(path, _)| (Place::new(path, false), path));
+        let row = self.selected_row();
+        let selected = Place::new(&row.path, row.is_folder);
+        let found = match direction {
+            Direction::Forward => files.filter(|(place, _)| *place > selected).min(),
+            Direction::Backward => files.filter(|(place, _)| *place < selected).max(),
+        };
+        let Some((_, path)) = found else {
+            return false;
+        };
+        self.clear_filter();
+        self.reveal(path);
+        true
     }
 
     /// Opens or closes the selected folder.
@@ -372,6 +481,21 @@ impl Entry {
             is_open,
             is_dimmed,
         }
+    }
+}
+
+/// Orders paths as they are in the tree: a folder before what is in it, and folders before files.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Place(Vec<(bool, String, OsString)>);
+
+impl Place {
+    fn new(path: &Path, is_folder: bool) -> Self {
+        let count = path.iter().count();
+        let parts = path.iter().enumerate().map(|(index, name)| {
+            let is_file = !is_folder && index + 1 == count;
+            (is_file, name.to_string_lossy().to_lowercase(), name.into())
+        });
+        Self(parts.collect())
     }
 }
 
@@ -677,6 +801,76 @@ mod test {
             tree.set_contents(folder, Some(entries));
         }
         assert_eq!(tree.selected_row().path, root().join("a/inner/deep"));
+    }
+
+    #[test]
+    fn everything_in_a_folder_opens_as_it_loads() {
+        let mut tree = FileTree::new(root());
+        tree.open_all_in_selected();
+        for (folder, entries) in contents() {
+            tree.set_contents(folder, Some(entries));
+        }
+        assert_eq!(
+            shown(&tree),
+            ["a", " inner", "  deep", " one", "target", ".hidden", "Two"]
+        );
+        // What comes later stays closed.
+        tree.set_contents(root().join("a/inner"), Some(vec![entry("later/")]));
+        assert_eq!(tree.open_folders().len(), 3);
+
+        select(&mut tree, "a/inner/later");
+        tree.close_all();
+        assert_eq!(shown(&tree), [">a", "target", ".hidden", "Two"]);
+        select(&mut tree, "Two");
+        tree.close_all();
+        assert_eq!(tree.selected_row().path, root().join("Two"));
+
+        // All of it is loaded this time, and a file stands for its folder.
+        tree.reveal(&root().join("a/one"));
+        tree.close_selected();
+        assert_eq!(tree.selected_row().path, root().join("a"));
+        tree.open_all_in_selected();
+        assert!(tree.open_folders().contains(&root().join("a/inner")));
+    }
+
+    #[test]
+    fn selection_goes_to_the_folder_around_it() {
+        let mut tree = tree();
+        tree.reveal(&root().join("a/inner/deep"));
+        for path in ["a/inner", "a", "", ""] {
+            tree.select_parent();
+            assert_eq!(tree.selected_row().path, root().join(path));
+        }
+        assert_eq!(tree.rows().len(), 8, "nothing closed");
+    }
+
+    #[test]
+    fn changed_files_are_found_in_closed_folders() {
+        use git::Kind;
+        let mut tree = tree();
+        let changes = [
+            ("a", Kind::Modified),
+            ("a/inner", Kind::Modified),
+            ("a/inner/deep", Kind::Modified),
+            ("a/one", Kind::New),
+            (".hidden", Kind::Deleted),
+            ("Two", Kind::Modified),
+        ];
+        let changes = changes.map(|(path, kind)| {
+            let is_staged = false;
+            (root().join(path), git::Change { kind, is_staged })
+        });
+        let changes = git::Changes::from(changes);
+        for path in ["a/inner/deep", "a/one", "Two"] {
+            assert!(tree.select_change(&changes, Direction::Forward));
+            assert_eq!(tree.selected_row().path, root().join(path));
+        }
+        assert!(!tree.select_change(&changes, Direction::Forward));
+        for path in ["a/one", "a/inner/deep"] {
+            assert!(tree.select_change(&changes, Direction::Backward));
+            assert_eq!(tree.selected_row().path, root().join(path));
+        }
+        assert!(!tree.select_change(&changes, Direction::Backward));
     }
 
     #[test]

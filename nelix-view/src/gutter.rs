@@ -103,6 +103,8 @@ pub fn diff<'doc>(
     let modified = theme.get("diff.delta.gutter");
     if let Some(diff_handle) = doc.diff_handle() {
         let hunks = diff_handle.load();
+        // What is staged looks thinner.
+        let unstaged = doc.unstaged_diff().map(|diff| diff.load());
         let mut hunk_i = 0;
         let mut hunk = hunks.nth_hunk(hunk_i);
         Box::new(
@@ -123,15 +125,19 @@ pub fn diff<'doc>(
                     return None;
                 }
 
+                let is_staged = unstaged
+                    .as_ref()
+                    .is_some_and(|diff| diff.hunk_at(line as u32, true).is_none());
+                let bar = if is_staged { "▏" } else { "▍" };
                 let (icon, style) = if hunk.is_pure_insertion() {
-                    ("▍", added)
+                    (bar, added)
                 } else if hunk.is_pure_removal() {
                     if !first_visual_line {
                         return None;
                     }
-                    ("▔", deleted)
+                    (if is_staged { "▘" } else { "▔" }, deleted)
                 } else {
-                    ("▍", modified)
+                    (bar, modified)
                 };
 
                 write!(out, "{}", icon).unwrap();

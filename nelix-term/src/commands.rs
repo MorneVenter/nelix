@@ -1,5 +1,6 @@
 mod case;
 mod comments;
+pub(crate) mod comparing;
 pub(crate) mod dap;
 mod deleting;
 mod file_tree;
@@ -7,6 +8,7 @@ pub(crate) mod files;
 mod find;
 mod folding;
 mod formatting;
+mod git;
 mod goto;
 mod history;
 mod indentation;
@@ -20,6 +22,7 @@ pub(crate) mod lsp;
 mod macros;
 mod modes;
 mod motion;
+mod moving_lines;
 mod new_lines;
 mod nodes;
 mod numbers;
@@ -36,6 +39,7 @@ pub(crate) mod yank;
 
 use case::*;
 use comments::*;
+use comparing::*;
 pub use dap::*;
 use deleting::*;
 use file_tree::file_tree;
@@ -44,6 +48,7 @@ pub(crate) use folding::toggle_fold_at_header;
 use folding::*;
 use formatting::*;
 use futures_util::FutureExt;
+use git::*;
 use goto::*;
 use history::*;
 use indentation::*;
@@ -56,12 +61,13 @@ pub use lsp::*;
 use macros::*;
 use modes::*;
 use motion::*;
+use moving_lines::*;
 use nelix_event::status;
 use nelix_stdx::{
     path::{self, find_paths},
     rope::{self, RopeSliceExt},
 };
-use nelix_vcs::{FileChange, Hunk};
+use nelix_vcs::{ChangeKind, FileChange, Hunk};
 pub use new_lines::Open;
 use new_lines::*;
 use nodes::*;
@@ -443,6 +449,8 @@ impl MappableCommand {
         make_search_word_bounded, "Modify current search to make it word bounded",
         global_search, "Global search in workspace folder",
         extend_line, "Select current line, if already selected, extend to another line based on the anchor",
+        move_lines_down, "Move the selected lines down",
+        move_lines_up, "Move the selected lines up",
         extend_line_below, "Select the line, or extend to the next one",
         extend_line_above, "Select current line, if already selected, extend to previous line",
         select_line_above, "Select current line, if already selected, extend or shrink line above based on the anchor",
@@ -468,11 +476,25 @@ impl MappableCommand {
         file_explorer_in_current_directory, "Open file explorer at current working directory",
         code_action, "Show code actions",
         buffer_picker, "Open buffer picker",
+        recent_file_picker, "Open recent file picker",
         jumplist_picker, "Open jumplist picker",
         symbol_picker, "Open symbol picker",
         syntax_symbol_picker, "Open symbol picker from syntax information",
         lsp_or_syntax_symbol_picker, "Open symbol picker from LSP or syntax information",
         changed_file_picker, "Open changed file picker",
+        stage_changes, "Stage the changes on the selected lines",
+        stage_file, "Stage the file",
+        unstage_changes, "Unstage the changes on the selected lines",
+        unstage_file, "Unstage the file",
+        blame_line, "Show the commit of the line",
+        compare_with_last_commit, "Compare with the last commit",
+        file_history, "Compare with a commit from the history of the file",
+        undo_change, "Undo the changes on the selected lines",
+        keep_ours, "Keep our side of the conflict",
+        keep_theirs, "Keep their side of the conflict",
+        keep_both, "Keep both sides of the conflict",
+        goto_next_conflict, "Goto next conflict",
+        goto_prev_conflict, "Goto previous conflict",
         select_references_to_symbol_under_cursor, "Select all references to the symbol in this file",
         workspace_symbol_picker, "Open workspace symbol picker",
         syntax_workspace_symbol_picker, "Open workspace symbol picker from syntax information",
@@ -603,6 +625,11 @@ impl MappableCommand {
         swap_view_up, "Swap with split above",
         swap_view_down, "Swap with split below",
         transpose_view, "Switch between side by side and stacked",
+        widen_view, "Make the split wider",
+        narrow_view, "Make the split narrower",
+        heighten_view, "Make the split higher",
+        lower_view, "Make the split lower",
+        equalize_views, "Make all splits the same size",
         rotate_view, "Go to next split",
         rotate_view_reverse, "Go to previous split",
         hsplit, "Split, with the new one below",

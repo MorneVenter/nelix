@@ -3,13 +3,20 @@
 use std::ops;
 
 use nelix_core::{
+    char_idx_at_visual_offset,
     folding::ClosedFolds,
     graphemes::{next_grapheme_boundary, prev_grapheme_boundary},
-    syntax::{self, OverlayHighlights},
+    movement::Direction,
+    syntax::{self, Highlight, OverlayHighlights},
     text_annotations::TextAnnotations,
 };
+use nelix_stdx::rope::RopeSliceExt as _;
 use nelix_view::{
-    Document, Theme, View, document::Mode, editor::CursorShapeConfig, graphics::CursorKind,
+    Document, Theme, View,
+    document::Mode,
+    editor::CursorShapeConfig,
+    graphics::{CursorKind, Rect},
+    search::Search,
 };
 
 use super::EditorView;
@@ -195,6 +202,113 @@ impl EditorView {
         Some(OverlayHighlights::Homogeneous {
             highlight,
             ranges: ranges.to_vec(),
+        })
+    }
+
+    /// The visible matches of a search.
+    /// The colors of the lines of merge conflicts, and the same for their text.
+    pub fn conflict_highlights(
+        doc: &Document,
+        theme: &Theme,
+    ) -> (Vec<(Highlight, ops::Range<usize>)>, OverlayHighlights) {
+        let text = doc.text().slice(..);
+        let mut lines = Vec::new();
+        for conflict in doc.conflicts() {
+            let mut last = conflict.lines.start;
+            let parts = [
+                ("diff.conflict.ours", Some(&conflict.ours)),
+                ("diff.conflict.base", conflict.base.as_ref()),
+                ("diff.conflict.theirs", Some(&conflict.theirs)),
+            ];
+            let parts = parts
+                .into_iter()
+                .filter_map(|(scope, part)| Some((scope, part?.clone())));
+            for (scope, part) in parts {
+                lines.push(("diff.conflict.marker", last..part.start));
+                last = part.end;
+                lines.push((scope, part));
+            }
+            lines.push(("diff.conflict.marker", last..conflict.lines.end));
+        }
+        let lines: Vec<_> = lines
+            .into_iter()
+            .filter(|(_, lines)| !lines.is_empty())
+            .filter_map(|(scope, lines)| Some((theme.find_highlight_exact(scope)?, lines)))
+            .collect();
+        let highlights = lines
+            .iter()
+            .map(|(highlight, lines)| {
+                let chars = text.line_to_char(lines.start)..text.line_to_char(lines.end);
+                (*highlight, chars)
+            })
+            .collect();
+        (lines, OverlayHighlights::Heterogenous { highlights })
+    }
+
+    pub fn search_highlights(
+        search: &Search,
+        doc: &Document,
+        view: &View,
+        area: Rect,
+        theme: &Theme,
+        annotations: &TextAnnotations,
+    ) -> Option<OverlayHighlights> {
+        /// Only the visible part of a line longer than this is searched, and this much around it.
+        const LONG_LINE: usize = 10_000;
+
+        let highlight = theme
+            .find_highlight_exact("ui.highlight.search")
+            .or_else(|| theme.find_highlight_exact("ui.highlight"))
+            .or_else(|| theme.find_highlight_exact("ui.selection"))?;
+        let text = doc.text().slice(..);
+        let folds = annotations.folds();
+        let offset = doc.view_offset(view.id);
+        let format = doc.text_format(area.width, None);
+        let (width, height) = (usize::from(area.width), usize::from(area.height));
+
+        let mut parts: Vec<ops::Range<usize>> = Vec::new();
+        let mut line = view.first_doc_line(doc);
+        for _ in 0..height {
+            let mut part = text.line_to_char(line)..text.line_to_char(line + 1);
+            if part.len() > LONG_LINE {
+                let (first, len) = if format.soft_wrap {
+                    let first = offset.anchor.max(part.start);
+                    (first, (offset.vertical_offset + height) * width)
+                } else {
+                    let column = offset.horizontal_offset;
+                    let (first, _) = char_idx_at_visual_offset(
+                        text,
+                        part.start,
+                        0,
+                        column,
+                        &format,
+                        annotations,
+                    );
+                    (first, width)
+                };
+                part.start = part.start.max(first.saturating_sub(LONG_LINE));
+                part.end = part.end.min(first + len + LONG_LINE);
+            }
+            match parts.last_mut() {
+                Some(last) if last.end == part.start => last.end = part.end,
+                _ => parts.push(part),
+            }
+            let next = folds.step_lines(text, line, Direction::Forward, 1);
+            if next == line {
+                break;
+            }
+            line = next;
+        }
+
+        let ranges = parts.into_iter().flat_map(|part| {
+            let matches = search.regex().find_iter(text.regex_input_at(part));
+            matches
+                .filter(|found| !found.is_empty())
+                .map(|found| text.byte_to_char(found.start())..text.byte_to_char(found.end()))
+        });
+        Some(OverlayHighlights::Homogeneous {
+            highlight,
+            ranges: ranges.collect(),
         })
     }
 

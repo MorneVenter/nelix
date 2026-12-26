@@ -315,6 +315,56 @@ pub(super) fn jumplist_picker(cx: &mut Context) {
     cx.push_layer(Box::new(overlaid(picker)));
 }
 
+pub(super) fn recent_file_picker(cx: &mut Context) {
+    let Some(recent_files) = cx.editor.recent_files.clone() else {
+        return;
+    };
+    struct RecentFile {
+        path: PathBuf,
+        relative_path: PathBuf,
+    }
+    let columns = [PickerColumn::new(
+        "path",
+        |file: &RecentFile, style: &PathStyleConfig| style.stylize(Some(&file.relative_path), None),
+    )];
+    let picker = Picker::new(
+        columns,
+        0,
+        [],
+        PathStyleConfig::new(&cx.editor.theme),
+        |cx, RecentFile { path, .. }, action| {
+            if let Err(err) = cx.editor.open(path, action) {
+                cx.editor
+                    .set_error(format!("Can't open {}: {err}", path.display()));
+            }
+        },
+    )
+    .with_preview(|_editor, file| Some((file.path.as_path().into(), None)));
+
+    let injector = picker.injector();
+    let current = doc!(cx.editor).path().map(Path::to_owned);
+    let workspace = find_workspace().0;
+    tokio::task::spawn_blocking(move || match recent_files.list(&workspace) {
+        Ok(files) => {
+            let files = files.into_iter().filter(|it| Some(it) != current.as_ref());
+            for path in files.filter(|path| path.is_file()) {
+                let relative_path = nelix_stdx::path::get_relative_path(&path).into_owned();
+                let file = RecentFile {
+                    path,
+                    relative_path,
+                };
+                if injector.push(file).is_err() {
+                    break;
+                }
+            }
+        }
+        Err(err) => status::report_blocking(
+            anyhow::Error::new(err).context("Failed to read the recent files"),
+        ),
+    });
+    cx.push_layer(Box::new(overlaid(picker)));
+}
+
 pub(super) fn changed_file_picker(cx: &mut Context) {
     pub struct FileChangeData {
         cwd: PathBuf,
@@ -340,14 +390,18 @@ pub(super) fn changed_file_picker(cx: &mut Context) {
 
     let columns = [
         PickerColumn::new("change", |change: &FileChange, data: &FileChangeData| {
-            match change {
-                FileChange::Untracked { .. } => Span::styled("+ untracked", data.style_untracked),
-                FileChange::Modified { .. } => Span::styled("~ modified", data.style_modified),
-                FileChange::Conflict { .. } => Span::styled("x conflict", data.style_conflict),
-                FileChange::Deleted { .. } => Span::styled("- deleted", data.style_deleted),
-                FileChange::Renamed { .. } => Span::styled("> renamed", data.style_renamed),
-            }
-            .into()
+            let (text, style) = match &change.kind {
+                ChangeKind::New if change.is_staged => ("+ new", data.style_untracked),
+                ChangeKind::New => ("+ untracked", data.style_untracked),
+                ChangeKind::Modified => ("~ modified", data.style_modified),
+                ChangeKind::Conflict => ("x conflict", data.style_conflict),
+                ChangeKind::Deleted => ("- deleted", data.style_deleted),
+                ChangeKind::Renamed { .. } => ("> renamed", data.style_renamed),
+            };
+            Span::styled(text, style).into()
+        }),
+        PickerColumn::new("staged", |change: &FileChange, _: &FileChangeData| {
+            if change.is_staged { "✓ staged" } else { "" }.into()
         }),
         PickerColumn::new("path", |change: &FileChange, data: &FileChangeData| {
             let display_path = |path: &PathBuf| {
@@ -356,22 +410,17 @@ pub(super) fn changed_file_picker(cx: &mut Context) {
                     .display()
                     .to_string()
             };
-            match change {
-                FileChange::Untracked { path } => display_path(path),
-                FileChange::Modified { path } => display_path(path),
-                FileChange::Conflict { path } => display_path(path),
-                FileChange::Deleted { path } => display_path(path),
-                FileChange::Renamed { from_path, to_path } => {
-                    format!("{} -> {}", display_path(from_path), display_path(to_path))
-                }
+            let path = display_path(&change.path);
+            match &change.kind {
+                ChangeKind::Renamed { from } => format!("{} -> {path}", display_path(from)).into(),
+                _ => path.into(),
             }
-            .into()
         }),
     ];
 
     let picker = Picker::new(
         columns,
-        1, // path
+        2, // path
         [],
         FileChangeData {
             cwd: cwd.clone(),
@@ -382,7 +431,7 @@ pub(super) fn changed_file_picker(cx: &mut Context) {
             style_renamed: renamed,
         },
         |cx, meta: &FileChange, action| {
-            let path_to_open = meta.path();
+            let path_to_open = &meta.path;
             if let Err(e) = cx.editor.open(path_to_open, action) {
                 let err = if let Some(err) = e.source() {
                     format!("{}", err)
@@ -393,7 +442,7 @@ pub(super) fn changed_file_picker(cx: &mut Context) {
             }
         },
     )
-    .with_preview(|_editor, meta| Some((meta.path().into(), None)));
+    .with_preview(|_editor, meta| Some((meta.path.as_path().into(), None)));
     let injector = picker.injector();
 
     let trust_full = cx

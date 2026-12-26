@@ -112,9 +112,8 @@ impl Document {
         }
 
         // start computing the diff in parallel
-        if let Some(diff_handle) = &self.diff_handle {
-            diff_handle.update_document(self.text.clone(), false);
-        }
+        self.update_diffs();
+        self.update_conflicts();
 
         // map diagnostics over changes too
         changes.update_positions(self.diagnostics.iter_mut().map(|diagnostic| {

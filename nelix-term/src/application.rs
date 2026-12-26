@@ -1,7 +1,7 @@
 use arc_swap::{ArcSwap, access::Map};
 use futures_util::{FutureExt, Stream, StreamExt};
 use nelix_core::{Range, Selection, diagnostic::Severity, pos_at_coords, syntax};
-use nelix_loader::config_file::mistakes::Mistake;
+use nelix_loader::{config_file::mistakes::Mistake, recent_files::RecentFiles};
 use nelix_lsp::{
     LanguageServerId, LspProgressMap,
     lsp::{self, notification::Notification},
@@ -35,6 +35,7 @@ use std::{
     io::{IsTerminal, stdin},
     path::Path,
     sync::Arc,
+    time::Duration,
 };
 
 #[cfg_attr(windows, allow(unused_imports))]
@@ -139,6 +140,12 @@ impl Application {
         }));
         let editor_view = Box::new(ui::EditorView::new(Keymaps::new(keys)));
         compositor.push(editor_view);
+
+        // Tests must not change what the user's editor remembers.
+        if !cfg!(feature = "integration") {
+            let folder = nelix_loader::state_dir().join("recent_files");
+            editor.recent_files = Some(RecentFiles::new(folder));
+        }
 
         let jobs = Jobs::new();
 
@@ -1476,6 +1483,15 @@ impl Application {
         }
 
         self.editor.registers.finish_clipboard_writes().await;
+
+        if let Some(recent_files) = self.editor.recent_files.clone() {
+            let saving = tokio::task::spawn_blocking(move || recent_files.save());
+            // Another editor that hangs must not keep this one from quitting.
+            let saving = tokio::time::timeout(Duration::from_secs(1), saving);
+            if let Ok(Ok(Err(err))) = saving.await {
+                log::error!("Failed to save the recent files: {err}");
+            }
+        }
 
         self.editor.close_language_servers(None).await;
 

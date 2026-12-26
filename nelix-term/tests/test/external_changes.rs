@@ -8,7 +8,7 @@ use std::{
 
 use nelix_term::application::Application;
 use nelix_view::{
-    Document, current_ref, doc,
+    Document, doc,
     document::DiskStatus,
     editor::{AutoSave, AutoSaveAfterDelay},
 };
@@ -238,13 +238,16 @@ async fn a_conflict_can_be_settled_for_the_file() -> anyhow::Result<()> {
 async fn the_versions_in_a_conflict_can_be_compared() -> anyhow::Result<()> {
     let mut editing = conflict().await?;
     editing.press("<ret>").await?;
-    let (_, shown) = current_ref!(editing.app.editor);
-    let diff = shown.text().to_string();
-    assert!(
-        diff.ends_with("@@ -1,1 +1,1 @@\n-theirs\n+mine old\n"),
-        "{diff}"
-    );
-    assert_eq!(shown.language_name(), Some("diff"));
+    let editor = &editing.app.editor;
+    let shown = editor.tree.traverse().map(|(_, view)| {
+        let doc = editor.document(view.doc).unwrap();
+        (doc.display_name().into_owned(), doc.text().to_string())
+    });
+    let shown: Vec<_> = shown.collect();
+    assert_eq!(shown.len(), 2);
+    assert!(shown[0].0.ends_with("(on disk)"));
+    assert_eq!(shown[0].1, "theirs\n");
+    assert_eq!(shown[1].1, "mine old\n");
     // It can be closed without a warning, and the conflict is still there.
     editing.press(":q<ret>").await?;
     assert_eq!(editing.app.editor.tree.views().count(), 1);

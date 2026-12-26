@@ -145,6 +145,9 @@ fn insert_with_indent(cx: &mut Context, cursor_fallback: IndentFallbackPos) {
 }
 
 pub(super) fn normal_mode(cx: &mut Context) {
+    if cx.editor.mode() == Mode::Normal {
+        cx.editor.search = None;
+    }
     cx.editor.enter_normal_mode();
 }
 

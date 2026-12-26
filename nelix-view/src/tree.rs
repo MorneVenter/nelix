@@ -1,6 +1,10 @@
 use crate::{View, ViewId, graphics::Rect};
 use slotmap::SlotMap;
 
+mod sizes;
+
+pub use sizes::Border;
+
 /// The splits keep at least this many columns when a sidebar is open.
 const MIN_SPLITS_WIDTH: u16 = 40;
 
@@ -38,6 +42,8 @@ pub struct Tree {
 pub struct Node {
     parent: ViewId,
     content: Content,
+    /// How much of its container it gets, compared to the others in there.
+    share: u32,
 }
 
 #[derive(Debug)]
@@ -51,6 +57,7 @@ impl Node {
         Self {
             parent: ViewId::default(),
             content: Content::Container(Box::new(Container::new(layout))),
+            share: 1,
         }
     }
 
@@ -58,6 +65,7 @@ impl Node {
         Self {
             parent: ViewId::default(),
             content: Content::View(Box::new(view)),
+            share: 1,
         }
     }
 }
@@ -127,6 +135,7 @@ impl Tree {
         let parent = self.nodes[focus].parent;
         let mut node = Node::view(view);
         node.parent = parent;
+        node.share = self.average_share(parent);
         let node = self.nodes.insert(node);
         self.get_mut(node).id = node;
 
@@ -163,6 +172,7 @@ impl Tree {
     pub fn split(&mut self, view: View, layout: Layout) -> ViewId {
         let focus = self.focus;
         let parent = self.nodes[focus].parent;
+        let share = self.average_share(parent);
 
         let node = Node::view(view);
         let node = self.nodes.insert(node);
@@ -189,9 +199,11 @@ impl Tree {
             };
             container.children.insert(pos, node);
             self.nodes[node].parent = parent;
+            self.nodes[node].share = share;
         } else {
             let mut split = Node::container(layout);
             split.parent = parent;
+            split.share = std::mem::replace(&mut self.nodes[focus].share, 1);
             let split = self.nodes.insert(split);
 
             let container = match &mut self.nodes[split] {
@@ -248,6 +260,7 @@ impl Tree {
 
     fn remove_or_replace(&mut self, child: ViewId, replacement: Option<ViewId>) {
         let parent = self.nodes[child].parent;
+        let share = self.nodes[child].share;
 
         self.nodes.remove(child);
 
@@ -261,6 +274,7 @@ impl Tree {
         if let Some(new) = replacement {
             container.children[pos] = new;
             self.nodes[new].parent = parent;
+            self.nodes[new].share = share;
         } else {
             container.children.remove(pos);
         }
@@ -423,74 +437,42 @@ impl Tree {
         // b) node is container, calculate areas for each child and push them on the stack
 
         while let Some((key, area)) = self.stack.pop() {
-            let node = &mut self.nodes[key];
-
-            match &mut node.content {
+            let container = match &mut self.nodes[key].content {
                 Content::View(view) => {
-                    // debug!!("setting view area {:?}", area);
                     view.area = area;
+                    continue;
                 }
                 Content::Container(container) => {
-                    // debug!!("setting container area {:?}", area);
                     container.area = area;
-
-                    match container.layout {
-                        Layout::Horizontal => {
-                            let len = container.children.len();
-
-                            let height = area.height / len as u16;
-
-                            let mut child_y = area.y;
-
-                            for (i, child) in container.children.iter().enumerate() {
-                                let mut area = Rect::new(
-                                    container.area.x,
-                                    child_y,
-                                    container.area.width,
-                                    height,
-                                );
-                                child_y += height;
-
-                                // last child takes the remaining width because we can get uneven
-                                // space from rounding
-                                if i == len - 1 {
-                                    area.height = container.area.y + container.area.height - area.y;
-                                }
-
-                                self.stack.push((*child, area));
-                            }
-                        }
-                        Layout::Vertical => {
-                            let len = container.children.len();
-                            let len_u16 = len as u16;
-
-                            let inner_gap = 1u16;
-                            let total_gap = inner_gap * len_u16.saturating_sub(2);
-
-                            let used_area = area.width.saturating_sub(total_gap);
-                            let width = used_area / len_u16;
-
-                            let mut child_x = area.x;
-
-                            for (i, child) in container.children.iter().enumerate() {
-                                // With more splits than columns the gaps alone reach past the edge.
-                                let mut area = Rect::new(
-                                    child_x.min(container.area.right()),
-                                    container.area.y,
-                                    width,
-                                    container.area.height,
-                                );
-                                child_x += width + inner_gap;
-
-                                // last child takes the remaining width because we can get uneven
-                                // space from rounding
-                                if i == len - 1 {
-                                    area.width = container.area.right() - area.x;
-                                }
-
-                                self.stack.push((*child, area));
-                            }
-                        }
+                    &**container
+                }
+            };
+            let len = container.children.len() as u16;
+            let children = container.children.clone();
+            match container.layout {
+                Layout::Horizontal => {
+                    let heights = self.child_sizes(key, area.height);
+                    let mut child_y = area.y;
+                    for (child, height) in children.into_iter().zip(heights) {
+                        let area = Rect::new(area.x, child_y, area.width, height);
+                        child_y += height;
+                        self.stack.push((child, area));
+                    }
+                }
+                Layout::Vertical => {
+                    let inner_gap = 1u16;
+                    let total_gap = inner_gap * len.saturating_sub(2);
+                    let used_area = area.width.saturating_sub(total_gap);
+                    let widths = self.child_sizes(key, used_area);
+                    let mut child_x = area.x;
+                    for (i, (child, width)) in (1..).zip(children.into_iter().zip(widths)) {
+                        // With more splits than columns the gaps alone reach past the edge.
+                        let x = child_x.min(area.right());
+                        // The last child takes what is left, because the gaps aren't exact.
+                        let width = if i == len { area.right() - x } else { width };
+                        child_x += width + inner_gap;
+                        let area = Rect::new(x, area.y, width, area.height);
+                        self.stack.push((child, area));
                     }
                 }
             }
@@ -661,6 +643,7 @@ impl Tree {
         if focus_parent == target_parent {
             let parent = focus_parent;
             let [parent, focus, target] = self.nodes.get_disjoint_mut([parent, focus, target])?;
+            std::mem::swap(&mut focus.share, &mut target.share);
             match (&mut parent.content, &mut focus.content, &mut target.content) {
                 (
                     Content::Container(parent),
@@ -686,6 +669,7 @@ impl Tree {
             let [focus_parent, target_parent, focus, target] =
                 self.nodes
                     .get_disjoint_mut([focus_parent, target_parent, focus, target])?;
+            std::mem::swap(&mut focus.share, &mut target.share);
             match (
                 &mut focus_parent.content,
                 &mut target_parent.content,

@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod highlighting;
 mod ordered;
 
 #[allow(clippy::too_many_arguments)]
@@ -117,7 +118,7 @@ pub(super) fn searcher(cx: &mut Context, direction: Direction) {
 
     let completions = search_completions(cx, Some(reg));
 
-    ui::regex_prompt(
+    ui::raw_regex_prompt(
         cx,
         "search:".into(),
         Some(reg),
@@ -128,12 +129,13 @@ pub(super) fn searcher(cx: &mut Context, direction: Direction) {
                 .map(|comp| (0.., comp.clone().into()))
                 .collect()
         },
-        move |cx, regex, event| {
+        move |cx, regex, pattern, event| {
             if event == PromptEvent::Validate {
                 cx.editor.registers.last_search_register = reg;
             } else if event != PromptEvent::Update {
                 return;
             }
+            highlighting::highlight(cx.editor, &regex, pattern);
             search_impl(
                 cx.editor,
                 &regex,
@@ -154,7 +156,12 @@ pub(super) fn search_next_or_prev_impl(cx: &mut Context, movement: Movement, dir
         .unwrap_or(cx.editor.registers.last_search_register);
     let config = cx.editor.config();
     let scrolloff = config.scrolloff;
-    if let Some(query) = cx.editor.registers.first(register, cx.editor) {
+    if let Some(query) = cx
+        .editor
+        .registers
+        .first(register, cx.editor)
+        .map(Cow::into_owned)
+    {
         let search_config = &config.search;
         let case_insensitive = if search_config.smart_case {
             !query.chars().any(char::is_uppercase)
@@ -172,6 +179,7 @@ pub(super) fn search_next_or_prev_impl(cx: &mut Context, movement: Movement, dir
             )
             .build(&query)
         {
+            highlighting::highlight(cx.editor, &regex, &query);
             for _ in 0..count {
                 search_impl(
                     cx.editor,

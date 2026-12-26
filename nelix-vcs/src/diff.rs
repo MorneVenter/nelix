@@ -1,8 +1,8 @@
 use std::iter::Peekable;
 use std::sync::Arc;
 
-use imara_diff::Algorithm;
-use nelix_core::Rope;
+use imara_diff::{Algorithm, IndentHeuristic, IndentLevel, InternedInput};
+use nelix_core::{Rope, RopeSlice};
 use nelix_event::RenderLockGuard;
 use parking_lot::{RwLock, RwLockReadGuard};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
@@ -14,6 +14,8 @@ use crate::diff::worker::DiffWorker;
 pub use imara_diff::Hunk;
 
 mod line_cache;
+pub mod partial;
+pub mod words;
 mod worker;
 
 /// A rendering lock passed to the differ the prevents redraws from occurring
@@ -33,6 +35,8 @@ struct DiffInner {
     diff_base: Rope,
     doc: Rope,
     hunks: Vec<Hunk>,
+    /// Whether the texts were compared yet.
+    is_ready: bool,
 }
 
 /// Representation of a diff that can be updated.
@@ -50,7 +54,12 @@ impl DiffHandle {
 
     fn new_with_handle(diff_base: Rope, doc: Rope) -> (DiffHandle, JoinHandle<()>) {
         let (sender, receiver) = unbounded_channel();
-        let diff: Arc<RwLock<DiffInner>> = Arc::default();
+        // Comparing takes a moment, but the texts are known.
+        let diff = Arc::new(RwLock::new(DiffInner {
+            diff_base: diff_base.clone(),
+            doc: doc.clone(),
+            ..Default::default()
+        }));
         let worker = DiffWorker {
             channel: receiver,
             diff: diff.clone(),
@@ -123,6 +132,16 @@ const MAX_DIFF_LINES: usize = 64 * u16::MAX as usize;
 // cap average line length to 128 for files with MAX_DIFF_LINES
 const MAX_DIFF_BYTES: usize = MAX_DIFF_LINES * 128;
 
+fn compute(diff: &mut imara_diff::Diff, input: &InternedInput<RopeSlice>) {
+    let tokens = input.interner.num_tokens();
+    diff.compute_with(ALGORITHM, &input.before, &input.after, tokens);
+    diff.postprocess_with(
+        &input.before,
+        &input.after,
+        IndentHeuristic::new(|token| IndentLevel::for_ascii_line(input.interner[token].bytes(), 4)),
+    );
+}
+
 /// A list of changes in a file sorted in ascending
 /// non-overlapping order
 #[derive(Debug)]
@@ -139,6 +158,11 @@ impl Diff<'_> {
         } else {
             &self.diff.diff_base
         }
+    }
+
+    /// Whether the texts were compared yet. Until then, there are no hunks.
+    pub fn is_ready(&self) -> bool {
+        self.diff.is_ready
     }
 
     /// Returns the [Rope] being compared against

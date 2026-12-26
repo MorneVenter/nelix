@@ -251,7 +251,7 @@ pub(super) fn goto_last_change(cx: &mut Context) {
 fn goto_first_change_impl(cx: &mut Context, reverse: bool) {
     let editor = &mut cx.editor;
     let (view, doc) = current!(editor);
-    if let Some(handle) = doc.diff_handle() {
+    if let Some(handle) = doc.shown_diff() {
         let hunk = {
             let diff = handle.load();
             let idx = if reverse {
@@ -282,7 +282,7 @@ fn goto_next_change_impl(cx: &mut Context, direction: Direction) {
     let motion = move |editor: &mut Editor| {
         let (view, doc) = current!(editor);
         let doc_text = doc.text().slice(..);
-        let diff_handle = if let Some(diff_handle) = doc.diff_handle() {
+        let diff_handle = if let Some(diff_handle) = doc.shown_diff() {
             diff_handle
         } else {
             editor.set_status("Diff is not available in current buffer");

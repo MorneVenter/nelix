@@ -29,10 +29,11 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
     } else {
         view.text_annotations(doc, None)
     };
+    let rows_above = annotations.rows_above_anchor(view_offset.anchor) as isize;
     (view_offset.anchor, view_offset.vertical_offset) = char_idx_at_visual_offset(
         doc_text,
         view_offset.anchor,
-        view_offset.vertical_offset as isize + offset,
+        view_offset.vertical_offset as isize - rows_above + offset,
         0,
         &text_fmt,
         &annotations,
@@ -64,6 +65,7 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
     doc.set_view_offset(view.id, view_offset);
     let doc_text = doc.text().slice(..);
     let annotations = view.text_annotations(&*doc, None);
+    let rows_above = annotations.rows_above_anchor(view_offset.anchor) as isize;
 
     let mut head;
     match direction {
@@ -72,12 +74,13 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
             (head, off) = char_idx_at_visual_offset(
                 doc_text,
                 view_offset.anchor,
-                (view_offset.vertical_offset + scrolloff) as isize,
+                (view_offset.vertical_offset + scrolloff) as isize - rows_above,
                 0,
                 &text_fmt,
                 &annotations,
             );
-            if off != 0 {
+            // The rows above the first line belong to it.
+            if off != 0 && head != 0 {
                 head = doc
                     .closed_folds(view.id)
                     .visible_or_below(doc_text, next_grapheme_boundary(doc_text, head));
@@ -90,7 +93,8 @@ pub fn scroll(cx: &mut Context, offset: usize, direction: Direction, sync_cursor
             head = char_idx_at_visual_offset(
                 doc_text,
                 view_offset.anchor,
-                (view_offset.vertical_offset + height).saturating_sub(scrolloff + 1) as isize,
+                (view_offset.vertical_offset + height).saturating_sub(scrolloff + 1) as isize
+                    - rows_above,
                 0,
                 &text_fmt,
                 &annotations,
@@ -224,6 +228,35 @@ pub(super) fn swap_view_down(cx: &mut Context) {
 
 pub(super) fn transpose_view(cx: &mut Context) {
     cx.editor.transpose_view()
+}
+
+/// How many cells a key without a count changes the size of a split by. A cell is higher than wide.
+const WIDTH_STEP: usize = 4;
+const HEIGHT_STEP: usize = 2;
+
+fn resize_split(cx: &mut Context, layout: tree::Layout, step: usize, sign: i32) {
+    let cells = cx.count.map_or(step, NonZeroUsize::get).min(1000) as i32;
+    cx.editor.resize_split(layout, sign * cells);
+}
+
+pub(super) fn widen_view(cx: &mut Context) {
+    resize_split(cx, tree::Layout::Vertical, WIDTH_STEP, 1);
+}
+
+pub(super) fn narrow_view(cx: &mut Context) {
+    resize_split(cx, tree::Layout::Vertical, WIDTH_STEP, -1);
+}
+
+pub(super) fn heighten_view(cx: &mut Context) {
+    resize_split(cx, tree::Layout::Horizontal, HEIGHT_STEP, 1);
+}
+
+pub(super) fn lower_view(cx: &mut Context) {
+    resize_split(cx, tree::Layout::Horizontal, HEIGHT_STEP, -1);
+}
+
+pub(super) fn equalize_views(cx: &mut Context) {
+    cx.editor.equalize_splits();
 }
 
 /// Open a new split in the given direction specified by the action.

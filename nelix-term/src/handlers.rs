@@ -27,6 +27,7 @@ mod file_tree;
 pub mod language_setup;
 pub mod open_files;
 mod prompt;
+mod recent_files;
 mod signature_help;
 mod snippet;
 mod workspace_trust;
@@ -76,6 +77,7 @@ pub fn setup(config: Arc<ArcSwap<Config>>) -> Handlers {
     prompt::register_hooks(&handlers);
     workspace_trust::register_hooks(&handlers);
     file_tree::register_hooks(&handlers);
+    recent_files::register_hooks(&handlers);
     language_setup::register_hooks(&handlers);
     handlers
 }

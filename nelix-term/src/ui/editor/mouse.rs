@@ -4,7 +4,7 @@ use nelix_core::{Range, Selection, movement::Direction};
 use nelix_view::{
     Editor,
     document::Mode,
-    editor::GutterType,
+    editor::{Action, GutterType},
     input::{MouseButton, MouseEvent, MouseEventKind},
     keyboard::KeyModifiers,
 };
@@ -30,6 +30,17 @@ impl EditorView {
         }
 
         if self.file_tree.handle_mouse(event, cxt) {
+            return EventResult::Consumed(None);
+        }
+
+        if event.kind == MouseEventKind::Down(MouseButton::Left)
+            && self.buffer_line.contains(event.column, event.row)
+        {
+            if let Some(id) = self.buffer_line.document_at(event.column)
+                && id != view!(cxt.editor).doc
+            {
+                cxt.editor.switch(id, Action::Replace);
+            }
             return EventResult::Consumed(None);
         }
 
@@ -61,7 +72,30 @@ impl EditorView {
             })
         };
 
+        match (kind, self.dragged_border) {
+            (MouseEventKind::Down(MouseButton::Left), _) => {
+                self.dragged_border = cxt.editor.tree.border_at(column, row);
+            }
+            (MouseEventKind::Drag(MouseButton::Left), Some(border)) => {
+                cxt.editor.drag_split_border(border, column, row);
+                return EventResult::Consumed(None);
+            }
+            (MouseEventKind::Up(MouseButton::Left), Some(_)) => {
+                self.dragged_border = None;
+                return EventResult::Consumed(None);
+            }
+            _ => (),
+        }
+
         match kind {
+            MouseEventKind::Down(MouseButton::Left) if self.dragged_border.is_some() => {
+                // It can be the status line of a split.
+                if let Some((_, view_id)) = gutter_coords_and_view(cxt.editor, row, column) {
+                    self.focus_view(cxt.editor, view_id);
+                }
+                EventResult::Consumed(None)
+            }
+
             MouseEventKind::Down(MouseButton::Left) => {
                 let editor = &mut cxt.editor;
 

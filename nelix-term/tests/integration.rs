@@ -25,15 +25,20 @@ mod test {
     mod auto_pairs;
     mod command_line;
     mod commands;
+    mod comparing;
     mod completion;
     mod crashes;
     mod external_changes;
     mod file_tree;
     mod folding;
+    mod git;
     mod language_server;
     mod mappings;
     mod movement;
+    mod moving_lines;
+    mod recent_files;
     mod scrolling;
+    mod searching;
     mod settings;
     mod splits;
 }

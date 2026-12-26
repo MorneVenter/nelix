@@ -85,6 +85,15 @@ impl DocumentInlayHints {
             padding_after_inlay_hints: Vec::new(),
         }
     }
+
+    /// Where there are hints.
+    pub(crate) fn positions(&self) -> impl Iterator<Item = usize> + '_ {
+        let hints = self.type_inlay_hints.iter();
+        let hints = hints
+            .chain(&self.parameter_inlay_hints)
+            .chain(&self.other_inlay_hints);
+        hints.map(|hint| hint.char_idx)
+    }
 }
 
 /// Associated with a [`Document`] and [`ViewId`], uniquely identifies the state of inlay hints for

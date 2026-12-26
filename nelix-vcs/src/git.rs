@@ -8,18 +8,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::SystemTime;
 
-use gix::bstr::ByteSlice;
-use gix::diff::Rewrites;
-use gix::dir::entry::Status;
+use gix::bstr::BStr;
 use gix::objs::tree::EntryKind;
-use gix::status::{
-    UntrackedFiles,
-    index_worktree::Item,
-    plumbing::index_as_worktree::{Change, EntryStatus},
-};
 use gix::{Commit, ObjectId, Repository, ThreadSafeRepository};
 
 use crate::FileChange;
+
+mod commits;
+mod program;
+mod staging;
+mod status;
+
+pub use commits::{blame, commit_diff, history, text_in_commit};
+pub use staging::{change_index, get_staged_text};
 
 #[cfg(test)]
 mod test;
@@ -41,34 +42,34 @@ pub fn get_diff_base(file: &Path, trust_full: bool) -> Result<Vec<u8>> {
     let head = repo.head_commit()?;
     let file_oid = find_file_in_commit(&repo, &head, &file)?;
 
-    let file_object = repo.find_object(file_oid)?;
-    let data = file_object.detach().data;
-    // Get the actual data that git would make out of the git object.
-    // This will apply the user's git config or attributes like crlf conversions.
-    //
-    // The whole filter pipeline still runs in untrusted (`Trust::Reduced`) mode so built-in
-    // conversions like autocrlf keep working, but gix drops `filter.*.clean` / `filter.*.smudge`
-    // drivers defined in untrusted (repository-local) config, so those external programs are not
-    // executed unless the workspace was explicitly trusted. This relies on `open_repo` forcing the
-    // trust level instead of letting gix re-derive it from `.git` ownership; see the note there.
-    if let Some(work_dir) = repo.workdir() {
-        let rela_path = file.strip_prefix(work_dir)?;
-        let rela_path = gix::path::into_bstr(rela_path)?;
-        let (mut pipeline, _) = repo.filter_pipeline(None)?;
-        let mut worktree_outcome = pipeline.convert_to_worktree(
-            &data,
-            rela_path.as_ref(),
-            to_worktree::Options {
-                can_delay: Delay::Forbid,
-                ..Default::default()
-            },
-        )?;
-        let mut buf = Vec::with_capacity(data.len());
-        worktree_outcome.read_to_end(&mut buf)?;
-        Ok(buf)
-    } else {
-        Ok(data)
-    }
+    let data = repo.find_object(file_oid)?.detach().data;
+    let Some(work_dir) = repo.workdir() else {
+        return Ok(data);
+    };
+    let path = gix::path::into_bstr(file.strip_prefix(work_dir)?)?;
+    let path = gix::path::to_unix_separators_on_windows(path);
+    convert_to_worktree(&repo, path.as_ref(), data)
+}
+
+/// Turns the data of a git object into what git would make out of it in the working tree. This
+/// applies the user's git config or attributes, like crlf conversions.
+///
+/// The whole filter pipeline still runs in untrusted (`Trust::Reduced`) mode so built-in
+/// conversions like autocrlf keep working, but gix drops `filter.*.clean` / `filter.*.smudge`
+/// drivers defined in untrusted (repository-local) config, so those external programs are not
+/// executed unless the workspace was explicitly trusted. This relies on `open_repo` forcing the
+/// trust level instead of letting gix re-derive it from `.git` ownership; see the note there.
+fn convert_to_worktree(repo: &Repository, path: &BStr, data: Vec<u8>) -> Result<Vec<u8>> {
+    let (mut pipeline, _) = repo.filter_pipeline(None)?;
+    let options = to_worktree::Options {
+        can_delay: Delay::Forbid,
+        ..Default::default()
+    };
+    let mut converted = pipeline.convert_to_worktree(&data, path, options)?;
+    let mut text = Vec::with_capacity(data.len());
+    converted.read_to_end(&mut text)?;
+    drop(converted);
+    Ok(text)
 }
 
 pub fn get_current_head_name(file: &Path, trust_full: bool) -> Result<Arc<ArcSwap<Box<str>>>> {
@@ -99,6 +100,8 @@ pub fn get_head_files(file: &Path, trust_full: bool) -> Result<Vec<PathBuf>> {
     let (own, common) = (repo.git_dir(), repo.common_dir());
     let mut files = vec![
         own.join("HEAD"),
+        // Tells what is staged.
+        own.join("index"),
         // Changes with every commit, however the repository stores its branches.
         own.join("logs").join("HEAD"),
         common.join("packed-refs"),
@@ -114,7 +117,7 @@ pub fn for_each_changed_file(
     trust_full: bool,
     f: impl Fn(Result<FileChange>) -> bool,
 ) -> Result<()> {
-    status(&open_repo(cwd, trust_full)?.to_thread_local(), f)
+    status::status(&open_repo(cwd, trust_full)?.to_thread_local(), f)
 }
 
 fn open_repo(path: &Path, trust_full: bool) -> Result<ThreadSafeRepository> {
@@ -204,81 +207,6 @@ impl ConfigVersion {
             .and_then(|metadata| Ok((metadata.modified()?, metadata.len())));
         Self(version.ok())
     }
-}
-
-/// Emulates the result of running `git status` from the command line.
-fn status(repo: &Repository, f: impl Fn(Result<FileChange>) -> bool) -> Result<()> {
-    let work_dir = repo
-        .workdir()
-        .ok_or_else(|| anyhow::anyhow!("working tree not found"))?
-        .to_path_buf();
-
-    let status_platform = repo
-        .status(gix::progress::Discard)?
-        // Here we discard the `status.showUntrackedFiles` config, as it makes little sense in
-        // our case to not list new (untracked) files. We could have respected this config
-        // if the default value weren't `Collapsed` though, as this default value would render
-        // the feature unusable to many.
-        .untracked_files(UntrackedFiles::Files)
-        // Turn on file rename detection, which is off by default.
-        .index_worktree_rewrites(Some(Rewrites {
-            copies: None,
-            percentage: Some(0.5),
-            limit: 1000,
-            ..Default::default()
-        }));
-
-    // No filtering based on path
-    let empty_patterns = vec![];
-
-    let status_iter = status_platform.into_index_worktree_iter(empty_patterns)?;
-
-    for item in status_iter {
-        let Ok(item) = item.map_err(|err| f(Err(err.into()))) else {
-            continue;
-        };
-        let change = match item {
-            Item::Modification {
-                rela_path, status, ..
-            } => {
-                let path = work_dir.join(rela_path.to_path()?);
-                match status {
-                    EntryStatus::Conflict { .. } => FileChange::Conflict { path },
-                    EntryStatus::Change(Change::Removed) => FileChange::Deleted { path },
-                    EntryStatus::Change(Change::Modification { .. }) => {
-                        FileChange::Modified { path }
-                    }
-                    // Files marked with `git add --intent-to-add`. Such files
-                    // still show up as new in `git status`, so it's appropriate
-                    // to show them the same way as untracked files in the
-                    // "changed file" picker. One example of this being used
-                    // is Jujutsu, a Git-compatible VCS. It marks all new files
-                    // with `--intent-to-add` automatically.
-                    EntryStatus::IntentToAdd => FileChange::Untracked { path },
-                    _ => continue,
-                }
-            }
-            Item::DirectoryContents { entry, .. } if entry.status == Status::Untracked => {
-                FileChange::Untracked {
-                    path: work_dir.join(entry.rela_path.to_path()?),
-                }
-            }
-            Item::Rewrite {
-                source,
-                dirwalk_entry,
-                ..
-            } => FileChange::Renamed {
-                from_path: work_dir.join(source.rela_path().to_path()?),
-                to_path: work_dir.join(dirwalk_entry.rela_path.to_path()?),
-            },
-            _ => continue,
-        };
-        if !f(Ok(change)) {
-            break;
-        }
-    }
-
-    Ok(())
 }
 
 /// Finds the object that contains the contents of a file at a specific commit.

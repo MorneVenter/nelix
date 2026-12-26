@@ -41,7 +41,7 @@ const fn media(glyph: &'static str) -> Icon {
 
 pub(super) const fn folder(is_open: bool) -> Icon {
     Icon {
-        glyph: if is_open { "\u{f07c}" } else { "\u{f07b}" },
+        glyph: if is_open { "\u{f115}" } else { "\u{f114}" },
         scope: "ui.text.directory",
     }
 }
