@@ -12,8 +12,8 @@ that it publishes everything without any further steps:
 | [winget](https://github.com/microsoft/winget-pkgs) | A pull request, which Microsoft reviews. This usually takes a few hours to a few days |
 
 > [!IMPORTANT]
-> The first release has to wait until every milestone in the
-> [roadmap](../ROADMAP.md) is done.
+> `26.12` is a beta. The first proper release, in 2027, has to wait until every milestone
+> in the [roadmap](../ROADMAP.md) is done.
 
 - [Set up once](#set-up-once)
 - [Try a release first](#try-a-release-first)
@@ -70,16 +70,15 @@ without leading zeros: `27.5.0` and `27.5.1`.
    - Set `version` under `[workspace.package]` in `Cargo.toml`, and run `cargo check`
      to update `Cargo.lock`.
    - In `CHANGELOG.md`, give the version its date: `# 27.05 (2027-05-28)`. The text
-     below that heading becomes the release notes. Compare it with the
+     below that heading becomes the release notes. For a beta, say so in the first line:
+     its number and its tag look like any other. Compare it with the
      [changes since the last release](https://github.com/MorneVenter/nelix/compare).
      Leave out what users don't notice, such as refactoring and CI.
    - In `contrib/Nelix.appdata.xml`, add the version with the same date at the top of
-     `<releases>`. The first release adds this element, before `<content_rating>`:
+     `<releases>`:
 
      ```xml
-     <releases>
-       <release version="27.05" date="2027-05-28"/>
-     </releases>
+     <release version="27.05" date="2027-05-28"/>
      ```
 
    - Run `cargo xtask release-check 27.05`. It says what doesn't agree.

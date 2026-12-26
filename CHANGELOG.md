@@ -20,9 +20,22 @@ Updated languages and queries:
 Packaging:
 -->
 
-# 26.12 (unreleased)
+# 26.12 (2026-12-28)
 
-The first version of Nelix.
+The first version of Nelix, and a beta. It is ready to try for daily work, but expect some rough edges, and keep files you care about in version control. Please [report](https://github.com/MorneVenter/nelix/issues) what goes wrong or gets in your way.
+
+[Install it](https://morneventer.github.io/nelix/install.html), then run `nlx --tutor` or spend [your first hour](https://morneventer.github.io/nelix/first-hour.html) with the guide.
+
+Nelix is derived from [Helix](https://github.com/helix-editor/helix), and the changes below are compared with it. If you use Helix, read [how to move over](https://morneventer.github.io/nelix/from-helix.html).
+
+Known problems:
+
+- Some TSX files with syntax errors have no colors until the error is fixed
+- Breakpoints stay on their line number when you add or remove lines above them
+- Snippets leave out variables such as `$TM_FILENAME`
+- Reopening the last picker with `Space '` can list buffers that you closed
+- Mistakes in a theme are only reported in the log
+- macOS and Windows warn about files that you download in a browser, because Nelix has no paid certificate. The [install guide](https://morneventer.github.io/nelix/install.html#if-macos-or-windows-warns-you) says what to do
 
 Breaking changes:
 
@@ -47,7 +60,6 @@ Features:
 - Nelix sets up 15 languages by itself: Rust, Python, TypeScript, JavaScript, Go, C, C++, Java, C#, Lua, Bash, HTML, CSS, JSON and YAML. It offers this when you open a file, and installs the language server, linter and formatter
 - Installed tools can be updated, rolled back and removed on the Languages page of the menu
 - A mistake in `config.toml` or `languages.toml` no longer turns off the whole file. Nelix leaves out the wrong value, names its line and offers to correct it
-
 - A new [documentation site](https://morneventer.github.io/nelix/), with a guide for the first hour, guides for people who come from Vim or Helix, and lists of all keys, commands and settings. It shows the latest release, and the development version is one click away
 - The tutorial, `nlx --tutor`, is rewritten. It is shorter, and has lessons for the file tree, folding and settings
 

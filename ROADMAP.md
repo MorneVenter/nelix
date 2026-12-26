@@ -4,7 +4,7 @@ This is the plan for Nelix's next major features: what we will build, in what
 order, and how we will know each part is finished.
 
 **Status:** M1 to M7 are done and M8 is next. All [decisions](#decisions) are made.
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 | Milestone | Outcome | Depends on | Status |
 | --- | --- | --- | --- |
@@ -17,8 +17,8 @@ order, and how we will know each part is finished.
 | [M7: Documentation site](#m7-documentation-site) | A new site, written and designed for Nelix | M2 to M6 | Done |
 | [M8: General cleanup](#m8-general-cleanup) | Leftovers from earlier milestones are fixed | None | Not started |
 
-Nothing is released until all eight milestones are done. The
-[first release](#first-release) follows them.
+`26.12` is a [beta](#beta), released before M8. The [first proper
+release](#first-release) follows in 2027, when all eight milestones are done.
 
 ## How to use this document
 
@@ -56,7 +56,7 @@ affects.
 | ID | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
 | D1 | Code folding was listed as both M2 and M6. What should M6 be? | Keep folding as M2 and make M6 **session persistence**: reopen files, splits, cursor positions and folds where you left off. The other candidates are side-by-side diffs and an integrated terminal. | No. M6 is new release pipelines and M7 is a new documentation site. |
-| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | No. Release only after every milestone is done. |
+| D2 | `26.12` is still unreleased. Does it ship before M1? | Yes. Release it now, so M1 has a published version to compare against and fall back to. | No. Originally only after every milestone. Changed on 2026-12-26: `26.12` is released as a beta after M7, and the first proper release waits until every milestone is done. |
 
 ### M1 decisions
 
@@ -624,7 +624,7 @@ supported platform, with no manual steps.
 
 **Where we are now:** done. `release.yml` builds, tests and publishes from one tag,
 and [docs/releases.md](docs/releases.md) explains it. Its one-time setup, which only
-the owner of the repository can do, is still needed before the first release.
+the owner of the repository can do, is still needed before the beta.
 
 ### 6.1 Building
 
@@ -748,7 +748,7 @@ Writing it follows [our style guide](docs/writing.md).
 ## M8: General cleanup
 
 **Goal:** the loose ends of earlier milestones are tied up before the first
-release.
+proper release.
 
 ### 8.1 Grammars
 
@@ -765,11 +765,20 @@ release.
 - Every grammar is current, or its entry says why it isn't.
 - A file in any bundled language opens without a crash or a hang.
 
+## Beta
+
+`26.12`, the last version of 2026. It gets Nelix into people's hands before the
+first proper release, and has the normal version number, files and channels.
+
+- [ ] **B.1** Do the one-time setup in [docs/releases.md](docs/releases.md#set-up-once).
+- [ ] **B.2** Publish `26.12` through the M6 pipeline.
+- [ ] **B.3** Sort what people report into what has to be fixed before the first proper release and what can wait. Urgent fixes go out as `26.12.1` and so on.
+
 ## First release
 
-Starts when M1 to M8 are done.
+The first proper release, in 2027. Starts when the beta is out and M1 to M8 are done.
 
-- [ ] **R.1** Set the version to the release month. `Cargo.toml` and the changelog currently say `26.12`.
+- [ ] **R.1** Set the version to the release month, and remove the notes about the beta from the readme, the home page and the install page.
 - [ ] **R.2** Run a release candidate through the M6 pipeline and use it daily for two weeks.
 - [ ] **R.3** Fix what that finds, then publish.
 

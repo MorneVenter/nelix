@@ -87,9 +87,8 @@ On Windows:
 winget install MorneVenter.Nelix
 ```
 
-These work from the first release on. Until then,
-[build Nelix from source](building-from-source.md). For Homebrew, Debian and
-others, see [all ways to install it](install.md).
+Nelix is in beta, so expect some rough edges. For Homebrew, Debian and others, see
+[all ways to install it](install.md).
 
 Then start it with `nlx`. If you are new to modal editors, spend
 [your first hour](first-hour.md) with the guide. If you aren't, read what is

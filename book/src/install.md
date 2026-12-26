@@ -1,9 +1,8 @@
 # Install Nelix
 
 > [!IMPORTANT]
-> Nelix has no release yet. Until the first one, [build it from
-> source](./building-from-source.md) or use [Nix](#nix). The rest of this page works
-> from the first release on.
+> Nelix is in beta. Expect some rough edges, and keep files you care about in version
+> control. Please [report](https://github.com/MorneVenter/nelix/issues) what goes wrong.
 
 | System | Use |
 | --- | --- |
@@ -45,7 +44,8 @@ brew install morneventer/nelix/nelix
 winget install MorneVenter.Nelix
 ```
 
-A new version appears here a few days after its release.
+A new version appears here a few days after its release. Until then, use the
+[archive](#archives).
 
 ## Debian package
 
