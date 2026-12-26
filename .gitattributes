@@ -11,6 +11,7 @@
 *.patch    text eol=lf
 
 book/theme/highlight.js linguist-vendored
+vendor/** linguist-vendored
 runtime/queries/**/*.scm linguist-language=Tree-sitter-Query
 tests/indent/** linguist-documentation
 tests/query/** linguist-documentation
