@@ -75,7 +75,7 @@ Integration tests use a compact notation: `#[a|]#` is the primary selection, `#(
 
 `.claude/rules` holds the coding rules: workflow, modular design, Rust, editor state and async work, testing, runtime files and documentation. Most load when you open a matching file. Read `architecture.md` and `rust.md` there before planning a change to Rust code.
 
-`.claude/skills` has step-by-step guides for common tasks: `add-command`, `add-editor-feature`, `add-setting`, `add-language`, `port-from-helix`, `refactor-module`, `run-nelix` and `prepare-pr`.
+`.claude/skills` has step-by-step guides for common tasks: `add-command`, `add-editor-feature`, `add-setting`, `add-language`, `port-from-helix`, `refactor-module`, `update-tools`, `run-nelix` and `prepare-pr`.
 
 When a change makes one of these wrong, correct it in the same pull request.
 
