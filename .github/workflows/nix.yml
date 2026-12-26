@@ -1,0 +1,40 @@
+name: Nix
+
+# Builds the flake's package, which nothing else here does. It takes long, so it only runs for
+# what the package is made of, and every week for the grammars, which come from other sites.
+on:
+  schedule:
+    - cron: '11 4 * * 2' # every Tuesday
+  pull_request:
+    paths:
+      - '*.nix'
+      - flake.lock
+      - nelix-loader/grammar-patches/**
+      - .github/workflows/nix.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    # Forks don't need to know when a site is down.
+    if: github.event_name != 'schedule' || github.repository == 'MorneVenter/nelix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v32
+      - run: nix build --print-build-logs
+      - name: Try it
+        run: |
+          ./result/bin/nlx --version
+          ./result/bin/nlx --health python | tee health
+          grep -q 'Tree-sitter parser.*✓' health
