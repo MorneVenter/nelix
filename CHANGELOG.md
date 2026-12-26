@@ -25,6 +25,7 @@ Packaging:
 Fixes:
 
 - Unusual text no longer crashes the editor in Agda, Beancount, Crystal, Gren, Ink, Koka, Koto, Luau, Mojo, Nickel, Python, Snakemake, Swift, TLA+, Typst, Vento, WESL and YAML files
+- TSX files keep their colors while they have a syntax error. Some errors made the parser run until it gave up
 
 Updated languages and queries:
 
