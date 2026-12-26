@@ -705,6 +705,21 @@ mod test {
         (watcher, subscription, receiver)
     }
 
+    /// Writes `file` until it is reported by all of `names` at once. While a folder is not watched
+    /// yet, or is watched again, only the folder is reported.
+    fn write_until_reported(receiver: &Receiver<FileChanges>, file: &Path, names: &[&Path]) {
+        let mut tries = 0;
+        loop {
+            // Emptying an empty file wouldn't count as a change everywhere.
+            fs::write(file, format!("try {tries}")).unwrap();
+            match receiver.recv_timeout(Duration::from_millis(500)) {
+                Ok(changes) if names.iter().all(|it| changes.paths.contains_key(*it)) => break,
+                result => assert!(tries < 20, "{result:?}"),
+            }
+            tries += 1;
+        }
+    }
+
     #[test]
     fn reports_changes_in_the_folder_only() {
         let dir = tempfile::tempdir().unwrap();
@@ -732,16 +747,7 @@ mod test {
             fs::create_dir_all(&folder).unwrap();
             wait_until(&receiver, |all| all.contains_key(&folder));
             // The new folder is watched right after it was reported.
-            let mut tries = 0;
-            loop {
-                // Emptying an empty file wouldn't count as a change everywhere.
-                fs::write(&file, format!("try {tries}")).unwrap();
-                match receiver.recv_timeout(Duration::from_millis(500)) {
-                    Ok(changes) if changes.paths.contains_key(&file) => break,
-                    result => assert!(tries < 20, "{result:?}"),
-                }
-                tries += 1;
-            }
+            write_until_reported(&receiver, &file, &[&file]);
             fs::remove_dir_all(dir.path().join("some")).unwrap();
             wait_until(&receiver, |all| {
                 all.get(&folder) == Some(&ChangeKind::Deleted)
@@ -862,10 +868,9 @@ mod test {
         fs::create_dir(&real).unwrap();
         std::os::unix::fs::symlink(&real, &link).unwrap();
         let (_watcher, _subscription, receiver) = subscribe(vec![watch(&real), watch(&link)]);
-        fs::write(real.join("file"), "").unwrap();
-        wait_until(&receiver, |all| {
-            all.contains_key(&real.join("file")) && all.contains_key(&link.join("file"))
-        });
+        // On macOS, news of the folder's creation can come late, and then it is watched again.
+        let (file, linked) = (real.join("file"), link.join("file"));
+        write_until_reported(&receiver, &file, &[&file, &linked]);
     }
 
     #[test]
