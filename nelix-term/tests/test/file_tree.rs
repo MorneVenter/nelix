@@ -397,6 +397,24 @@ async fn copies_and_moves_marked_files() -> anyhow::Result<()> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_failed_to_move_can_be_pasted_elsewhere() -> anyhow::Result<()> {
+    let mut project = Project::open(&["a.txt", "sub/", "to/"]).await?;
+    // A folder can't go inside itself, but the file beside it can.
+    project.press("ggjvGvxggjp").await?;
+    project.wait_for_message("but failed: 'sub'").await;
+    assert!(project.exists("sub/a.txt") && !project.exists("a.txt"));
+
+    project.wait_for(|it| it.selected() == "a.txt").await;
+    project.press("Gp").await?;
+    project.wait_for(|it| it.selected() == "sub").await;
+    assert!(project.exists("to/sub/a.txt"));
+    assert!(!project.exists("sub"));
+    project.press("p").await?;
+    project.wait_for_message("Copy with y").await;
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn pasting_can_skip_what_is_already_there() -> anyhow::Result<()> {
     let mut project = Project::open(&["a.txt", "b.txt", "to/a.txt"]).await?;
     project.press("vvxggjp").await?;

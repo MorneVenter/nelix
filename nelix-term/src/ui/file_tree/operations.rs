@@ -344,8 +344,11 @@ fn transfer(cx: &mut compositor::Context, transfers: &[Transfer], verb: Verb) {
 impl FileTreePanel {
     fn operations_done(&mut self, editor: &mut Editor, verb: Verb, new: Option<&Path>) {
         if verb == Verb::Move {
-            // There is nothing left to move.
-            self.clipboard = None;
+            // What wasn't moved can still be pasted somewhere else.
+            self.clipboard = self.clipboard.take().and_then(|mut clipboard| {
+                clipboard.paths.retain(|path| exists(path));
+                (!clipboard.paths.is_empty()).then_some(clipboard)
+            });
         }
         let Some(tree) = &mut self.tree else {
             return;
